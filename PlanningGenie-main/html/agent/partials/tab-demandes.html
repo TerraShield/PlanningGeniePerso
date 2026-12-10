@@ -1,0 +1,82 @@
+<section id="tab-demandes" class="tab-panel hidden space-y-6">
+  <div class="bg-white border border-marianne-border rounded p-5 space-y-4">
+    <div>
+      <h2 class="text-lg font-bold border-b border-marianne-border pb-2">
+        Nouvelle Demande d'Absence Exceptionnelle
+      </h2>
+      <p class="text-xs text-marianne-muted mt-2">
+        Une seule date par demande, créneau horaire libre (ex. 09:57 – 10:38), <strong>2 h maximum par jour</strong> en cumulé (ex. 2 × 1 h).
+      </p>
+    </div>
+
+    <div id="form-feedback" class="hidden rounded border px-3 py-2 text-xs"></div>
+
+    <form id="position-form" class="space-y-3 text-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Type d'absence</label>
+          <input
+            type="text"
+            value="Absence exceptionnelle"
+            readonly
+            class="w-full rounded border border-marianne-border bg-slate-50 px-3 py-2 text-sm text-marianne-muted cursor-not-allowed"
+          />
+          <input id="type-position" type="hidden" value="ABS_EXCEPTIONNELLE" />
+        </div>
+
+        <div>
+          <label for="date-absence" class="block text-xs font-medium mb-1">Date</label>
+          <input id="date-absence" type="date" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label for="heure-debut" class="block text-xs font-medium mb-1">Heure de début</label>
+          <input id="heure-debut" type="time" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label for="heure-fin" class="block text-xs font-medium mb-1">Heure de fin</label>
+          <input id="heure-fin" type="time" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+          <p id="heure-fin-hint" class="text-[11px] text-marianne-muted mt-1">
+            Max auto : renseignez la date et l'heure de début.
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <label for="motif" class="block text-xs font-medium mb-1">Motif / Précision</label>
+        <input
+          id="motif"
+          type="text"
+          placeholder="Ex. Convocation, rendez-vous médical..."
+          class="w-full rounded border border-marianne-border px-3 py-2 text-sm"
+        />
+      </div>
+
+      <button type="submit" class="py-2 px-4 rounded bg-marianne-blue text-white text-sm font-semibold hover:bg-marianne-blueHover transition">
+        Soumettre la demande
+      </button>
+    </form>
+  </div>
+
+  <div class="bg-white border border-marianne-border rounded p-5 space-y-3">
+    <h3 class="text-base font-bold border-b border-marianne-border pb-2">
+      Mes Demandes Enregistrées
+    </h3>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr class="border-b border-marianne-border bg-slate-50 text-marianne-muted">
+            <th class="py-2 px-3">Type</th>
+            <th class="py-2 px-3">Date</th>
+            <th class="py-2 px-3">Créneau</th>
+            <th class="py-2 px-3">Durée</th>
+            <th class="py-2 px-3">Statut</th>
+            <th class="py-2 px-3">Motif</th>
+          </tr>
+        </thead>
+        <tbody id="positions-tbody" class="divide-y divide-marianne-border"></tbody>
+      </table>
+    </div>
+  </div>
+</section>

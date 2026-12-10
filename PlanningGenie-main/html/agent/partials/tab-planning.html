@@ -1,0 +1,17 @@
+<section id="tab-planning" class="tab-panel hidden bg-white border border-marianne-border rounded p-5 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-marianne-border pb-3">
+    <h2 class="text-lg font-bold">Mon Planning</h2>
+    <div class="flex items-center gap-2">
+      <button id="prev-month" type="button" class="px-2.5 py-1 text-xs border border-marianne-border rounded hover:bg-slate-100">←</button>
+      <span id="current-month-label" class="text-xs font-semibold px-2">--</span>
+      <button id="next-month" type="button" class="px-2.5 py-1 text-xs border border-marianne-border rounded hover:bg-slate-100">→</button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-marianne-muted">
+    <div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div>
+  </div>
+  <div id="calendar-grid" class="grid grid-cols-7 gap-1 text-xs"></div>
+
+  <div id="planning-legend" class="flex flex-wrap gap-3 pt-2 border-t border-marianne-border text-xs"></div>
+</section>

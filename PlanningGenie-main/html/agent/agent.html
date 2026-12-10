@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mon Espace Agent — École du Génie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            marianne: {
+              blue: "#000091",
+              blueHover: "#1212ff",
+              red: "#e1000f",
+              bg: "#f5f6fa",
+              surface: "#ffffff",
+              border: "#d9dce6",
+              text: "#161616",
+              muted: "#575a66"
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-marianne-bg text-marianne-text flex flex-col">
+  <header class="bg-white border-b border-marianne-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="leading-tight pr-3 border-r border-marianne-border select-none">
+          <div class="text-[10px] font-extrabold uppercase">République</div>
+          <div class="text-[10px] font-extrabold uppercase">Française</div>
+          <div class="mt-0.5 flex h-1 w-7 overflow-hidden rounded-[1px]">
+            <span class="w-1/3 bg-marianne-blue"></span>
+            <span class="w-1/3 bg-white border-y border-slate-200"></span>
+            <span class="w-1/3 bg-marianne-red"></span>
+          </div>
+          <div class="mt-0.5 text-[8px] font-semibold uppercase text-marianne-muted leading-tight">
+            Ministère<br />des Armées
+          </div>
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-marianne-blue">
+            École du Génie — Gestion du Personnel
+          </p>
+          <h1 class="text-lg font-bold">Mon Espace Agent</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs">
+        <span id="agent-identity" class="font-medium bg-slate-100 border border-marianne-border px-3 py-1.5 rounded">
+          Chargement...
+        </span>
+      </div>
+    </div>
+    <div class="h-1 w-full bg-marianne-blue"></div>
+  </header>
+
+  <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+    <aside class="md:col-span-3 bg-white border border-marianne-border rounded p-2 space-y-1">
+      <button type="button" data-tab="tableau-de-bord" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Tableau de bord
+      </button>
+      <button type="button" data-tab="infos" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Informations personnelles
+      </button>
+      <button type="button" data-tab="situation" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Ma Situation Administrative
+      </button>
+      <button type="button" data-tab="planning" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Mon Planning
+      </button>
+      <button type="button" data-tab="demandes" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Mes Demandes D'absences
+      </button>
+      <button type="button" data-tab="parametres" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Paramètres
+      </button>
+    </aside>
+
+    <main id="agent-tabs-container" class="md:col-span-9 space-y-6"></main>
+  </div>
+
+<script type="module" src="/html/agent/js/agent-app.js?v=7"></script></body>
+</html>
