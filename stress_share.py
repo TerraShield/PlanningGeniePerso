@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import multiprocessing as mp
 import os
 import random
@@ -179,7 +180,7 @@ def percentile(values: list[float], p: float) -> float | None:
     if not values:
         return None
     ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * p)))
+    index = min(len(ordered) - 1, max(0, math.ceil(len(ordered) * p) - 1))
     return ordered[index]
 
 
@@ -230,6 +231,7 @@ def main() -> int:
     parser.add_argument("--processes", type=int, default=4)
     parser.add_argument("--duration-seconds", type=int, default=300)
     parser.add_argument("--run-id", default=None, help="Identifiant commun pour tracer le test.")
+    parser.add_argument("--max-write-p95-ms", type=float, default=None, help="Seuil p95 d’écriture en ms (facultatif, à fixer ensemble).")
     parser.add_argument("--keep-db", action="store_true", help="Conserver la base de test après le rapport.")
     args = parser.parse_args()
 
@@ -308,6 +310,7 @@ def main() -> int:
         "lost_writes": total_writes - actual_counter,
         "reads": total_reads,
         "busy_or_locked_events": total_busy,
+        "max_write_p95_ms_configured": args.max_write_p95_ms,
         "write_latency_ms": {
             "count": len(all_write_latencies),
             "p50": percentile(all_write_latencies, 0.50),
@@ -340,6 +343,7 @@ def main() -> int:
         and integrity == "ok"
         and journal_mode == "delete"
         and crash_result["passed"]
+        and (args.max_write_p95_ms is None or (percentile(all_write_latencies, 0.95) is not None and percentile(all_write_latencies, 0.95) <= args.max_write_p95_ms))
     )
     print(f"\nRÉSULTAT TECHNIQUE : {'RÉUSSI' if passed else 'ÉCHOUÉ'}")
     print(f"Rapport : {report_path}")
