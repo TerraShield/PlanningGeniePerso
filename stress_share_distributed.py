@@ -354,7 +354,7 @@ def finalize(db_path: Path, max_p95: float | None) -> int:
     print(json.dumps(report, indent=2, ensure_ascii=False))
     p95 = report["write_latency_ms"]["p95"]
     passed = (
-        len(rows) > 0 and not errors and reported_writes == actual_counter == actual_operations
+        len(rows) >= 4 and len(clients) >= 2 and not errors\n        and reported_writes == actual_counter == actual_operations
         and integrity == "ok" and journal_mode == "delete" and crash["passed"]
         and (max_p95 is None or (p95 is not None and p95 <= max_p95))
     )
