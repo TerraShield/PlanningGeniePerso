@@ -466,16 +466,14 @@ def create_position(
     agent: dict = Depends(get_current_agent),
 ):
     with db_manager.connect() as conn:
-        try:
-            _verifier_plafond_absence_exceptionnelle(
-                conn=conn,
-                id_agent=agent["id_agent"],
-                code_type=payload.code_type,
-                date_debut=payload.date_debut,
-                date_fin=payload.date_fin,
-                duree_heures=payload.duree_heures,
-            )
-            service = PositionService(conn)
+        _verifier_plafond_absence_exceptionnelle(
+            conn=conn,
+            id_agent=agent["id_agent"],
+            code_type=payload.code_type,
+            date_debut=payload.date_debut,
+            date_fin=payload.date_fin,
+            duree_heures=payload.duree_heures,
+        )
         service = PositionService(conn)
         try:
             return service.create_position(
