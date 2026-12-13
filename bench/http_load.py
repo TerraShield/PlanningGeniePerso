@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import socket
 import threading
 import time
@@ -85,7 +86,6 @@ def run_worker(
     finally:
         client.close()
 
-    measured_seconds = max(0.001, time.perf_counter() - measure_at)
     result = {
         "host": socket.gethostname(),
         "worker_id": worker_id,
@@ -119,6 +119,8 @@ def run_worker(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="Server base URL, e.g. http://192.168.1.126:8000")
+    parser.add_argument("--role", choices=("worker",), default="worker")
+    parser.add_argument("--run-id", default=None, help="Shared identifier for this benchmark run")
     parser.add_argument("--host-label", default=socket.gethostname())
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--warmup", type=int, default=60)
@@ -134,13 +136,15 @@ def main() -> None:
     if not 0 <= args.write_percent <= 100:
         parser.error("--write-percent must be between 0 and 100")
 
-    base = args.output / args.host_label / time.strftime("%Y%m%d-%H%M%S")
+    run_id = args.run_id or uuid.uuid4().hex[:12]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", run_id):
+        parser.error("--run-id must be 1-64 characters: letters, digits, '_' or '-'")
+
+    base = args.output / args.host_label / run_id
     barrier = threading.Barrier(args.workers)
 
-    run_id = uuid.uuid4().hex[:12]
-
     def launch(index: int) -> dict[str, Any]:
-        worker_id = f"{args.host_label}-{run_id}-worker-{index + 1}"
+        worker_id = f"{args.host_label}-{run_id}-{args.role}-worker-{index + 1}"
         barrier.wait()
         return run_worker(
             args.url.rstrip("/"),
@@ -151,10 +155,13 @@ def main() -> None:
             base,
         )
 
+    print(f"Starting role={args.role}, run_id={run_id}, host={args.host_label}, workers={args.workers}")
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         results = list(executor.map(launch, range(args.workers)))
 
     summary = {
+        "role": args.role,
+        "run_id": run_id,
         "host": args.host_label,
         "url": args.url,
         "workers": len(results),
