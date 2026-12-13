@@ -75,3 +75,52 @@ EWS ou Microsoft Graph pourront être étudiés si l'organisation les autorise ;
 | Messagerie | SMTP si relais autorisé ; sinon Outlook COM si Outlook est installé sur l'hôte | Envoi réel des notifications |
 | Python / dépendances | Python 3.14.2 tant que tous les composants critiques sont compatibles | Choix final du packaging |
 
+
+
+## 7. État des lieux et baseline — étape 0
+
+Date de la baseline : 13 décembre 2026.
+Branche de travail : `feature/server-architecture`.
+
+### Environnement vérifié
+
+- Poste de développement : Windows 11, Python 3.14.2, SQLite 3.50.4.
+- Compilation syntaxique : `python -m compileall -q app.py auth db repositories services SQL` terminée avec le code retour 0 après les corrections syntaxiques ciblées.
+- Aucun manifeste de dépendances (`requirements.txt`, `pyproject.toml`, etc.) ni suite de tests automatisés pytest n'a été identifié lors de l'état des lieux.
+- `pytest` n'est pas installé dans l'environnement vérifié.
+- FastAPI, Pydantic, Uvicorn et Starlette ne sont pas installés dans l'environnement vérifié. Le démarrage de l'application n'a donc pas été validé.
+
+### Baseline SQLite
+
+Une base temporaire isolée a été créée via `SQL/init_test_db.py` en utilisant `APP_DB_PATH`.
+
+Résultats de la première initialisation et des contrôles :
+
+- création de la base : réussie ;
+- `PRAGMA integrity_check` : `ok` ;
+- 13 tables ;
+- 4 agents ;
+- 9 positions administratives ;
+- `PRAGMA foreign_key_check` : aucune anomalie.
+
+### Anomalie détectée et correction
+
+La deuxième exécution de `SQL/init_test_db.py` sur la même base échouait avec `sqlite3.OperationalError: table roles already exists`, car le schéma recréait les tables et index sans clause conditionnelle.
+
+Correction appliquée dans `SQL/BDD.sql` : utilisation de `CREATE TABLE IF NOT EXISTS` et `CREATE INDEX IF NOT EXISTS`.
+
+Après récupération de la correction, la deuxième initialisation a été exécutée avec succès et les contrôles de cohérence ont été confirmés par l'utilisateur. Les données de référence et les données de test sont restées présentes sans duplication observée.
+
+Cette correction rend la création des objets du schéma réexécutable ; elle ne remplace pas un mécanisme de migrations et ne met pas à jour la structure des tables déjà existantes.
+
+### Limites de la baseline
+
+- La compilation syntaxique ne prouve pas que l'application démarre ni que ses routes fonctionnent.
+- Les tests métier automatisés restent à mettre en place.
+- Les dépendances de l'application doivent être inventoriées et déclarées avant installation ou lancement.
+- Les performances et la concurrence de l'architecture HTTP à serveur unique n'ont pas encore été mesurées.
+- Les propositions des sections précédentes concernant l'hôte de production, l'authentification, la messagerie et le packaging restent des décisions ouvertes.
+
+### Conclusion de l'étape 0
+
+L'état des lieux initial et la baseline SQLite sont documentés. Les contrôles réalisés sont concluants dans leur périmètre, avec les limites explicitées ci-dessus. L'étape 0 est considérée comme terminée ; les décisions de déploiement encore ouvertes ne sont pas réputées validées.
