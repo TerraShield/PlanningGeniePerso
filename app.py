@@ -526,4 +526,3 @@ def update_position_colors(
         ]
 
     return {"updated": True, "types_positions": updated_types}
-            raise HTTPException(status_code=404, detail=str(exc))
