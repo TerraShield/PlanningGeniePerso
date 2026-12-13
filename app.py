@@ -457,12 +457,6 @@ def get_agent_dashboard(
         "types_positions": types_positions,
         "positions": positions,
         "absence_requests": absence_requests,
-    return {
-        "month": f"{year:04d}-{m:02d}",
-        "user": agent,
-        "types_positions": types_positions,
-        "positions": positions,
-        "planning": planning_rows,
     }
 
 
