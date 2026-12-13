@@ -32,10 +32,6 @@ session_resolver = WindowsSessionResolver()
 
 MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR = 2.0
 
-DB_PATH = Path(os.environ.get("APP_DB_PATH", PROJECT_ROOT / "SQL" / "fichier.sqlite"))
-
-db_manager = DatabaseConnectionManager(DB_PATH)
-session_resolver = WindowsSessionResolver()
 
 app = FastAPI(title="Gestion des Positions Administratives - API")
 app.add_middleware(
