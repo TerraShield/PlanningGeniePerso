@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import socket
 import threading
 import time
@@ -32,12 +31,13 @@ def run_worker(
     warmup: float,
     write_percent: int,
     output_dir: Path,
-    stop_at: float,
 ) -> dict[str, Any]:
     latencies_ms: list[float] = []
     errors = 0
-    writes = 0
-    reads = 0
+    measured_writes = 0
+    measured_reads = 0
+    warmup_writes = 0
+    warmup_reads = 0
     warmup_requests = 0
     last_operation_id: str | None = None
     client = httpx.Client(base_url=base_url, timeout=15.0)
@@ -47,7 +47,7 @@ def run_worker(
 
     try:
         while time.perf_counter() < deadline:
-            is_write = (writes + reads) % 100 < write_percent
+            is_write = (warmup_writes + warmup_reads + measured_writes + measured_reads) % 100 < write_percent
             operation_id = f"{worker_id}-{uuid.uuid4().hex}"
             request_started = time.perf_counter()
             try:
@@ -65,18 +65,23 @@ def run_worker(
                     response = client.get("/bench/read", params=params)
                 response.raise_for_status()
                 if is_write:
-                    writes += 1
                     last_operation_id = operation_id
-                else:
-                    reads += 1
             except (httpx.HTTPError, ValueError):
                 errors += 1
 
             elapsed_ms = (time.perf_counter() - request_started) * 1000
             if request_started >= measure_at:
                 latencies_ms.append(elapsed_ms)
+                if is_write:
+                    measured_writes += 1
+                else:
+                    measured_reads += 1
             else:
                 warmup_requests += 1
+                if is_write:
+                    warmup_writes += 1
+                else:
+                    warmup_reads += 1
     finally:
         client.close()
 
@@ -88,8 +93,10 @@ def run_worker(
         "warmup_seconds": warmup,
         "measurement_seconds": duration,
         "requests": len(latencies_ms),
-        "writes": writes,
-        "reads": reads,
+        "writes": measured_writes,
+        "reads": measured_reads,
+        "warmup_writes": warmup_writes,
+        "warmup_reads": warmup_reads,
         "errors": errors,
         "warmup_requests": warmup_requests,
         "throughput_requests_per_second": len(latencies_ms) / duration,
@@ -130,8 +137,10 @@ def main() -> None:
     base = args.output / args.host_label / time.strftime("%Y%m%d-%H%M%S")
     barrier = threading.Barrier(args.workers)
 
+    run_id = uuid.uuid4().hex[:12]
+
     def launch(index: int) -> dict[str, Any]:
-        worker_id = f"{args.host_label}-worker-{index + 1}"
+        worker_id = f"{args.host_label}-{run_id}-worker-{index + 1}"
         barrier.wait()
         return run_worker(
             args.url.rstrip("/"),
@@ -140,7 +149,6 @@ def main() -> None:
             args.warmup,
             args.write_percent,
             base,
-            0.0,
         )
 
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
@@ -154,6 +162,8 @@ def main() -> None:
         "errors": sum(item["errors"] for item in results),
         "writes": sum(item["writes"] for item in results),
         "reads": sum(item["reads"] for item in results),
+        "warmup_writes": sum(item["warmup_writes"] for item in results),
+        "warmup_reads": sum(item["warmup_reads"] for item in results),
         "worker_results": results,
     }
     (base / "host-summary.json").write_text(

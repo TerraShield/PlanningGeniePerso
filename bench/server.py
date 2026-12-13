@@ -37,7 +37,7 @@ def _connect() -> sqlite3.Connection:
 
 
 def _initialize() -> None:
-    with _connect() as conn:
+    with _connection() as conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute(
             """
@@ -80,6 +80,7 @@ def health() -> dict[str, str]:
 
 @app.post("/bench/write")
 def write_operation(request: WriteRequest) -> dict[str, object]:
+    conn: sqlite3.Connection | None = None
     try:
         with _connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -98,10 +99,11 @@ def write_operation(request: WriteRequest) -> dict[str, object]:
                 "inserted": inserted,
             }
     except sqlite3.Error as exc:
-        try:
-            conn.execute("ROLLBACK")
-        except (UnboundLocalError, sqlite3.Error):
-            pass
+        if conn is not None:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
         raise HTTPException(status_code=503, detail="SQLite write failed") from exc
 
 
