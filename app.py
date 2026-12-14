@@ -6,7 +6,7 @@ import os
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import urlsplit
