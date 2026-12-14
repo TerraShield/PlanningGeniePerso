@@ -48,3 +48,29 @@ class AgentRepository:
             (id_role,),
         ).fetchone()
         return row["id_agent"] if row else None
+    def find_active_by_id(self, id_agent: int) -> Optional[dict]:
+        self.conn.row_factory = sqlite3.Row
+        row = self.conn.execute(
+            """
+            SELECT a.*,
+                   s.nom_service,
+                   s.code_section,
+                   r.id_role,
+                   r.code_role,
+                   r.libelle AS libelle_role,
+                   r.peut_valider,
+                   r.vue_globale,
+                   r.acces_admin,
+                   n1.nom AS n1_nom,
+                   n1.prenom AS n1_prenom
+            FROM agents a
+            LEFT JOIN services s ON a.id_service = s.id_service
+            LEFT JOIN roles r ON a.id_role = r.id_role
+            LEFT JOIN agents n1 ON a.id_responsable_n1 = n1.id_agent
+            WHERE a.id_agent = ?
+              AND COALESCE(a.actif, 1) = 1
+            LIMIT 1;
+            """,
+            (id_agent,),
+        ).fetchone()
+        return dict(row) if row else None
