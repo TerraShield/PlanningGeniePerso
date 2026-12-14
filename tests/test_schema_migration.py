@@ -40,11 +40,14 @@ class SchemaMigrationTests(unittest.TestCase):
                 )
             }
             self.assertIn("version", columns)
+            conn.execute(
+                "INSERT INTO positions_administratives (id_position) VALUES (7);"
+            )
             self.assertEqual(
                 conn.execute(
-                    "SELECT version FROM positions_administratives;"
-                ).fetchone(),
-                None,
+                    "SELECT version FROM positions_administratives WHERE id_position = 7;"
+                ).fetchone()[0],
+                1,
             )
             tables = {
                 row[0] for row in conn.execute(
