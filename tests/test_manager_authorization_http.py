@@ -3,6 +3,7 @@
 import sqlite3
 import tempfile
 import unittest
+from datetime import date, timedelta
 from contextlib import closing
 from pathlib import Path
 
@@ -24,6 +25,8 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.db_path = Path(self.temp_dir.name) / "manager-http.sqlite"
+        self.today = date.today()
+        self.tomorrow = self.today + timedelta(days=1)
         self._initialize_database()
 
     def tearDown(self):
@@ -80,9 +83,9 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
                     INSERT INTO positions_administratives (
                         id_agent, id_type_position, date_debut, date_fin,
                         statut_global, etape_courante, saisi_par
-                    ) VALUES (?, ?, '2026-12-15', '2026-12-15', ?, 1, ?);
+                    ) VALUES (?, ?, ?, ?, ?, 1, ?);
                     """,
-                    (agent_id, self.type_id, status, self.manager_id),
+                    (agent_id, self.type_id, self.today.isoformat(), self.today.isoformat(), status, self.manager_id),
                 )
                 position_id = cur.lastrowid
                 if status == "EN_ATTENTE":
@@ -161,8 +164,8 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
                 "/api/manager/planning/bulk",
                 json={
                     "id_agents": [self.team_agent_id, self.outside_agent_id],
-                    "date_debut": "2026-12-20",
-                    "date_fin": "2026-12-20",
+                    "date_debut": self.tomorrow.isoformat(),
+                    "date_fin": self.tomorrow.isoformat(),
                     "code_type": "PRESENT",
                 },
                 headers=self._headers(client),
@@ -170,8 +173,8 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         with closing(sqlite3.connect(self.db_path)) as conn:
             count = conn.execute(
-                "SELECT COUNT(*) FROM positions_administratives WHERE date_debut = '2026-12-20';"
-            ).fetchone()[0]
+                "SELECT COUNT(*) FROM positions_administratives WHERE date_debut = ?;"
+            , (self.tomorrow.isoformat(),)).fetchone()[0]
         self.assertEqual(count, 0)
 
     def test_validation_only_role_cannot_edit_planning(self):
@@ -191,9 +194,9 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
                 INSERT INTO suppleances (
                     id_titulaire, id_suppleant, date_debut, date_fin,
                     deleguer_validation, deleguer_planning, actif
-                ) VALUES (?, ?, '2026-12-01', '2026-12-31', 1, 0, 1);
+                ) VALUES (?, ?, ?, ?, 1, 0, 1);
                 """,
-                (self.manager_id, self.delegate_id),
+                (self.manager_id, self.delegate_id, (self.today - timedelta(days=1)).isoformat(), (self.today + timedelta(days=1)).isoformat()),
             )
             conn.commit()
 
