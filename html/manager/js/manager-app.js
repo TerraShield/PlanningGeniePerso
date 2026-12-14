@@ -139,8 +139,8 @@ async function decideRequest(idPosition, action) {
       method: "POST",
       body: JSON.stringify({ action, commentaire: commentaire.trim() || null }),
     });
-    feedback(action === "VALIDER" ? "Demande validée." : "Demande refusée.");
     await loadDashboard();
+    feedback(action === "VALIDER" ? "Demande validée." : "Demande refusée.");
   } catch (error) {
     feedback(error.message, true);
   }
@@ -234,8 +234,8 @@ function bindEvents() {
     if (!window.confirm("Supprimer cette position du planning ?")) return;
     try {
       await api(`/api/manager/planning/position/${position.id_position}`, { method: "DELETE" });
-      feedback("Position supprimée.");
       await loadDashboard();
+      feedback("Position supprimée.");
     } catch (error) {
       feedback(error.message, true);
     }
@@ -279,8 +279,8 @@ function bindEvents() {
     try {
       await api("/api/manager/planning/position", { method: "PATCH", body: JSON.stringify(body) });
       closeEditModal();
-      feedback("Position mise à jour.");
       await loadDashboard();
+      feedback("Position mise à jour.");
     } catch (error) {
       feedback(error.message, true);
     }
