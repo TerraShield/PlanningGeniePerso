@@ -271,6 +271,15 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             page = client.get("/dashboard/manager")
             default_page = client.get("/manager")
             app_script = client.get("/html/manager/js/manager-app.js")
+            views_script = client.get("/html/manager/js/manager-views.js")
+            utils_script = client.get("/html/manager/js/manager-utils.js")
+            partial_statuses = [
+                client.get(f"/html/manager/partials/{name}").status_code
+                for name in (
+                    "header.html", "sidebar.html", "kpis.html", "planning.html",
+                    "requests.html", "team-and-settings.html", "tools.html", "modals.html",
+                )
+            ]
             dashboard = client.get("/api/manager/dashboard")
             places = client.get("/api/manager/places")
         self.assertEqual(page.status_code, 200)
@@ -278,7 +287,12 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(default_page.status_code, 200)
         self.assertIn("Espace Manager", default_page.text)
         self.assertEqual(app_script.status_code, 200)
+        self.assertEqual(views_script.status_code, 200)
+        self.assertEqual(utils_script.status_code, 200)
+        self.assertEqual(partial_statuses, [200] * 8)
         self.assertNotIn("as_login", app_script.text)
+        self.assertNotIn("as_login", views_script.text)
+        self.assertNotIn("as_login", utils_script.text)
         self.assertIn("X-CSRF-Token", app_script.text)
         self.assertEqual(dashboard.status_code, 200)
         self.assertTrue(dashboard.json()["permissions"]["planning"])
