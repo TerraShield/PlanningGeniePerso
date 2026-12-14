@@ -8,6 +8,7 @@ corresponding routes, before those routes are implemented.
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -39,7 +40,7 @@ class AuthenticationHttpTests(unittest.TestCase):
 
     def _initialize_database(self):
         schema_path = Path(__file__).resolve().parents[1] / "SQL" / "BDD.sql"
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute("PRAGMA foreign_keys = ON;")
             conn.executescript(schema_path.read_text(encoding="utf-8"))
             conn.execute(
@@ -73,6 +74,7 @@ class AuthenticationHttpTests(unittest.TestCase):
                     service_id,
                 ),
             )
+            conn.commit()
 
     def _client(self, login):
         application = create_app(
