@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
@@ -505,7 +506,15 @@ def create_app(
     Production defaults are preserved. Tests can supply an isolated database,
     a fake trusted identity provider and a session-service factory.
     """
-    application = FastAPI(title="Gestion des Positions Administratives - API")
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        ensure_agent_color_preferences_table(application.state.db_manager)
+        yield
+
+    application = FastAPI(
+        title="Gestion des Positions Administratives - API",
+        lifespan=lifespan,
+    )
     application.state.db_manager = db_manager_override or DatabaseConnectionManager(DB_PATH)
     application.state.identity_provider = identity_provider
     application.state.session_service_factory = session_service_factory or build_session_service
@@ -522,10 +531,6 @@ def create_app(
 
     # Expose /html/... for the agent workspace scripts and HTML fragments.
     application.mount("/html", StaticFiles(directory=HTML_DIR), name="html")
-
-    @application.on_event("startup")
-    def _startup() -> None:
-        ensure_agent_color_preferences_table(application.state.db_manager)
 
     return application
 
