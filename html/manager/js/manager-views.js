@@ -262,7 +262,7 @@ export function renderKpis(kpis, data = {}) {
   const presentsEl = document.getElementById("kpi-presents");
   const pendingEl = document.getElementById("kpi-pending");
   const suppleanceEl = document.getElementById("kpi-suppleance");
-  if (presentsEl) presentsEl.textContent = `— / ${kpis?.total_equipe ?? 0}`;
+  if (presentsEl) presentsEl.textContent = String(kpis?.total_equipe ?? 0);
   if (pendingEl) pendingEl.textContent = String(kpis?.demandes_en_attente ?? 0);
   if (suppleanceEl) {
     const sup = data.suppleance_en_cours;
