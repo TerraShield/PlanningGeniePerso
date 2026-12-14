@@ -70,6 +70,31 @@ def build_manager_delegations_router(
         except ManagerAccessError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
+    @router.get("/api/manager/delegation-candidates")
+    def list_delegation_candidates(
+        agent: dict = Depends(get_current_agent),
+        db: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        try:
+            with db.connect() as conn:
+                titular_id = authorize_owner(conn, agent)
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    """
+                    SELECT a.id_agent, a.nom, a.prenom,
+                           COALESCE(r.code_role, 'AGENT') AS code_role
+                    FROM agents a
+                    LEFT JOIN roles r ON r.id_role = a.id_role
+                    WHERE COALESCE(a.actif, 1) = 1
+                      AND a.id_agent <> ?
+                    ORDER BY a.nom, a.prenom;
+                    """,
+                    (titular_id,),
+                ).fetchall()
+                return {"candidates": [dict(row) for row in rows]}
+        except ManagerAccessError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
     @router.post("/api/manager/delegations", status_code=201)
     def create_delegation(
         payload: ManagerDelegationRequest,
