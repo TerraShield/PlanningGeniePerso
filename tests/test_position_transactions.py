@@ -6,6 +6,7 @@ Run from the repository root with:
 
 import sqlite3
 import tempfile
+from contextlib import closing
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -22,10 +23,14 @@ class PositionTransactionTests(unittest.TestCase):
         self.manager = DatabaseConnectionManager(self.db_path)
 
         schema_path = Path(__file__).resolve().parents[1] / "SQL" / "BDD.sql"
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute("PRAGMA foreign_keys = ON;")
-            conn.executescript(schema_path.read_text(encoding="utf-8"))
-            self._seed_database(conn)
+        # sqlite3.Connection's context manager commits/rolls back but does not
+        # close the connection. closing() is required on Windows before the
+        # temporary database directory can be removed.
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                conn.execute("PRAGMA foreign_keys = ON;")
+                conn.executescript(schema_path.read_text(encoding="utf-8"))
+                self._seed_database(conn)
 
     def tearDown(self):
         self.temp_dir.cleanup()
