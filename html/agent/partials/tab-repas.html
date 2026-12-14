@@ -1,0 +1,61 @@
+<section id="tab-repas" class="tab-panel hidden space-y-6">
+  <div class="bg-white border border-marianne-border rounded p-5 space-y-4">
+    <div class="border-b border-marianne-border pb-3">
+      <h2 class="text-lg font-bold">Restauration collective — jour « non mangeant »</h2>
+      <p class="text-xs text-marianne-muted mt-1">
+        Signalez les journées où vous ne déjeunez pas afin d'ajuster le prévisionnel de restauration de votre responsable.
+      </p>
+    </div>
+
+    <div id="repas-feedback" role="status" aria-live="polite" class="hidden rounded border px-3 py-2 text-xs"></div>
+
+    <form id="agent-repas-form" class="space-y-3 text-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="agent-repas-date" class="block text-xs font-medium mb-1">Jour concerné</label>
+          <input
+            id="agent-repas-date"
+            type="date"
+            required
+            class="w-full rounded border border-marianne-border px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div>
+          <label for="agent-repas-motif" class="block text-xs font-medium mb-1">Précision (optionnel)</label>
+          <input
+            id="agent-repas-motif"
+            type="text"
+            maxlength="250"
+            placeholder="Ex. Déjeuner extérieur, retour domicile..."
+            class="w-full rounded border border-marianne-border px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button
+          type="submit"
+          id="btn-agent-non-mangeant"
+          class="py-2 px-4 rounded bg-marianne-blue text-white text-sm font-semibold hover:bg-marianne-blueHover transition"
+        >
+          Je ne mange pas ce jour
+        </button>
+        <button
+          type="button"
+          id="btn-agent-retirer-non-mangeant"
+          class="py-2 px-4 rounded border border-marianne-border bg-white text-marianne-text text-sm font-medium hover:bg-slate-100 transition"
+        >
+          Retirer pour ce jour
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="bg-white border border-marianne-border rounded p-5 space-y-3">
+    <h3 class="text-base font-bold border-b border-marianne-border pb-2">
+      Jours marqués « non mangeant » sur le mois sélectionné
+    </h3>
+    <div id="agent-repas-list" class="flex flex-wrap gap-2 text-xs"></div>
+  </div>
+</section>
