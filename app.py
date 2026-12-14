@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import ipaddress
 import os
 import secrets
 import sqlite3
@@ -59,13 +60,13 @@ CSRF_HEADER_NAME = "X-CSRF-Token"
 SESSION_COOKIE_MAX_AGE = 30 * 60
 
 
-def _set_auth_cookies(response, session_token: str, csrf_token: str) -> None:
+def _set_auth_cookies(response, session_token: str, csrf_token: str, *, secure: bool = True) -> None:
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=session_token,
         max_age=SESSION_COOKIE_MAX_AGE,
         httponly=True,
-        secure=True,
+        secure=secure,
         samesite="lax",
         path="/",
     )
@@ -74,30 +75,49 @@ def _set_auth_cookies(response, session_token: str, csrf_token: str) -> None:
         value=csrf_token,
         max_age=SESSION_COOKIE_MAX_AGE,
         httponly=False,
-        secure=True,
+        secure=secure,
         samesite="lax",
         path="/",
     )
 
 
-def _clear_auth_cookies(response) -> None:
+def _clear_auth_cookies(response, *, secure: bool = True) -> None:
     response.delete_cookie(
-        key=SESSION_COOKIE_NAME, path="/", secure=True,
+        key=SESSION_COOKIE_NAME, path="/", secure=secure,
         httponly=True, samesite="lax",
     )
     response.delete_cookie(
-        key=CSRF_COOKIE_NAME, path="/", secure=True,
+        key=CSRF_COOKIE_NAME, path="/", secure=secure,
         httponly=False, samesite="lax",
     )
 
 
-def _normalize_origin(origin: Optional[str]) -> Optional[str]:
-    """Return a canonical HTTPS origin, rejecting paths and other URL parts."""
+def _is_loopback_hostname(hostname: Optional[str]) -> bool:
+    if not hostname:
+        return False
+    if hostname.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        return False
+
+
+def _normalize_origin(
+    origin: Optional[str], *, allow_local_http: bool = False
+) -> Optional[str]:
+    """Canonicalize HTTPS origins, or explicitly enabled loopback HTTP origins."""
     if not origin:
         return None
     parsed = urlsplit(origin)
+    scheme = parsed.scheme.lower()
+    valid_scheme = scheme == "https" or (
+        scheme == "http"
+        and allow_local_http
+        and _is_loopback_hostname(parsed.hostname)
+    )
     if (
-        parsed.scheme.lower() != "https"
+        not valid_scheme
         or not parsed.netloc
         or parsed.username is not None
         or parsed.password is not None
@@ -106,7 +126,7 @@ def _normalize_origin(origin: Optional[str]) -> Optional[str]:
         or parsed.fragment
     ):
         return None
-    return f"https://{parsed.netloc.lower()}"
+    return f"{scheme}://{parsed.netloc.lower()}"
 
 
 def _csrf_tokens_match(request: Request) -> bool:
@@ -265,7 +285,12 @@ def login(
 
     csrf_token = secrets.token_urlsafe(32)
     response = JSONResponse({"authenticated": True})
-    _set_auth_cookies(response, session_data["token"], csrf_token)
+    _set_auth_cookies(
+        response,
+        session_data["token"],
+        csrf_token,
+        secure=request.app.state.secure_cookies,
+    )
     return response
 
 
@@ -286,7 +311,7 @@ def logout(
             session_service_factory(conn).revoke_session(session_token)
 
     response = JSONResponse({"authenticated": False})
-    _clear_auth_cookies(response)
+    _clear_auth_cookies(response, secure=request.app.state.secure_cookies)
     return response
 
 
@@ -634,18 +659,33 @@ def create_app(
         if public_origin_override is not None
         else os.environ.get("APP_PUBLIC_ORIGIN")
     )
-    application.state.public_origin = _normalize_origin(configured_origin)
+    local_http_enabled = (
+        os.environ.get("APP_ENV", "").strip().lower() == "development"
+        and os.environ.get("APP_ALLOW_LOCAL_HTTP", "").strip().lower() == "true"
+    )
+    application.state.allow_local_http = local_http_enabled
+    application.state.public_origin = _normalize_origin(
+        configured_origin, allow_local_http=local_http_enabled
+    )
     if configured_origin and application.state.public_origin is None:
         raise ValueError(
-            "APP_PUBLIC_ORIGIN doit être une origine HTTPS sans chemin, "
-            "par exemple https://planning-genie.intra."
+            "APP_PUBLIC_ORIGIN doit être une origine HTTPS sans chemin. "
+            "HTTP est autorisé uniquement en développement avec "
+            "APP_ENV=development, APP_ALLOW_LOCAL_HTTP=true et une adresse locale."
         )
+    application.state.secure_cookies = not (
+        local_http_enabled
+        and urlsplit(configured_origin or "").scheme.lower() == "http"
+    )
 
     @application.middleware("http")
     async def enforce_origin_and_csrf(request: Request, call_next):
         if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
             expected_origin = request.app.state.public_origin
-            request_origin = _normalize_origin(request.headers.get("origin"))
+            request_origin = _normalize_origin(
+                request.headers.get("origin"),
+                allow_local_http=request.app.state.allow_local_http,
+            )
 
             if expected_origin is None:
                 return JSONResponse(
