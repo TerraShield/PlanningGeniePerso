@@ -506,8 +506,6 @@ def update_position_colors(
             "UPDATE types_positions SET couleur_hex = ? WHERE id_type_position = ?;",
             (payload.couleur_hex.upper(), payload.id_type_position),
         )
-        conn.commit()
-
         updated_types = [
             dict(r)
             for r in cur.execute(
