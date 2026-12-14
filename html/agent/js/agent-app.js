@@ -1,4 +1,4 @@
-import { AgentApiClient } from "./agent-api.js?v=8";
+import { AgentApiClient } from "./agent-api.js?v=9";
 import { MonthCalendarView } from "./agent-calendar.js?v=10";
 import { PositionFormController } from "./agent-form.js?v=6";
 import { PositionsTableView } from "./agent-positions-table.js?v=6";
