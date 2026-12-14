@@ -148,6 +148,53 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 404)
 
+    def test_manager_cannot_transfer_team_position_to_agent_outside_team(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.patch(
+                "/api/manager/planning/position",
+                json={
+                    "id_position": self.team_position_id,
+                    "nouvel_agent_id": self.outside_agent_id,
+                },
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 404)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            current_agent = conn.execute(
+                "SELECT id_agent FROM positions_administratives WHERE id_position = ?;",
+                (self.team_position_id,),
+            ).fetchone()[0]
+        self.assertEqual(current_agent, self.team_agent_id)
+
+    def test_manager_can_update_position_inside_own_team(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.patch(
+                "/api/manager/planning/position",
+                json={
+                    "id_position": self.team_position_id,
+                    "motif": "Modification autorisée",
+                },
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 200)
+
+    def test_bulk_planning_rejects_duplicate_agent_ids(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.post(
+                "/api/manager/planning/bulk",
+                json={
+                    "id_agents": [self.team_agent_id, self.team_agent_id],
+                    "date_debut": self.tomorrow.isoformat(),
+                    "date_fin": self.tomorrow.isoformat(),
+                    "code_type": "PRESENT",
+                },
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 400)
+
     def test_manager_cannot_delete_position_outside_own_team(self):
         with self._client("mgr.http") as client:
             self._login(client)
