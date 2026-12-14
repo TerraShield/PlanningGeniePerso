@@ -71,8 +71,13 @@ class AuthenticationHttpTests(unittest.TestCase):
         application = create_app(
             db_manager_override=DatabaseConnectionManager(self.db_path),
             identity_provider=FakeIdentityProvider(login),
+            public_origin_override="https://planning-genie.test",
         )
-        return TestClient(application, base_url="https://planning-genie.test")
+        return TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "https://planning-genie.test"},
+        )
 
     def test_auth_session_returns_active_agent_profile(self):
         with self._client("auth.http") as client:
