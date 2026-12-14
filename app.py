@@ -484,7 +484,7 @@ def create_position(
     payload: PositionCreateRequest,
     agent: dict = Depends(get_current_agent),
 ):
-    with db_manager.connect() as conn:
+    with db_manager.connect(immediate=True) as conn:
         _verifier_plafond_absence_exceptionnelle(
             conn=conn,
             id_agent=agent["id_agent"],
