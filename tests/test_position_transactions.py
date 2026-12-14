@@ -260,6 +260,18 @@ class PositionTransactionTests(unittest.TestCase):
             and any(
                 isinstance(handler.type, ast.Name)
                 and handler.type.id == "ValueError"
+                and any(
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Name)
+                    and call.func.id == "HTTPException"
+                    and any(
+                        keyword.arg == "status_code"
+                        and isinstance(keyword.value, ast.Constant)
+                        and keyword.value.value == 400
+                        for keyword in call.keywords
+                    )
+                    for call in ast.walk(handler)
+                )
                 for handler in node.handlers
             )
             for node in ast.walk(immediate_contexts[0])
