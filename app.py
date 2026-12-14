@@ -269,7 +269,11 @@ def get_development_test_users(
     request: Request,
     db_manager: DatabaseConnectionManager = Depends(get_db_manager),
 ):
-    if not request.app.state.dev_test_login_enabled:
+    if (
+        not request.app.state.dev_test_login_enabled
+        or not request.client
+        or not _is_loopback_hostname(request.client.host)
+    ):
         raise HTTPException(status_code=404, detail="Mode de test local désactivé.")
 
     users = []
@@ -673,9 +677,15 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.db_manager = db_manager_override or DatabaseConnectionManager(DB_PATH)
+    dev_origin = (
+        public_origin_override
+        if public_origin_override is not None
+        else os.environ.get("APP_PUBLIC_ORIGIN")
+    )
     dev_test_login_enabled = (
         os.environ.get("APP_ENV", "").strip().lower() == "development"
         and os.environ.get("APP_ENABLE_TEST_LOGIN", "").strip().lower() == "true"
+        and _is_loopback_hostname(urlsplit(dev_origin or "").hostname)
     )
     application.state.dev_test_login_enabled = dev_test_login_enabled
     if identity_provider is None and dev_test_login_enabled:
