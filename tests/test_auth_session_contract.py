@@ -93,12 +93,12 @@ class AuthSessionContractTests(unittest.TestCase):
             db_manager_override=manager,
             identity_provider=FakeIdentityProvider(identity_login),
             session_service_factory=session_service_factory,
-            public_origin_override="https://planning-genie.test",
+            public_origin_override="https://127.0.0.1",
         )
         return TestClient(
             application,
-            base_url="https://planning-genie.test",
-            headers={"Origin": "https://planning-genie.test"},
+            base_url="https://127.0.0.1",
+            headers={"Origin": "https://127.0.0.1"},
         )
 
     def _login(self, client):
@@ -274,6 +274,7 @@ class AuthSessionContractTests(unittest.TestCase):
         class RequestStub:
             def __init__(self, headers):
                 self.headers = headers
+                self.client = type("Client", (), {"host": "127.0.0.1"})()
         self.assertEqual(
             provider.get_authenticated_login(RequestStub({TEST_LOGIN_HEADER: "j.dupont"})),
             "j.dupont",
@@ -298,12 +299,12 @@ class AuthSessionContractTests(unittest.TestCase):
         with patch.dict(os.environ, {"APP_ENV": "development", "APP_ENABLE_TEST_LOGIN": "true"}):
             application = create_app(
                 db_manager_override=DatabaseConnectionManager(self.db_path),
-                public_origin_override="https://planning-genie.test",
+                public_origin_override="https://127.0.0.1",
             )
         with TestClient(
             application,
-            base_url="https://planning-genie.test",
-            headers={"Origin": "https://planning-genie.test"},
+            base_url="https://127.0.0.1",
+            headers={"Origin": "https://127.0.0.1"},
         ) as client:
             choices = client.get("/api/auth/dev-users")
             self.assertEqual(choices.status_code, 200)
@@ -319,12 +320,12 @@ class AuthSessionContractTests(unittest.TestCase):
         with patch.dict(os.environ, {"APP_ENV": "development", "APP_ENABLE_TEST_LOGIN": "false"}):
             application = create_app(
                 db_manager_override=DatabaseConnectionManager(self.db_path),
-                public_origin_override="https://planning-genie.test",
+                public_origin_override="https://127.0.0.1",
             )
         with TestClient(
             application,
-            base_url="https://planning-genie.test",
-            headers={"Origin": "https://planning-genie.test"},
+            base_url="https://127.0.0.1",
+            headers={"Origin": "https://127.0.0.1"},
         ) as client:
             choices = client.get("/api/auth/dev-users")
             login = client.post("/api/auth/login", headers={TEST_LOGIN_HEADER: "j.dupont"})
@@ -335,13 +336,13 @@ class AuthSessionContractTests(unittest.TestCase):
     def test_login_simulation_is_unavailable_without_identity_provider(self):
         application = create_app(
             db_manager_override=DatabaseConnectionManager(self.db_path),
-            public_origin_override="https://planning-genie.test",
+            public_origin_override="https://127.0.0.1",
         )
         with patch.dict(os.environ, {"ALLOW_LOGIN_OVERRIDE": "true"}):
             with TestClient(
                 application,
-                base_url="https://planning-genie.test",
-                headers={"Origin": "https://planning-genie.test"},
+                base_url="https://127.0.0.1",
+                headers={"Origin": "https://127.0.0.1"},
             ) as client:
                 response = client.post(
                     "/api/auth/login",
@@ -431,11 +432,11 @@ class AuthSessionContractTests(unittest.TestCase):
             application = create_app(
                 db_manager_override=DatabaseConnectionManager(self.db_path),
                 identity_provider=FakeIdentityProvider("auth.contract"),
-                public_origin_override="https://planning-genie.test",
+                public_origin_override="https://127.0.0.1",
             )
         with TestClient(
             application,
-            base_url="https://planning-genie.test",
+            base_url="https://127.0.0.1",
             headers={"Origin": "http://127.0.0.1:8000"},
         ) as client:
             response = client.post("/api/auth/login")
@@ -452,8 +453,8 @@ class AuthSessionContractTests(unittest.TestCase):
             )
         with TestClient(
             application,
-            base_url="https://planning-genie.test",
-            headers={"Origin": "https://planning-genie.test"},
+            base_url="https://127.0.0.1",
+            headers={"Origin": "https://127.0.0.1"},
         ) as client:
             response = client.post("/api/auth/login")
         self.assertEqual(response.status_code, 503)
