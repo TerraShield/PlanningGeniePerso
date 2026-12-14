@@ -260,6 +260,7 @@ export class MonthCalendarView {
     const bInput = modal.querySelector("#input-rgb-b");
     const hexInput = modal.querySelector("#input-color-hex");
     const okBtn = modal.querySelector("#btn-color-ok");
+    const resetBtn = modal.querySelector("#btn-color-reset");
     const cancelBtn = modal.querySelector("#btn-color-cancel");
     const closeBtn = modal.querySelector("#btn-color-modal-close");
 
@@ -433,6 +434,7 @@ export class MonthCalendarView {
         modalTitle.textContent = `Couleur — ${tp.libelle || tp.code_type}`;
       }
       renderPaletteGrids();
+      resetBtn?.classList.toggle("hidden", !tp.couleur_personnalisee);
       setFromHex((tp.couleur_hex || "#2563EB").toUpperCase());
       modal.classList.remove("hidden");
       modal.classList.add("flex");
@@ -533,21 +535,23 @@ export class MonthCalendarView {
     if (cancelBtn) cancelBtn.onclick = closeModal;
     if (closeBtn) closeBtn.onclick = closeModal;
 
+    const getColorApiUrl = (suffix = "") => {
+      const storedSession = JSON.parse(sessionStorage.getItem("planning_genie_session") || "null");
+      const overrideLogin =
+        storedSession?.auth_mode === "override_dev"
+          ? storedSession.user?.login_windows || storedSession.as_login || null
+          : null;
+      const path = `/api/agent/settings/colors${suffix}`;
+      return overrideLogin
+        ? `${path}?as_login=${encodeURIComponent(overrideLogin)}`
+        : path;
+    };
+
     if (okBtn) {
       okBtn.onclick = async () => {
         if (!activeType) return;
 
-        const storedSession = JSON.parse(sessionStorage.getItem("planning_genie_session") || "null");
-        const overrideLogin =
-          storedSession?.auth_mode === "override_dev"
-            ? storedSession.user?.login_windows || storedSession.as_login || null
-            : null;
-
-        const url = overrideLogin
-          ? `/api/agent/settings/colors?as_login=${encodeURIComponent(overrideLogin)}`
-          : "/api/agent/settings/colors";
-
-        const resp = await fetch(url, {
+        const resp = await fetch(getColorApiUrl(), {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -563,15 +567,50 @@ export class MonthCalendarView {
           return;
         }
 
+        const result = await resp.json();
         const savedType = activeType;
-        savedType.couleur_hex = state.hex;
-        if (activeSquareEl) activeSquareEl.style.backgroundColor = state.hex;
-        if (activeSwatchEl) activeSwatchEl.style.backgroundColor = state.hex;
+        const savedColor = result.couleur_hex || state.hex;
+        savedType.couleur_hex = savedColor;
+        savedType.couleur_personnalisee = true;
+        if (activeSquareEl) activeSquareEl.style.backgroundColor = savedColor;
+        if (activeSwatchEl) activeSwatchEl.style.backgroundColor = savedColor;
 
         closeModal();
 
         if (typeof onColorUpdated === "function") {
-          onColorUpdated(savedType.id_type_position, savedType.code_type, state.hex);
+          onColorUpdated(savedType.id_type_position, savedType.code_type, savedColor, true);
+        }
+      };
+    }
+
+    if (resetBtn) {
+      resetBtn.onclick = async () => {
+        if (!activeType) return;
+
+        const resp = await fetch(
+          getColorApiUrl(`/${activeType.id_type_position}`),
+          { method: "DELETE" }
+        );
+
+        if (!resp.ok) {
+          const errText = await resp.text();
+          console.error("Erreur réinitialisation couleur:", resp.status, errText);
+          if (feedbackEl) feedbackEl.textContent = `Erreur (${resp.status}) : ${errText}`;
+          return;
+        }
+
+        const result = await resp.json();
+        const savedType = activeType;
+        const defaultColor = result.couleur_hex;
+        savedType.couleur_hex = defaultColor;
+        savedType.couleur_personnalisee = false;
+        if (activeSquareEl) activeSquareEl.style.backgroundColor = defaultColor;
+        if (activeSwatchEl) activeSwatchEl.style.backgroundColor = defaultColor;
+
+        closeModal();
+
+        if (typeof onColorUpdated === "function") {
+          onColorUpdated(savedType.id_type_position, savedType.code_type, defaultColor, false);
         }
       };
     }
