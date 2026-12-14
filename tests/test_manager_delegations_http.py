@@ -134,5 +134,27 @@ class ManagerDelegationHttpTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+    def test_manager_workspace_and_delegation_candidates_are_available(self):
+        with self.client("deleg.manager") as client:
+            self.login(client)
+            page = client.get("/dashboard/manager")
+            script = client.get("/html/manager/js/delegations-app.js")
+            candidates = client.get("/api/manager/delegation-candidates")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Gestion des suppléances", page.text)
+        self.assertEqual(script.status_code, 200)
+        self.assertIn("planning_genie_csrf", script.text)
+        self.assertEqual(candidates.status_code, 200)
+        candidate_ids = {row["id_agent"] for row in candidates.json()["candidates"]}
+        self.assertIn(self.substitute, candidate_ids)
+        self.assertNotIn(self.manager, candidate_ids)
+
+    def test_non_manager_cannot_load_delegation_candidates(self):
+        with self.client("deleg.sub") as client:
+            self.login(client)
+            response = client.get("/api/manager/delegation-candidates")
+        self.assertEqual(response.status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
