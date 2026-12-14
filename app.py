@@ -273,6 +273,11 @@ def serve_agent_dashboard():
     return FileResponse(path)
 
 
+@router.get("/manager")
+def serve_manager_default_route():
+    return serve_manager_dashboard()
+
+
 @router.get("/dashboard/manager")
 def serve_manager_dashboard():
     path = HTML_DIR / "manager" / "manager.html"
