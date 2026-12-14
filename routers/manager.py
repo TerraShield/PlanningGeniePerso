@@ -190,6 +190,28 @@ def build_manager_router(
         except ValueError:
             raise HTTPException(status_code=400, detail="Date de début invalide. Format attendu : YYYY-MM-DD.")
 
+    @router.get("/api/manager/places")
+    def list_manager_places(
+        agent: dict = Depends(get_current_agent),
+        db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        try:
+            with db_manager.connect() as conn:
+                access = resolve_manager_access(conn, int(agent["id_agent"]))
+                require_manager_permission(access, "can_edit_planning")
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    """
+                    SELECT id_lieu, libelle
+                    FROM lieux_autorises
+                    WHERE COALESCE(actif, 1) = 1
+                    ORDER BY libelle COLLATE NOCASE;
+                    """
+                ).fetchall()
+                return {"places": [dict(row) for row in rows]}
+        except ManagerAccessError as exc:
+            _raise_http_access_error(exc)
+
     @router.post("/api/manager/requests/{id_position}/decision")
     def decide_manager_request(
         id_position: int,
