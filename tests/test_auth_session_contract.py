@@ -4,12 +4,15 @@ The routes are intentionally not implemented yet. These tests define the
 HTTP contract that the production implementation must satisfy.
 """
 
+import hashlib
+import os
 import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -94,6 +97,27 @@ class AuthSessionContractTests(unittest.TestCase):
 
     def _login(self, client):
         return client.post("/api/auth/login")
+
+
+    def _session_hash(self, token):
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def _set_session_field(self, token, field, value):
+        if field not in ("revoked_at", "expires_at"):
+            raise ValueError("Unsupported test field")
+        with DatabaseConnectionManager(self.db_path).connect() as conn:
+            conn.execute(
+                "UPDATE auth_sessions SET " + field + " = ? WHERE session_id_hash = ?;",
+                (value, self._session_hash(token)),
+            )
+
+    def _get_revoked_at(self, token):
+        with DatabaseConnectionManager(self.db_path).connect() as conn:
+            row = conn.execute(
+                "SELECT revoked_at FROM auth_sessions WHERE session_id_hash = ?;",
+                (self._session_hash(token),),
+            ).fetchone()
+        return row[0] if row else None
 
     def test_login_rejects_missing_windows_identity(self):
         with self._client(None) as client:
@@ -187,6 +211,70 @@ class AuthSessionContractTests(unittest.TestCase):
             response = client.post("/api/auth/logout")
 
         self.assertEqual(response.status_code, 403)
+
+
+    def test_session_endpoint_rejects_modified_cookie(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            client.cookies.set(SESSION_COOKIE, "modified-session-token")
+            response = client.get("/api/auth/session")
+        self.assertEqual(response.status_code, 401)
+
+    def test_revoked_session_cannot_be_reused(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            token = client.cookies.get(SESSION_COOKIE)
+            self._set_session_field(token, "revoked_at", "2026-12-14 12:00:00")
+            response = client.get("/api/auth/session")
+        self.assertEqual(response.status_code, 401)
+
+    def test_expired_session_is_revoked_in_database(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            token = client.cookies.get(SESSION_COOKIE)
+            self._set_session_field(token, "expires_at", "2000-01-01 00:00:00")
+            response = client.get("/api/auth/session")
+        self.assertEqual(response.status_code, 401)
+        self.assertIsNotNone(self._get_revoked_at(token))
+
+    def test_logout_rejects_incorrect_csrf_token(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            response = client.post(
+                "/api/auth/logout",
+                headers={CSRF_HEADER: "not-the-cookie-token"},
+            )
+            session_check = client.get("/api/auth/session")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(session_check.status_code, 200)
+
+    def test_browser_cannot_override_trusted_windows_identity(self):
+        with self._client() as client:
+            response = client.post(
+                "/api/auth/login",
+                params={"as_login": "unknown.attacker"},
+            )
+            self.assertEqual(response.status_code, 200)
+            profile = client.get("/api/auth/session")
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.json()["user"]["login_windows"], "auth.contract")
+
+    def test_login_simulation_is_unavailable_without_identity_provider(self):
+        application = create_app(
+            db_manager_override=DatabaseConnectionManager(self.db_path),
+        )
+        with patch.dict(os.environ, {"ALLOW_LOGIN_OVERRIDE": "true"}):
+            with TestClient(application, base_url="https://planning-genie.test") as client:
+                response = client.post(
+                    "/api/auth/login",
+                    params={"as_login": "auth.contract"},
+                )
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn(SESSION_COOKIE, response.cookies)
 
 
 if __name__ == "__main__":
