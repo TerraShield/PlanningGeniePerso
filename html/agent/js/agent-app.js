@@ -1,4 +1,4 @@
-import { AgentApiClient } from "./agent-api.js?v=7";
+import { AgentApiClient } from "./agent-api.js?v=8";
 import { MonthCalendarView } from "./agent-calendar.js?v=10";
 import { PositionFormController } from "./agent-form.js?v=6";
 import { PositionsTableView } from "./agent-positions-table.js?v=6";
@@ -14,13 +14,10 @@ const PARTIALS = [
   "/html/agent/partials/tab-parametres.html"
 ];
 
-const storedSession = JSON.parse(sessionStorage.getItem("planning_genie_session") || "null");
-const overrideLogin = storedSession?.auth_mode === "override_dev" ? storedSession.user?.login_windows : null;
-
-const apiClient = new AgentApiClient(overrideLogin);
+const apiClient = new AgentApiClient();
 const calendarView = new MonthCalendarView(apiClient);
 const tableView = new PositionsTableView();
-const tileManager = new TileManager(overrideLogin || storedSession?.user?.login_windows);
+const tileManager = new TileManager();
 
 let latestDashboardData = null;
 
@@ -185,10 +182,34 @@ function bindControls() {
     btn.addEventListener("click", () => stepMonth(Number(btn.dataset.monthStep)));
   });
 
+  document.getElementById("btn-logout")?.addEventListener("click", handleLogout);
+
   document.getElementById("btn-reset-tiles")?.addEventListener("click", () => {
     tileManager.resetAll();
     tileManager.renderSettings("tiles-settings-list");
   });
+}
+
+async function handleLogout() {
+  const button = document.getElementById("btn-logout");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Déconnexion...";
+  }
+
+  try {
+    const response = await apiClient.logout();
+    if (!response.ok) {
+      throw new Error(`HTTP_${response.status}`);
+    }
+    window.location.assign("/");
+  } catch {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Déconnexion";
+    }
+    window.alert("La déconnexion a échoué. Vérifiez votre connexion puis réessayez.");
+  }
 }
 
 async function init() {
