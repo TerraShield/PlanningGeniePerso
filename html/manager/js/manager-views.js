@@ -1,4 +1,4 @@
-import { escapeHtml, formatDateFr, formatDayShort } from "./manager-utils.js";
+import { escapeHtml, formatDateFr, formatDayShort } from "./manager-utils.js?v=1";
 
 export function getActiveSuppleanceEnCours(state) {
   return state.data?.suppleance_en_cours || state.session?.suppleance_en_cours || null;
