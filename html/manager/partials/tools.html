@@ -1,0 +1,43 @@
+<aside id="mgr-right-col" class="space-y-4">
+  <h3 id="mgr-right-title" class="text-base font-bold text-slate-800">Outils de gestion</h3>
+  <div id="mgr-right-tiles" class="space-y-4">
+    <section id="section-delegation" data-tile-id="delegation_tool" class="bg-white border border-marianne-border rounded p-4 space-y-3">
+      <h4 class="text-sm font-bold text-slate-800">Suppléances</h4>
+      <p class="text-xs text-slate-600">Créer, consulter et clôturer les délégations de validation et de planning.</p>
+      <a href="/dashboard/manager/suppleances" class="block text-center w-full py-2 px-3 rounded bg-[#1e3a6e] hover:bg-[#152a52] text-white text-xs font-semibold">Gérer les suppléances</a>
+    </section>
+    <section id="section-bulk" data-tile-id="bulk_planning_tool" class="bg-white border border-marianne-border rounded p-4 space-y-3">
+      <div>
+        <h4 class="text-sm font-bold text-slate-800">Modification rapide du planning</h4>
+        <p class="text-[11px] text-marianne-muted">Appliquer une position à tous les agents de l'équipe.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label for="bulk-date-start" class="block text-[11px] text-slate-600">Début</label>
+          <input id="bulk-date-start" type="date" class="w-full rounded border border-marianne-border bg-white px-2 py-1 text-xs">
+        </div>
+        <div class="space-y-1">
+          <label for="bulk-date-end" class="block text-[11px] text-slate-600">Fin</label>
+          <input id="bulk-date-end" type="date" class="w-full rounded border border-marianne-border bg-white px-2 py-1 text-xs">
+        </div>
+      </div>
+      <div class="space-y-1 text-xs">
+        <label for="bulk-position-type" class="block font-medium text-slate-700">Position</label>
+        <select id="bulk-position-type" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs">
+          <option value="">Choisir une position</option>
+          <option value="PRESENT">Présent au poste</option>
+          <option value="MISSION">Mission extérieure</option>
+          <option value="STAGE">Stage</option>
+        </select>
+      </div>
+      <div class="space-y-1 text-xs">
+        <label for="bulk-location" class="block font-medium text-slate-700">Lieu (mission / stage)</label>
+        <select id="bulk-location" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs">
+          <option value="">Choisir un lieu autorisé</option>
+        </select>
+      </div>
+      <button id="btn-apply-bulk" type="button" class="w-full py-2 px-3 rounded bg-[#1e3a6e] hover:bg-[#152a52] text-white text-xs font-semibold">Appliquer à l'équipe</button>
+      <p id="bulk-feedback" role="status" class="text-[11px] text-slate-600 min-h-[1rem]"></p>
+    </section>
+  </div>
+</aside>
