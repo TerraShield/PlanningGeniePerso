@@ -195,11 +195,17 @@ def get_current_agent(
 
     with db_manager.connect(immediate=True) as conn:
         session = session_service_factory(conn).validate_session(session_token)
-        if not session:
-            raise HTTPException(status_code=401, detail="Session applicative invalide ou expirée.")
-        agent = AgentRepository(conn).find_active_by_id(session["id_agent"])
-        if not agent:
-            raise HTTPException(status_code=403, detail="Compte agent inconnu ou inactif.")
+        agent = (
+            AgentRepository(conn).find_active_by_id(session["id_agent"])
+            if session else None
+        )
+
+    # Raise after leaving the transaction so an expired session's revocation
+    # is committed rather than rolled back with the HTTP error.
+    if not session:
+        raise HTTPException(status_code=401, detail="Session applicative invalide ou expirée.")
+    if not agent:
+        raise HTTPException(status_code=403, detail="Compte agent inconnu ou inactif.")
     return agent
 
 
