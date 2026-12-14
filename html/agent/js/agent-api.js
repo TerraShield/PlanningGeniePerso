@@ -67,6 +67,24 @@ export class AgentApiClient {
     );
   }
 
+  async fetchMealExclusions(yearMonth) {
+    const res = await this.request(
+      `/api/agent/repas?month=${encodeURIComponent(yearMonth)}`
+    );
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async setMealExclusion(payload) {
+    const res = await this.request("/api/agent/repas/non-mangeant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
   async logout() {
     return this.request("/api/auth/logout", { method: "POST" });
   }
