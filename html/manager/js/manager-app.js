@@ -216,7 +216,11 @@ function bindEvents() {
     document.getElementById("mgr-modal-type").value = position.code_type || "";
     document.getElementById("mgr-modal-start").value = position.date_debut || state.contextTarget.dayIso;
     document.getElementById("mgr-modal-end").value = position.date_fin || state.contextTarget.dayIso;
-    document.getElementById("mgr-modal-location").value = position.emplacement || "";
+    const locationSelect = document.getElementById("mgr-modal-location");
+    if (position.emplacement && !Array.from(locationSelect.options).some((option) => option.value === position.emplacement)) {
+      locationSelect.add(new Option(`${position.emplacement} (lieu inactif)`, position.emplacement));
+    }
+    locationSelect.value = position.emplacement || "";
     document.getElementById("mgr-modal-motif").value = position.motif || "";
     editModal.classList.remove("hidden");
     editModal.classList.add("flex");
@@ -267,7 +271,8 @@ function bindEvents() {
       body.code_type = document.getElementById("mgr-modal-type").value || position.code_type;
       body.date_debut = document.getElementById("mgr-modal-start").value;
       body.date_fin = document.getElementById("mgr-modal-end").value;
-      body.emplacement = document.getElementById("mgr-modal-location").value;
+      const chosenLocation = document.getElementById("mgr-modal-location").value;
+      if (chosenLocation !== (position.emplacement || "")) body.emplacement = chosenLocation;
     } else {
       body.nouvel_agent_id = Number(document.getElementById("mgr-modal-agent").value);
     }
