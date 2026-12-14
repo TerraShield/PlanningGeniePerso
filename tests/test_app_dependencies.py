@@ -1,5 +1,6 @@
 """Tests for replaceable application infrastructure dependencies."""
 
+import asyncio
 import sqlite3
 import tempfile
 import unittest
@@ -78,6 +79,22 @@ class ApplicationDependencyTests(unittest.TestCase):
             self.assertIs(service.repository.conn, conn)
         finally:
             conn.close()
+
+    def test_lifespan_initializes_application_database(self):
+        async def run_lifespan():
+            async with self.application.router.lifespan_context(self.application):
+                with self.db_manager.connect() as conn:
+                    row = conn.execute(
+                        """
+                        SELECT name
+                        FROM sqlite_master
+                        WHERE type = 'table'
+                          AND name = 'preferences_couleurs_agent';
+                        """
+                    ).fetchone()
+                    self.assertIsNotNone(row)
+
+        asyncio.run(run_lifespan())
 
     def test_two_applications_keep_independent_dependencies(self):
         other_manager = DatabaseConnectionManager(
