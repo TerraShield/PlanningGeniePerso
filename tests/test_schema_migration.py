@@ -42,6 +42,7 @@ class SchemaMigrationTests(unittest.TestCase):
                 )
             }
             self.assertIn("version", columns)
+            self.assertIn("emplacement", columns)
             conn.execute(
                 "INSERT INTO positions_administratives (id_position) VALUES (7);"
             )
@@ -58,11 +59,16 @@ class SchemaMigrationTests(unittest.TestCase):
             }
             self.assertIn("auth_sessions", tables)
             self.assertIn("active_edit_locks", tables)
+            self.assertIn("lieux_autorises", tables)
+            self.assertIn("repas_exclusions", tables)
+            versions = {
+                row[0] for row in conn.execute(
+                    "SELECT version FROM schema_migrations ORDER BY version;"
+                )
+            }
             self.assertEqual(
-                conn.execute(
-                    "SELECT version FROM schema_migrations;"
-                ).fetchone()[0],
-                MIGRATION_VERSION,
+                versions,
+                {MIGRATION_VERSION, "0002_add_meal_exclusions_and_places"},
             )
 
     def test_migration_is_idempotent(self):
