@@ -17,6 +17,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app import create_app
+from auth.development_identity_provider import DevelopmentIdentityProvider, TEST_LOGIN_HEADER
 from auth.session_service import SessionService
 from db.connection import DatabaseConnectionManager
 from repositories.session_repository import SessionRepository
@@ -267,6 +268,69 @@ class AuthSessionContractTests(unittest.TestCase):
             profile = client.get("/api/auth/session")
         self.assertEqual(profile.status_code, 200)
         self.assertEqual(profile.json()["user"]["login_windows"], "auth.contract")
+
+    def test_development_identity_provider_accepts_only_predefined_test_profiles(self):
+        provider = DevelopmentIdentityProvider()
+        class RequestStub:
+            def __init__(self, headers):
+                self.headers = headers
+        self.assertEqual(
+            provider.get_authenticated_login(RequestStub({TEST_LOGIN_HEADER: "j.dupont"})),
+            "j.dupont",
+        )
+        self.assertIsNone(
+            provider.get_authenticated_login(RequestStub({TEST_LOGIN_HEADER: "unknown.user"}))
+        )
+        self.assertIsNone(
+            provider.get_authenticated_login(RequestStub({}))
+        )
+
+    def test_local_test_profile_can_create_a_real_application_session(self):
+        with DatabaseConnectionManager(self.db_path).connect() as conn:
+            role_id = conn.execute("SELECT id_role FROM roles WHERE code_role = ?;", ("AGENT",)).fetchone()[0]
+            service_id = conn.execute("SELECT id_service FROM services WHERE nom_service = ?;", ("Service auth contract",)).fetchone()[0]
+            conn.execute(
+                """INSERT INTO agents (matricule, login_windows, nom, prenom, id_role, id_service, actif)
+                   VALUES (?, ?, ?, ?, ?, ?, 1);""",
+                ("TEST-JD-001", "j.dupont", "DUPONT", "Jean", role_id, service_id),
+            )
+
+        with patch.dict(os.environ, {"APP_ENV": "development", "APP_ENABLE_TEST_LOGIN": "true"}):
+            application = create_app(
+                db_manager_override=DatabaseConnectionManager(self.db_path),
+                public_origin_override="https://planning-genie.test",
+            )
+        with TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "https://planning-genie.test"},
+        ) as client:
+            choices = client.get("/api/auth/dev-users")
+            self.assertEqual(choices.status_code, 200)
+            self.assertEqual(choices.json()["users"][0]["login_windows"], "j.dupont")
+            login = client.post("/api/auth/login", headers={TEST_LOGIN_HEADER: "j.dupont"})
+            self.assertEqual(login.status_code, 200)
+            profile = client.get("/api/auth/session")
+
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.json()["user"]["login_windows"], "j.dupont")
+
+    def test_local_test_profiles_are_hidden_when_test_mode_is_disabled(self):
+        with patch.dict(os.environ, {"APP_ENV": "development", "APP_ENABLE_TEST_LOGIN": "false"}):
+            application = create_app(
+                db_manager_override=DatabaseConnectionManager(self.db_path),
+                public_origin_override="https://planning-genie.test",
+            )
+        with TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "https://planning-genie.test"},
+        ) as client:
+            choices = client.get("/api/auth/dev-users")
+            login = client.post("/api/auth/login", headers={TEST_LOGIN_HEADER: "j.dupont"})
+
+        self.assertEqual(choices.status_code, 404)
+        self.assertEqual(login.status_code, 503)
 
     def test_login_simulation_is_unavailable_without_identity_provider(self):
         application = create_app(
