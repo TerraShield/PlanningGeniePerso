@@ -6,6 +6,8 @@ Run from the repository root with:
 
 import ast
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import tempfile
 from contextlib import closing
 import unittest
@@ -15,6 +17,7 @@ from unittest.mock import patch
 
 from db.connection import DatabaseConnectionManager
 from services.position_service import PositionService
+from services.position_validation import _verifier_plafond_absence_exceptionnelle
 
 
 class PositionTransactionTests(unittest.TestCase):
@@ -171,6 +174,46 @@ class PositionTransactionTests(unittest.TestCase):
         with second_manager.connect(immediate=True) as conn:
             self.assertTrue(conn.in_transaction)
 
+    def test_concurrent_position_requests_respect_daily_hour_limit(self):
+        """Two simultaneous 1h15 requests cannot exceed the 2h daily limit."""
+        request_date = date.today() + timedelta(days=20)
+        start_barrier = Barrier(2)
+
+        def submit_request():
+            start_barrier.wait(timeout=5)
+            try:
+                with self.manager.connect(immediate=True) as conn:
+                    _verifier_plafond_absence_exceptionnelle(
+                        conn=conn,
+                        id_agent=self.agent_id,
+                        code_type="ABS_EXCEPTIONNELLE",
+                        date_debut=request_date,
+                        date_fin=request_date,
+                        duree_heures=1.25,
+                    )
+                    PositionService(conn).create_position(
+                        agent={
+                            "id_agent": self.agent_id,
+                            "id_responsable_n1": self.manager_id,
+                        },
+                        code_type="ABS_EXCEPTIONNELLE",
+                        date_debut=request_date,
+                        date_fin=request_date,
+                        motif="[08:00-09:15] Demande concurrente",
+                    )
+                return "accepted"
+            except ValueError:
+                return "rejected"
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes = list(executor.map(lambda _: submit_request(), range(2)))
+
+        self.assertCountEqual(outcomes, ["accepted", "rejected"])
+        counts = self._counts()
+        self.assertEqual(counts["positions_administratives"], 1)
+        self.assertEqual(counts["validations_suivi"], 1)
+        self.assertEqual(counts["historique_audit"], 1)
+
     def test_position_endpoint_uses_immediate_before_business_checks(self):
         """The API must acquire the write lock before reading the plafond."""
         app_path = Path(__file__).resolve().parents[1] / "app.py"
@@ -208,6 +251,22 @@ class PositionTransactionTests(unittest.TestCase):
         self.assertEqual(
             len(validator_calls), 1,
             "The plafond check must run inside the immediate transaction.",
+        )
+
+        validator_call = validator_calls[0]
+        handled_by_http_400 = any(
+            isinstance(node, ast.Try)
+            and validator_call in list(ast.walk(node))
+            and any(
+                isinstance(handler.type, ast.Name)
+                and handler.type.id == "ValueError"
+                for handler in node.handlers
+            )
+            for node in ast.walk(immediate_contexts[0])
+        )
+        self.assertTrue(
+            handled_by_http_400,
+            "Plafond validation errors must be caught and returned as HTTP 400.",
         )
 
 
