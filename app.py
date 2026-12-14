@@ -251,10 +251,6 @@ def get_session_and_profile(agent: dict = Depends(get_current_agent)):
                 "id_agent": agent["id_responsable_n1"],
                 "nom_complet": n1_full_name,
             },
-            "soldes": {
-                "conges": agent["solde_conges"],
-                "rtt": agent["solde_rtt"],
-            },
             "role": {
                 "id_role": agent["id_role"],
                 "code_role": agent["code_role"],
