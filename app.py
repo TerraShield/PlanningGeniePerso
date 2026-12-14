@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from auth.identity_provider import IdentityProvider
+from auth.development_identity_provider import DEVELOPMENT_TEST_USERS, DevelopmentIdentityProvider
 from auth.session_service import SessionService
 from auth.windows_session import WindowsSessionResolver
 from db.connection import DatabaseConnectionManager
@@ -262,6 +263,28 @@ def serve_agent_dashboard():
         raise HTTPException(status_code=404, detail="Fichier agent.html introuvable.")
     return FileResponse(path)
 
+
+@router.get("/api/auth/dev-users")
+def get_development_test_users(
+    request: Request,
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+):
+    if not request.app.state.dev_test_login_enabled:
+        raise HTTPException(status_code=404, detail="Mode de test local désactivé.")
+
+    users = []
+    with db_manager.connect() as conn:
+        repository = AgentRepository(conn)
+        for preset in DEVELOPMENT_TEST_USERS:
+            agent = repository.find_active_by_login(preset["login_windows"])
+            if agent:
+                users.append({
+                    "login_windows": agent["login_windows"],
+                    "prenom": agent["prenom"],
+                    "nom": agent["nom"],
+                    "role": agent["libelle_role"],
+                })
+    return {"enabled": True, "users": users}
 
 @router.post("/api/auth/login")
 def login(
@@ -650,6 +673,13 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.db_manager = db_manager_override or DatabaseConnectionManager(DB_PATH)
+    dev_test_login_enabled = (
+        os.environ.get("APP_ENV", "").strip().lower() == "development"
+        and os.environ.get("APP_ENABLE_TEST_LOGIN", "").strip().lower() == "true"
+    )
+    application.state.dev_test_login_enabled = dev_test_login_enabled
+    if identity_provider is None and dev_test_login_enabled:
+        identity_provider = DevelopmentIdentityProvider()
     application.state.identity_provider = identity_provider
     application.state.session_service_factory = session_service_factory or build_session_service
     application.state.session_resolver = session_resolver_override or WindowsSessionResolver()
