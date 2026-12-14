@@ -1,13 +1,16 @@
+import hashlib
+import hmac
 import os
+import secrets
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -50,6 +53,102 @@ def get_session_service_factory(request: Request) -> Callable[[sqlite3.Connectio
 
 router = APIRouter()
 
+SESSION_COOKIE_NAME = "planning_genie_session"
+CSRF_COOKIE_NAME = "planning_genie_csrf"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+SESSION_COOKIE_MAX_AGE = 30 * 60
+
+
+def _set_auth_cookies(response, session_token: str, csrf_token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_token,
+        max_age=SESSION_COOKIE_MAX_AGE,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=csrf_token,
+        max_age=SESSION_COOKIE_MAX_AGE,
+        httponly=False,
+        secure=True,
+        samesite="lax",
+        path="/",
+    )
+
+
+def _clear_auth_cookies(response) -> None:
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME, path="/", secure=True,
+        httponly=True, samesite="lax",
+    )
+    response.delete_cookie(
+        key=CSRF_COOKIE_NAME, path="/", secure=True,
+        httponly=False, samesite="lax",
+    )
+
+
+def _require_csrf(request: Request, csrf_header: Optional[str]) -> None:
+    cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+    if (
+        not cookie_token
+        or not csrf_header
+        or not hmac.compare_digest(cookie_token, csrf_header)
+    ):
+        raise HTTPException(status_code=403, detail="Jeton CSRF invalide ou absent.")
+
+
+def _profile_payload(agent: dict) -> dict:
+    role_code = agent["code_role"]
+    default_route = "/dashboard/agent"
+    if role_code == "ADMIN":
+        default_route = "/admin"
+    elif role_code == "SECRETARIAT":
+        default_route = "/secretariat"
+    elif role_code == "MANAGER":
+        default_route = "/manager"
+
+    n1_full_name = (
+        f"{agent.get('n1_prenom') or ''} {agent.get('n1_nom') or ''}".strip()
+        or None
+    )
+    return {
+        "authenticated": True,
+        "default_route": default_route,
+        "user": {
+            "id_agent": agent["id_agent"],
+            "matricule": agent["matricule"],
+            "login_windows": agent["login_windows"],
+            "nom": agent["nom"],
+            "prenom": agent["prenom"],
+            "email": agent["email"],
+            "service": {
+                "id_service": agent["id_service"],
+                "nom_service": agent["nom_service"],
+                "code_section": agent["code_section"],
+            },
+            "id_responsable_n1": agent["id_responsable_n1"],
+            "responsable_n1_nom": n1_full_name,
+            "responsable_n1": {
+                "id_agent": agent["id_responsable_n1"],
+                "nom_complet": n1_full_name,
+            },
+            "role": {
+                "id_role": agent["id_role"],
+                "code_role": agent["code_role"],
+                "libelle": agent["libelle_role"],
+                "permissions": {
+                    "peut_valider": bool(agent["peut_valider"]),
+                    "vue_globale": bool(agent["vue_globale"]),
+                    "acces_admin": bool(agent["acces_admin"]),
+                },
+            },
+        },
+    }
+
 
 def ensure_agent_color_preferences_table(db_manager: DatabaseConnectionManager) -> None:
     """Create the personal color preference table for existing databases."""
@@ -87,27 +186,20 @@ class PositionColorUpdateRequest(BaseModel):
 
 def get_current_agent(
     request: Request,
-    as_login: Optional[str] = Query(default=None),
     db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
 ) -> dict:
-    session_info = request.app.state.session_resolver.resolve(override_login=as_login)
-    login = session_info["login_windows"]
-    if not login:
-        raise HTTPException(status_code=401, detail="Session Windows introuvable.")
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not session_token:
+        raise HTTPException(status_code=401, detail="Session applicative absente.")
 
-    with db_manager.connect() as conn:
-        agent = AgentRepository(conn).find_active_by_login(login)
-
-    if not agent:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "message": "Session Windows non reconnue ou compte inactif.",
-                "login_windows": login,
-                "auth_mode": session_info["auth_mode"],
-            },
-        )
-    agent["_session_info"] = session_info
+    with db_manager.connect(immediate=True) as conn:
+        session = session_service_factory(conn).validate_session(session_token)
+        if not session:
+            raise HTTPException(status_code=401, detail="Session applicative invalide ou expirée.")
+        agent = AgentRepository(conn).find_active_by_id(session["id_agent"])
+        if not agent:
+            raise HTTPException(status_code=403, detail="Compte agent inconnu ou inactif.")
     return agent
 
 
@@ -127,59 +219,53 @@ def serve_agent_dashboard():
     return FileResponse(path)
 
 
+@router.post("/api/auth/login")
+def login(
+    request: Request,
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    identity_provider: Optional[IdentityProvider] = Depends(get_identity_provider),
+    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
+):
+    if identity_provider is None:
+        raise HTTPException(status_code=503, detail="Fournisseur d'identité Windows non configuré.")
+
+    login_windows = identity_provider.get_authenticated_login(request)
+    if not login_windows or not login_windows.strip():
+        raise HTTPException(status_code=401, detail="Authentification Windows absente.")
+
+    with db_manager.connect(immediate=True) as conn:
+        agent = AgentRepository(conn).find_active_by_login(login_windows.strip())
+        if not agent:
+            raise HTTPException(status_code=403, detail="Compte Windows inconnu ou inactif.")
+        session_data = session_service_factory(conn).create_session(agent["id_agent"])
+
+    csrf_token = secrets.token_urlsafe(32)
+    response = JSONResponse({"authenticated": True})
+    _set_auth_cookies(response, session_data["token"], csrf_token)
+    return response
+
+
 @router.get("/api/auth/session")
 def get_session_and_profile(agent: dict = Depends(get_current_agent)):
-    session_info = agent["_session_info"]
-    role_code = agent["code_role"]
+    return _profile_payload(agent)
 
-    default_route = "/dashboard/agent"
-    if role_code == "ADMIN":
-        default_route = "/admin"
-    elif role_code == "SECRETARIAT":
-        default_route = "/secretariat"
-    elif role_code == "MANAGER":
-        default_route = "/manager"
 
-    n1_full_name = (
-        f"{agent.get('n1_prenom') or ''} {agent.get('n1_nom') or ''}".strip()
-        or None
-    )
+@router.post("/api/auth/logout")
+def logout(
+    request: Request,
+    csrf_header: Optional[str] = Header(default=None, alias=CSRF_HEADER_NAME),
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
+):
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if session_token:
+        _require_csrf(request, csrf_header)
+        with db_manager.connect(immediate=True) as conn:
+            session_service_factory(conn).revoke_session(session_token)
 
-    return {
-        "authenticated": True,
-        "auth_mode": session_info["auth_mode"],
-        "system_login_windows": session_info["system_login_windows"],
-        "default_route": default_route,
-        "user": {
-            "id_agent": agent["id_agent"],
-            "matricule": agent["matricule"],
-            "login_windows": agent["login_windows"],
-            "nom": agent["nom"],
-            "prenom": agent["prenom"],
-            "email": agent["email"],
-            "service": {
-                "id_service": agent["id_service"],
-                "nom_service": agent["nom_service"],
-                "code_section": agent["code_section"],
-            },
-            "id_responsable_n1": agent["id_responsable_n1"],
-            "responsable_n1_nom": n1_full_name,
-            "responsable_n1": {
-                "id_agent": agent["id_responsable_n1"],
-                "nom_complet": n1_full_name,
-            },
-            "role": {
-                "id_role": agent["id_role"],
-                "code_role": agent["code_role"],
-                "libelle": agent["libelle_role"],
-                "permissions": {
-                    "peut_valider": bool(agent["peut_valider"]),
-                    "vue_globale": bool(agent["vue_globale"]),
-                    "acces_admin": bool(agent["acces_admin"]),
-                },
-            },
-        },
-    }
+    response = JSONResponse({"authenticated": False})
+    _clear_auth_cookies(response)
+    return response
 
 
 @router.get("/api/agent/dashboard")
@@ -520,13 +606,19 @@ def create_app(
     application.state.session_service_factory = session_service_factory or build_session_service
     application.state.session_resolver = session_resolver_override or WindowsSessionResolver()
 
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    allowed_origins = [
+        origin.strip()
+        for origin in os.environ.get("APP_ALLOWED_ORIGINS", "").split(",")
+        if origin.strip()
+    ]
+    if allowed_origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PATCH", "DELETE"],
+            allow_headers=["Content-Type", CSRF_HEADER_NAME],
+        )
     application.include_router(router)
 
     # Expose /html/... for the agent workspace scripts and HTML fragments.
