@@ -1,0 +1,114 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from SQL.migrate import MIGRATION_VERSION, run_migrations
+
+
+class SchemaMigrationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "legacy.sqlite"
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.execute(
+                """
+                CREATE TABLE agents (
+                    id_agent INTEGER PRIMARY KEY
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE positions_administratives (
+                    id_position INTEGER PRIMARY KEY
+                );
+                """
+            )
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_migration_adds_version_and_lock_tables_to_legacy_database(self):
+        self.assertTrue(run_migrations(self.db_path))
+
+        with sqlite3.connect(self.db_path) as conn:
+            columns = {
+                row[1] for row in conn.execute(
+                    "PRAGMA table_info(positions_administratives);"
+                )
+            }
+            self.assertIn("version", columns)
+            self.assertEqual(
+                conn.execute(
+                    "SELECT version FROM positions_administratives;"
+                ).fetchone(),
+                None,
+            )
+            tables = {
+                row[0] for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table';"
+                )
+            }
+            self.assertIn("auth_sessions", tables)
+            self.assertIn("active_edit_locks", tables)
+            self.assertEqual(
+                conn.execute(
+                    "SELECT version FROM schema_migrations;"
+                ).fetchone()[0],
+                MIGRATION_VERSION,
+            )
+
+    def test_migration_is_idempotent(self):
+        self.assertTrue(run_migrations(self.db_path))
+        self.assertFalse(run_migrations(self.db_path))
+
+    def test_lock_constraints_enforce_agent_and_position_uniqueness(self):
+        run_migrations(self.db_path)
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.execute("INSERT INTO agents (id_agent) VALUES (1), (2);")
+            conn.execute(
+                "INSERT INTO positions_administratives (id_position) VALUES (10), (20);"
+            )
+            conn.execute(
+                """
+                INSERT INTO auth_sessions (session_id_hash, id_agent, expires_at)
+                VALUES (?, 1, '2099-01-01 00:00:00');
+                """,
+                ("a" * 64,),
+            )
+            conn.execute(
+                """
+                INSERT INTO active_edit_locks
+                    (id_agent, id_position, session_id_hash, expires_at)
+                VALUES (1, 10, ?, '2099-01-01 00:05:00');
+                """,
+                ("a" * 64,),
+            )
+
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute(
+                    """
+                    INSERT INTO active_edit_locks
+                        (id_agent, id_position, session_id_hash, expires_at)
+                    VALUES (1, 20, ?, '2099-01-01 00:05:00');
+                    """,
+                    ("a" * 64,),
+                )
+
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute(
+                    """
+                    INSERT INTO active_edit_locks
+                        (id_agent, id_position, session_id_hash, expires_at)
+                    VALUES (2, 20, ?, '2099-01-01 00:05:00');
+                    """,
+                    ("a" * 64,),
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
