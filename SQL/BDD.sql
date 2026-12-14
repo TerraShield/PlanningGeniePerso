@@ -208,11 +208,3 @@ CREATE TABLE IF NOT EXISTS active_edit_locks (
 
 CREATE INDEX IF NOT EXISTS idx_active_edit_locks_expiration
     ON active_edit_locks(expires_at);
-
--- Historique des migrations appliquées.
-CREATE TABLE IF NOT EXISTS schema_migrations (
-    version TEXT PRIMARY KEY,
-    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-INSERT OR IGNORE INTO schema_migrations (version)
-VALUES ('0001_add_locking_and_versions');
