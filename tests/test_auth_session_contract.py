@@ -92,8 +92,13 @@ class AuthSessionContractTests(unittest.TestCase):
             db_manager_override=manager,
             identity_provider=FakeIdentityProvider(identity_login),
             session_service_factory=session_service_factory,
+            public_origin_override="https://planning-genie.test",
         )
-        return TestClient(application, base_url="https://planning-genie.test")
+        return TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "https://planning-genie.test"},
+        )
 
     def _login(self, client):
         return client.post("/api/auth/login")
@@ -266,9 +271,14 @@ class AuthSessionContractTests(unittest.TestCase):
     def test_login_simulation_is_unavailable_without_identity_provider(self):
         application = create_app(
             db_manager_override=DatabaseConnectionManager(self.db_path),
+            public_origin_override="https://planning-genie.test",
         )
         with patch.dict(os.environ, {"ALLOW_LOGIN_OVERRIDE": "true"}):
-            with TestClient(application, base_url="https://planning-genie.test") as client:
+            with TestClient(
+                application,
+                base_url="https://planning-genie.test",
+                headers={"Origin": "https://planning-genie.test"},
+            ) as client:
                 response = client.post(
                     "/api/auth/login",
                     params={"as_login": "auth.contract"},
@@ -276,6 +286,57 @@ class AuthSessionContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn(SESSION_COOKIE, response.cookies)
 
+
+
+    def test_login_rejects_missing_origin(self):
+        with self._client() as client:
+            response = client.post("/api/auth/login", headers={"Origin": ""})
+        self.assertEqual(response.status_code, 403)
+
+    def test_login_rejects_foreign_origin(self):
+        with self._client() as client:
+            response = client.post(
+                "/api/auth/login",
+                headers={"Origin": "https://evil.example"},
+            )
+        self.assertEqual(response.status_code, 403)
+
+    def test_position_creation_requires_csrf_header(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            response = client.post("/api/positions", json={})
+        self.assertEqual(response.status_code, 403)
+
+    def test_color_update_requires_csrf_header(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            response = client.patch(
+                "/api/agent/settings/colors",
+                json={"id_type_position": 1, "couleur_hex": "#112233"},
+            )
+        self.assertEqual(response.status_code, 403)
+
+    def test_color_reset_requires_csrf_header(self):
+        with self._client() as client:
+            login_response = self._login(client)
+            self.assertEqual(login_response.status_code, 200)
+            response = client.delete("/api/agent/settings/colors/1")
+        self.assertEqual(response.status_code, 403)
+
+    def test_mutation_without_public_origin_configuration_fails_closed(self):
+        application = create_app(
+            db_manager_override=DatabaseConnectionManager(self.db_path),
+            identity_provider=FakeIdentityProvider("auth.contract"),
+        )
+        with TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "https://planning-genie.test"},
+        ) as client:
+            response = client.post("/api/auth/login")
+        self.assertEqual(response.status_code, 503)
 
 if __name__ == "__main__":
     unittest.main()
