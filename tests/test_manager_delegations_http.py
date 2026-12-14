@@ -137,7 +137,7 @@ class ManagerDelegationHttpTests(unittest.TestCase):
     def test_manager_workspace_and_delegation_candidates_are_available(self):
         with self.client("deleg.manager") as client:
             self.login(client)
-            page = client.get("/dashboard/manager")
+            page = client.get("/dashboard/manager/suppleances")
             script = client.get("/html/manager/js/delegations-app.js")
             candidates = client.get("/api/manager/delegation-candidates")
         self.assertEqual(page.status_code, 200)
