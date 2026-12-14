@@ -540,9 +540,6 @@ export class MonthCalendarView {
     if (cancelBtn) cancelBtn.onclick = closeModal;
     if (closeBtn) closeBtn.onclick = closeModal;
 
-    const getColorApiUrl = (suffix = "") =>
-      this.apiClient.buildUrl(`/api/agent/settings/colors${suffix}`);
-
     if (okBtn) {
       okBtn.onclick = async () => {
         if (!activeType) return;
