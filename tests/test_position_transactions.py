@@ -4,6 +4,7 @@ Run from the repository root with:
     python -m unittest discover -s tests -v
 """
 
+import ast
 import sqlite3
 import tempfile
 from contextlib import closing
@@ -154,21 +155,60 @@ class PositionTransactionTests(unittest.TestCase):
         self.assertEqual(counts["anomalies"], 0)
         self.assertEqual(counts["historique_audit"], 0)
 
-    def test_begin_immediate_serializes_competing_writers(self):
-        """A second writer must wait/fail while the first owns the write lock."""
-        first = sqlite3.connect(self.db_path, timeout=1.0)
-        second = sqlite3.connect(self.db_path, timeout=0.1)
-        try:
-            first.execute("BEGIN IMMEDIATE;")
-            with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
-                second.execute("BEGIN IMMEDIATE;")
+    def test_manager_immediate_serializes_competing_writers(self):
+        """The connection manager must reserve the write lock on entry."""
+        first_manager = DatabaseConnectionManager(self.db_path)
+        second_manager = DatabaseConnectionManager(self.db_path)
+        first_manager.BUSY_TIMEOUT_MILLISECONDS = 100
+        second_manager.BUSY_TIMEOUT_MILLISECONDS = 100
 
-            first.rollback()
-            second.execute("BEGIN IMMEDIATE;")
-            second.rollback()
-        finally:
-            first.close()
-            second.close()
+        with first_manager.connect(immediate=True):
+            with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
+                with second_manager.connect(immediate=True):
+                    self.fail("The second writer unexpectedly acquired the lock")
+
+        # Once the first transaction has ended, the second writer can proceed.
+        with second_manager.connect(immediate=True) as conn:
+            self.assertTrue(conn.in_transaction)
+
+    def test_position_endpoint_uses_immediate_before_business_checks(self):
+        """The API must acquire the write lock before reading the plafond."""
+        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        module = ast.parse(app_path.read_text(encoding="utf-8"))
+        endpoint = next(
+            node for node in module.body
+            if isinstance(node, ast.FunctionDef) and node.name == "create_position"
+        )
+
+        immediate_contexts = [
+            node for node in ast.walk(endpoint)
+            if isinstance(node, ast.With)
+            and node.items
+            and isinstance(node.items[0].context_expr, ast.Call)
+            and isinstance(node.items[0].context_expr.func, ast.Attribute)
+            and node.items[0].context_expr.func.attr == "connect"
+            and any(
+                keyword.arg == "immediate"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is True
+                for keyword in node.items[0].context_expr.keywords
+            )
+        ]
+        self.assertEqual(
+            len(immediate_contexts), 1,
+            "The position endpoint must use db_manager.connect(immediate=True).",
+        )
+
+        validator_calls = [
+            node for node in ast.walk(immediate_contexts[0])
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_verifier_plafond_absence_exceptionnelle"
+        ]
+        self.assertEqual(
+            len(validator_calls), 1,
+            "The plafond check must run inside the immediate transaction.",
+        )
 
 
 if __name__ == "__main__":
