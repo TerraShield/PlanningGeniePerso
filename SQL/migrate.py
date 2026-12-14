@@ -18,7 +18,7 @@ MIGRATIONS_DIR = SQL_DIR / "migrations"
 MIGRATION_VERSION = "0001_add_locking_and_versions"
 MIGRATION_FILE = MIGRATIONS_DIR / f"{MIGRATION_VERSION}.sql"
 DEFAULT_DB_PATH = Path(
-    __import__("os").environ.get("APP_DB_PATH", PROJECT_ROOT / "fichier.sqlite")
+    __import__("os").environ.get("APP_DB_PATH", SQL_DIR / "fichier.sqlite")
 )
 
 
