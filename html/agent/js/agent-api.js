@@ -1,14 +1,4 @@
 export class AgentApiClient {
-  constructor(overrideLogin = null) {
-    this.overrideLogin = overrideLogin;
-  }
-
-  buildUrl(path) {
-    if (!this.overrideLogin) return path;
-    const sep = path.includes("?") ? "&" : "?";
-    return `${path}${sep}as_login=${encodeURIComponent(this.overrideLogin)}`;
-  }
-
   getCsrfToken() {
     const cookie = document.cookie
       .split("; ")
@@ -34,7 +24,7 @@ export class AgentApiClient {
       }
     }
 
-    return fetch(this.buildUrl(path), {
+    return fetch(path, {
       ...options,
       method,
       headers,
@@ -63,12 +53,11 @@ export class AgentApiClient {
   }
 
   async updateColor(payload) {
-    const res = await this.request("/api/agent/settings/colors", {
+    return this.request("/api/agent/settings/colors", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    return res;
   }
 
   async resetColor(idTypePosition) {
@@ -76,5 +65,9 @@ export class AgentApiClient {
       `/api/agent/settings/colors/${encodeURIComponent(idTypePosition)}`,
       { method: "DELETE" }
     );
+  }
+
+  async logout() {
+    return this.request("/api/auth/logout", { method: "POST" });
   }
 }
