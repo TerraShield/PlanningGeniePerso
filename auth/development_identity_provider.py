@@ -1,5 +1,6 @@
 """Explicitly opt-in local test identity provider."""
 
+import ipaddress
 from typing import Optional
 
 from fastapi import Request
@@ -20,6 +21,13 @@ class DevelopmentIdentityProvider(IdentityProvider):
     _allowed_logins = frozenset(user["login_windows"].casefold() for user in DEVELOPMENT_TEST_USERS)
 
     def get_authenticated_login(self, request: Request) -> Optional[str]:
+        client_host = request.client.host if request.client else ""
+        try:
+            if not ipaddress.ip_address(client_host).is_loopback:
+                return None
+        except ValueError:
+            return None
+
         login = request.headers.get(TEST_LOGIN_HEADER, "").strip()
         if not login or login.casefold() not in self._allowed_logins:
             return None
