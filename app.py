@@ -2,16 +2,19 @@ import os
 import sqlite3
 from datetime import date
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from auth.identity_provider import IdentityProvider
+from auth.session_service import SessionService
 from auth.windows_session import WindowsSessionResolver
 from db.connection import DatabaseConnectionManager
+from repositories.session_repository import SessionRepository
 from repositories.agent_repository import AgentRepository
 from services.position_service import PositionService
 from services.position_validation import _verifier_plafond_absence_exceptionnelle, MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR
@@ -27,24 +30,27 @@ DB_PATH = Path(
         else PROJECT_ROOT / "SQL" / "fichier.sqlite",
     )
 )
-db_manager = DatabaseConnectionManager(DB_PATH)
-session_resolver = WindowsSessionResolver()
-
-app = FastAPI(title="Gestion des Positions Administratives - API")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Expose /html/... pour charger les scripts JS et fragments HTML de l'espace agent
-app.mount("/html", StaticFiles(directory=HTML_DIR), name="html")
+def build_session_service(conn: sqlite3.Connection) -> SessionService:
+    """Build a session service bound to the caller's SQLite connection."""
+    return SessionService(SessionRepository(conn))
 
 
-@app.on_event("startup")
-def ensure_agent_color_preferences_table() -> None:
+def get_db_manager(request: Request) -> DatabaseConnectionManager:
+    return request.app.state.db_manager
+
+
+def get_identity_provider(request: Request) -> Optional[IdentityProvider]:
+    return request.app.state.identity_provider
+
+
+def get_session_service_factory(request: Request) -> Callable[[sqlite3.Connection], SessionService]:
+    return request.app.state.session_service_factory
+
+
+router = APIRouter()
+
+
+def ensure_agent_color_preferences_table(db_manager: DatabaseConnectionManager) -> None:
     """Create the personal color preference table for existing databases."""
     with db_manager.connect() as conn:
         conn.execute(
@@ -78,8 +84,12 @@ class PositionColorUpdateRequest(BaseModel):
     couleur_hex: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
-def get_current_agent(as_login: Optional[str] = Query(default=None)) -> dict:
-    session_info = session_resolver.resolve(override_login=as_login)
+def get_current_agent(
+    request: Request,
+    as_login: Optional[str] = Query(default=None),
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+) -> dict:
+    session_info = request.app.state.session_resolver.resolve(override_login=as_login)
     login = session_info["login_windows"]
     if not login:
         raise HTTPException(status_code=401, detail="Session Windows introuvable.")
@@ -100,7 +110,7 @@ def get_current_agent(as_login: Optional[str] = Query(default=None)) -> dict:
     return agent
 
 
-@app.get("/")
+@router.get("/")
 def serve_home():
     path = HTML_DIR / "index.html"
     if not path.exists():
@@ -175,6 +185,7 @@ def get_session_and_profile(agent: dict = Depends(get_current_agent)):
 def get_agent_dashboard(
     month: Optional[str] = Query(default=None, description="Format YYYY-MM"),
     agent: dict = Depends(get_current_agent),
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
 ):
     today = date.today()
     if month:
@@ -389,6 +400,7 @@ def get_agent_dashboard(
 def create_position(
     payload: PositionCreateRequest,
     agent: dict = Depends(get_current_agent),
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
 ):
     with db_manager.connect(immediate=True) as conn:
         try:
@@ -420,6 +432,7 @@ def create_position(
 def update_position_colors(
     payload: PositionColorUpdateRequest,
     agent: dict = Depends(get_current_agent),
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
 ):
     with db_manager.connect() as conn:
         cur = conn.cursor()
@@ -450,6 +463,7 @@ def update_position_colors(
 def reset_position_color(
     id_type_position: int,
     agent: dict = Depends(get_current_agent),
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
 ):
     with db_manager.connect() as conn:
         cur = conn.cursor()
@@ -476,3 +490,44 @@ def reset_position_color(
             "couleur_hex": row["couleur_hex"],
             "couleur_personnalisee": False,
         }
+
+
+
+def create_app(
+    *,
+    db_manager_override: Optional[DatabaseConnectionManager] = None,
+    identity_provider: Optional[IdentityProvider] = None,
+    session_service_factory: Optional[Callable[[sqlite3.Connection], SessionService]] = None,
+    session_resolver_override: Optional[WindowsSessionResolver] = None,
+) -> FastAPI:
+    """Create an application with replaceable infrastructure dependencies.
+
+    Production defaults are preserved. Tests can supply an isolated database,
+    a fake trusted identity provider and a session-service factory.
+    """
+    application = FastAPI(title="Gestion des Positions Administratives - API")
+    application.state.db_manager = db_manager_override or DatabaseConnectionManager(DB_PATH)
+    application.state.identity_provider = identity_provider
+    application.state.session_service_factory = session_service_factory or build_session_service
+    application.state.session_resolver = session_resolver_override or WindowsSessionResolver()
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    application.include_router(router)
+
+    # Expose /html/... for the agent workspace scripts and HTML fragments.
+    application.mount("/html", StaticFiles(directory=HTML_DIR), name="html")
+
+    @application.on_event("startup")
+    def _startup() -> None:
+        ensure_agent_color_preferences_table(application.state.db_manager)
+
+    return application
+
+
+app = create_app()
