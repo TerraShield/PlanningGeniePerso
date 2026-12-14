@@ -153,12 +153,14 @@ class MealExclusionHttpTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
 
         with self._client("meal.agent2") as second_client:
+            self._login(second_client)
             listed = second_client.get("/api/agent/repas?month=2026-12")
             self.assertEqual(listed.status_code, 200)
             self.assertEqual(listed.json()["exclusions"], [])
 
     def test_invalid_month_and_overlong_reason_are_rejected(self):
         with self._client("meal.agent1") as client:
+            self._login(client)
             invalid_month = client.get("/api/agent/repas?month=2026-13")
             overlong_reason = client.post(
                 "/api/agent/repas/non-mangeant",
