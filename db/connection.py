@@ -19,7 +19,7 @@ class DatabaseConnectionManager:
         self.db_path = Path(db_path)
 
     @contextmanager
-    def connect(self) -> Iterator[sqlite3.Connection]:
+    def connect(self, immediate: bool = False) -> Iterator[sqlite3.Connection]:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
         conn = sqlite3.connect(
@@ -50,6 +50,11 @@ class DatabaseConnectionManager:
                     )
 
             conn.execute("PRAGMA synchronous = FULL;")
+
+            # Reserve the write lock before any business read when the caller
+            # must perform a read-check-write sequence atomically.
+            if immediate:
+                conn.execute("BEGIN IMMEDIATE;")
 
             yield conn
 
