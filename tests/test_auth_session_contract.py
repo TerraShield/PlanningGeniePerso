@@ -378,10 +378,14 @@ class AuthSessionContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_mutation_without_public_origin_configuration_fails_closed(self):
-        application = create_app(
-            db_manager_override=DatabaseConnectionManager(self.db_path),
-            identity_provider=FakeIdentityProvider("auth.contract"),
-        )
+        with patch.dict(
+            os.environ,
+            {"APP_PUBLIC_ORIGIN": "", "APP_ENV": "production", "APP_ALLOW_LOCAL_HTTP": "false"},
+        ):
+            application = create_app(
+                db_manager_override=DatabaseConnectionManager(self.db_path),
+                identity_provider=FakeIdentityProvider("auth.contract"),
+            )
         with TestClient(
             application,
             base_url="https://planning-genie.test",
