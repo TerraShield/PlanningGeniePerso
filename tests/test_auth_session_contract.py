@@ -305,6 +305,7 @@ class AuthSessionContractTests(unittest.TestCase):
             application,
             base_url="https://127.0.0.1",
             headers={"Origin": "https://127.0.0.1"},
+            client=("127.0.0.1", 50000),
         ) as client:
             choices = client.get("/api/auth/dev-users")
             self.assertEqual(choices.status_code, 200)
