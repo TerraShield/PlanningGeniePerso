@@ -1,5 +1,5 @@
-import { AgentApiClient } from "./agent-api.js?v=6";
-import { MonthCalendarView } from "./agent-calendar.js?v=9";
+import { AgentApiClient } from "./agent-api.js?v=7";
+import { MonthCalendarView } from "./agent-calendar.js?v=10";
 import { PositionFormController } from "./agent-form.js?v=6";
 import { PositionsTableView } from "./agent-positions-table.js?v=6";
 import { TabNavigator } from "./agent-tabs.js?v=6";
@@ -18,7 +18,7 @@ const storedSession = JSON.parse(sessionStorage.getItem("planning_genie_session"
 const overrideLogin = storedSession?.auth_mode === "override_dev" ? storedSession.user?.login_windows : null;
 
 const apiClient = new AgentApiClient(overrideLogin);
-const calendarView = new MonthCalendarView();
+const calendarView = new MonthCalendarView(apiClient);
 const tableView = new PositionsTableView();
 const tileManager = new TileManager(overrideLogin || storedSession?.user?.login_windows);
 
