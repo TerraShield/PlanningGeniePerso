@@ -273,6 +273,14 @@ def serve_agent_dashboard():
     return FileResponse(path)
 
 
+@router.get("/dashboard/manager")
+def serve_manager_dashboard():
+    path = HTML_DIR / "manager" / "manager.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier manager.html introuvable.")
+    return FileResponse(path)
+
+
 @router.get("/api/auth/dev-users")
 def get_development_test_users(
     request: Request,
