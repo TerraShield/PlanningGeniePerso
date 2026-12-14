@@ -46,6 +46,25 @@ app.add_middleware(
 app.mount("/html", StaticFiles(directory=HTML_DIR), name="html")
 
 
+@app.on_event("startup")
+def ensure_agent_color_preferences_table() -> None:
+    """Create the personal color preference table for existing databases."""
+    with db_manager.connect() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS preferences_couleurs_agent (
+                id_agent INTEGER NOT NULL,
+                id_type_position INTEGER NOT NULL,
+                couleur_hex TEXT NOT NULL,
+                PRIMARY KEY (id_agent, id_type_position),
+                FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
+                FOREIGN KEY (id_type_position) REFERENCES types_positions(id_type_position) ON DELETE CASCADE
+            );
+            """
+        )
+
+
+
 class PositionCreateRequest(BaseModel):
     code_type: str = Field(default="ABS_EXCEPTIONNELLE", min_length=1)
     code_type: str = Field(..., min_length=1)
@@ -283,22 +302,34 @@ def get_agent_dashboard(
             dict(r)
             for r in cur.execute(
                 """
-                SELECT id_type_position, code_type, libelle, categorie, couleur_hex,
-                       compte_rationnaire, necessite_validation, id_workflow_defaut
-                FROM types_positions
-                WHERE actif = 1
-                  AND UPPER(code_type) NOT LIKE '%CONGE%'
-                  AND UPPER(code_type) NOT LIKE '%RTT%'
-                  AND UPPER(code_type) NOT LIKE '%A REVOIR%'
-                  AND UPPER(code_type) NOT LIKE '%A_REVOIR%'
-                  AND UPPER(COALESCE(categorie, '')) NOT LIKE '%CONGE%'
-                  AND UPPER(COALESCE(categorie, '')) NOT LIKE '%RTT%'
-                  AND UPPER(COALESCE(categorie, '')) NOT LIKE '%A REVOIR%'
-                  AND UPPER(COALESCE(categorie, '')) NOT LIKE '%A_REVOIR%'
-                  AND UPPER(libelle) NOT LIKE '%À REVOIR%'
-                  AND UPPER(libelle) NOT LIKE '%A REVOIR%'
-                ORDER BY id_type_position;
-                """
+                SELECT tp.id_type_position,
+                       tp.code_type,
+                       tp.libelle,
+                       tp.categorie,
+                       COALESCE(pca.couleur_hex, tp.couleur_hex) AS couleur_hex,
+                       tp.couleur_hex AS couleur_hex_defaut,
+                       CASE WHEN pca.id_agent IS NULL THEN 0 ELSE 1 END AS couleur_personnalisee,
+                       tp.compte_rationnaire,
+                       tp.necessite_validation,
+                       tp.id_workflow_defaut
+                FROM types_positions tp
+                LEFT JOIN preferences_couleurs_agent pca
+                  ON pca.id_type_position = tp.id_type_position
+                 AND pca.id_agent = ?
+                WHERE tp.actif = 1
+                  AND UPPER(tp.code_type) NOT LIKE '%CONGE%'
+                  AND UPPER(tp.code_type) NOT LIKE '%RTT%'
+                  AND UPPER(tp.code_type) NOT LIKE '%A REVOIR%'
+                  AND UPPER(tp.code_type) NOT LIKE '%A_REVOIR%'
+                  AND UPPER(COALESCE(tp.categorie, '')) NOT LIKE '%CONGE%'
+                  AND UPPER(COALESCE(tp.categorie, '')) NOT LIKE '%RTT%'
+                  AND UPPER(COALESCE(tp.categorie, '')) NOT LIKE '%A REVOIR%'
+                  AND UPPER(COALESCE(tp.categorie, '')) NOT LIKE '%A_REVOIR%'
+                  AND UPPER(tp.libelle) NOT LIKE '%À REVOIR%'
+                  AND UPPER(tp.libelle) NOT LIKE '%A REVOIR%'
+                ORDER BY tp.id_type_position;
+                """,
+                (agent["id_agent"],),
             ).fetchall()
         ]
 
@@ -312,7 +343,7 @@ def get_agent_dashboard(
                        tp.code_type,
                        tp.libelle AS type_libelle,
                        tp.categorie,
-                       tp.couleur_hex,
+                       COALESCE(pca.couleur_hex, tp.couleur_hex) AS couleur_hex,
                        p.date_debut,
                        p.demi_journee_debut,
                        p.date_fin,
@@ -323,6 +354,9 @@ def get_agent_dashboard(
                        p.date_saisie
                 FROM positions_administratives p
                 JOIN types_positions tp ON p.id_type_position = tp.id_type_position
+                LEFT JOIN preferences_couleurs_agent pca
+                  ON pca.id_type_position = tp.id_type_position
+                 AND pca.id_agent = p.id_agent
                 WHERE p.id_agent = ?
                   AND UPPER(TRIM(COALESCE(p.statut_global, ''))) NOT IN (
                       'REFUSE', 'REFUSEE', 'REFUSÉ', 'REFUSÉE',
@@ -344,13 +378,6 @@ def get_agent_dashboard(
                           'VALIDE', 'VALIDEE', 'VALIDÉ', 'VALIDÉE'
                       )
                   )
-                SELECT p.id_position, p.id_agent, p.id_type_position,
-                       tp.code_type, tp.libelle AS type_libelle, tp.categorie, tp.couleur_hex,
-                       p.date_debut, p.demi_journee_debut, p.date_fin, p.demi_journee_fin,
-                       p.motif, p.statut_global, p.etape_courante, p.date_saisie
-                FROM positions_administratives p
-                JOIN types_positions tp ON p.id_type_position = tp.id_type_position
-                WHERE p.id_agent = ?
                 ORDER BY p.date_debut DESC, p.id_position DESC;
                 """,
                 (agent["id_agent"],),
@@ -362,16 +389,20 @@ def get_agent_dashboard(
             for r in cur.execute(
                 """
                 SELECT p.id_position,
+                       p.id_type_position,
                        tp.code_type,
                        tp.libelle,
                        tp.categorie,
-                       tp.couleur_hex,
+                       COALESCE(pca.couleur_hex, tp.couleur_hex) AS couleur_hex,
                        p.date_debut,
                        p.date_fin,
                        p.statut_global,
                        p.motif
                 FROM positions_administratives p
                 JOIN types_positions tp ON p.id_type_position = tp.id_type_position
+                LEFT JOIN preferences_couleurs_agent pca
+                  ON pca.id_type_position = tp.id_type_position
+                 AND pca.id_agent = p.id_agent
                 WHERE p.id_agent = ?
                   AND p.date_debut < ?
                   AND p.date_fin >= ?
@@ -395,15 +426,7 @@ def get_agent_dashboard(
                           'VALIDE', 'VALIDEE', 'VALIDÉ', 'VALIDÉE'
                       )
                   )
-                SELECT p.id_position, tp.code_type, tp.libelle, tp.categorie, tp.couleur_hex,
-                       p.date_debut, p.date_fin, p.statut_global
-                FROM positions_administratives p
-                JOIN types_positions tp ON p.id_type_position = tp.id_type_position
-                WHERE p.id_agent = ?
-                  AND p.statut_global NOT IN ('REFUSE', 'ANNULE')
-                  AND p.date_debut < ?
-                  AND p.date_fin >= ?
-                ORDER BY p.date_debut;
+                ORDER BY p.date_debut, p.id_position;
                 """,
                 (agent["id_agent"], month_end, month_start),
             ).fetchall()
@@ -419,7 +442,7 @@ def get_agent_dashboard(
                        tp.code_type,
                        tp.libelle AS type_libelle,
                        tp.categorie,
-                       tp.couleur_hex,
+                       COALESCE(pca.couleur_hex, tp.couleur_hex) AS couleur_hex,
                        p.date_debut,
                        p.demi_journee_debut,
                        p.date_fin,
@@ -430,6 +453,9 @@ def get_agent_dashboard(
                        p.date_saisie
                 FROM positions_administratives p
                 JOIN types_positions tp ON p.id_type_position = tp.id_type_position
+                LEFT JOIN preferences_couleurs_agent pca
+                  ON pca.id_type_position = tp.id_type_position
+                 AND pca.id_agent = p.id_agent
                 WHERE p.id_agent = ?
                   AND (
                       UPPER(COALESCE(tp.categorie, '')) LIKE '%ABS%'
@@ -452,6 +478,7 @@ def get_agent_dashboard(
         "user": user_payload,
         "types_positions": types_positions,
         "positions": positions,
+        "planning": planning_rows,
         "absence_requests": absence_requests,
     }
 
@@ -493,7 +520,6 @@ def update_position_colors(
     agent: dict = Depends(get_current_agent),
 ):
     with db_manager.connect() as conn:
-        conn.row_factory = sqlite3.Row
         cur = conn.cursor()
         row = cur.execute(
             "SELECT id_type_position FROM types_positions WHERE id_type_position = ? AND actif = 1;",
@@ -503,20 +529,48 @@ def update_position_colors(
             raise HTTPException(status_code=404, detail="Type de position introuvable.")
 
         cur.execute(
-            "UPDATE types_positions SET couleur_hex = ? WHERE id_type_position = ?;",
-            (payload.couleur_hex.upper(), payload.id_type_position),
+            """
+            INSERT INTO preferences_couleurs_agent (id_agent, id_type_position, couleur_hex)
+            VALUES (?, ?, ?)
+            ON CONFLICT(id_agent, id_type_position)
+            DO UPDATE SET couleur_hex = excluded.couleur_hex;
+            """,
+            (agent["id_agent"], payload.id_type_position, payload.couleur_hex.upper()),
         )
-        updated_types = [
-            dict(r)
-            for r in cur.execute(
-                """
-                SELECT id_type_position, code_type, libelle, categorie, couleur_hex,
-                       compte_rationnaire, necessite_validation, id_workflow_defaut
-                FROM types_positions
-                WHERE actif = 1
-                ORDER BY id_type_position;
-                """
-            ).fetchall()
-        ]
+        return {
+            "updated": True,
+            "couleur_hex": payload.couleur_hex.upper(),
+            "couleur_personnalisee": True,
+        }
 
-    return {"updated": True, "types_positions": updated_types}
+
+@app.delete("/api/agent/settings/colors/{id_type_position}")
+def reset_position_color(
+    id_type_position: int,
+    agent: dict = Depends(get_current_agent),
+):
+    with db_manager.connect() as conn:
+        cur = conn.cursor()
+        row = cur.execute(
+            """
+            SELECT couleur_hex
+            FROM types_positions
+            WHERE id_type_position = ? AND actif = 1;
+            """,
+            (id_type_position,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Type de position introuvable.")
+
+        cur.execute(
+            """
+            DELETE FROM preferences_couleurs_agent
+            WHERE id_agent = ? AND id_type_position = ?;
+            """,
+            (agent["id_agent"], id_type_position),
+        )
+        return {
+            "updated": True,
+            "couleur_hex": row["couleur_hex"],
+            "couleur_personnalisee": False,
+        }
