@@ -1,5 +1,5 @@
 import { AgentApiClient } from "./agent-api.js?v=6";
-import { MonthCalendarView } from "./agent-calendar.js?v=7";
+import { MonthCalendarView } from "./agent-calendar.js?v=8";
 import { PositionFormController } from "./agent-form.js?v=6";
 import { PositionsTableView } from "./agent-positions-table.js?v=6";
 import { TabNavigator } from "./agent-tabs.js?v=6";
@@ -54,15 +54,18 @@ function bindColorSettings(data) {
   calendarView.renderColorSettings(
     "settings-colors-list",
     data.types_positions,
-    (idType, codeType, newColor) => {
+    (idType, codeType, newColor, isPersonalized) => {
       for (const tp of data.types_positions || []) {
         if (tp.id_type_position === idType || tp.code_type === codeType) {
           tp.couleur_hex = newColor;
+          tp.couleur_personnalisee = isPersonalized;
         }
       }
-      for (const p of data.planning || []) {
-        if (p.id_type_position === idType || p.code_type === codeType) {
-          p.couleur_hex = newColor;
+      for (const collection of [data.positions, data.planning, data.absence_requests]) {
+        for (const item of collection || []) {
+          if (item.id_type_position === idType || item.code_type === codeType) {
+            item.couleur_hex = newColor;
+          }
         }
       }
       calendarView.renderAllLegends(data.types_positions);
