@@ -9,7 +9,6 @@ import {
 import {
   applyTilesLayout,
   canEditPlanningInCurrentContext,
-  handleAuthOrAccessError,
   renderIdentityBanner,
   renderKpis,
   renderPendingRequests,
@@ -212,6 +211,7 @@ function bindEvents() {
     document.getElementById("mgr-modal-title").textContent = "Modifier la position";
     document.getElementById("mgr-field-type").classList.remove("hidden");
     document.getElementById("mgr-field-agent").classList.add("hidden");
+    document.getElementById("mgr-field-location").classList.remove("hidden");
     document.getElementById("mgr-field-dates").classList.remove("hidden");
     document.getElementById("mgr-modal-type").value = position.code_type || "";
     document.getElementById("mgr-modal-start").value = position.date_debut || state.contextTarget.dayIso;
