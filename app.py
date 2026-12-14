@@ -281,6 +281,14 @@ def serve_manager_dashboard():
     return FileResponse(path)
 
 
+@router.get("/dashboard/manager/suppleances")
+def serve_manager_delegations():
+    path = HTML_DIR / "manager" / "delegations.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier delegations.html introuvable.")
+    return FileResponse(path)
+
+
 @router.get("/api/auth/dev-users")
 def get_development_test_users(
     request: Request,
