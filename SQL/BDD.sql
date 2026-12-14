@@ -84,6 +84,16 @@ CREATE TABLE IF NOT EXISTS types_positions (
     FOREIGN KEY (id_workflow_defaut) REFERENCES workflows(id_workflow) ON DELETE SET NULL
 );
 
+-- Préférences personnelles des couleurs de planning (surcharge des couleurs par défaut)
+CREATE TABLE IF NOT EXISTS preferences_couleurs_agent (
+    id_agent INTEGER NOT NULL,
+    id_type_position INTEGER NOT NULL,
+    couleur_hex TEXT NOT NULL,
+    PRIMARY KEY (id_agent, id_type_position),
+    FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
+    FOREIGN KEY (id_type_position) REFERENCES types_positions(id_type_position) ON DELETE CASCADE
+);
+
 -- 6. POSITIONS ADMINISTRATIVES, MISSIONS & DEMANDES
 CREATE TABLE IF NOT EXISTS positions_administratives (
     id_position INTEGER PRIMARY KEY AUTOINCREMENT,
