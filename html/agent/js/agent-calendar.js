@@ -1,4 +1,8 @@
 export class MonthCalendarView {
+  constructor(apiClient) {
+    this.apiClient = apiClient;
+  }
+
   isHiddenType(tp) {
     const raw = `${tp?.code_type || ""} ${tp?.categorie || ""} ${tp?.libelle || ""}`
       .toUpperCase()
@@ -536,29 +540,16 @@ export class MonthCalendarView {
     if (cancelBtn) cancelBtn.onclick = closeModal;
     if (closeBtn) closeBtn.onclick = closeModal;
 
-    const getColorApiUrl = (suffix = "") => {
-      const storedSession = JSON.parse(sessionStorage.getItem("planning_genie_session") || "null");
-      const overrideLogin =
-        storedSession?.auth_mode === "override_dev"
-          ? storedSession.user?.login_windows || storedSession.as_login || null
-          : null;
-      const path = `/api/agent/settings/colors${suffix}`;
-      return overrideLogin
-        ? `${path}?as_login=${encodeURIComponent(overrideLogin)}`
-        : path;
-    };
+    const getColorApiUrl = (suffix = "") =>
+      this.apiClient.buildUrl(`/api/agent/settings/colors${suffix}`);
 
     if (okBtn) {
       okBtn.onclick = async () => {
         if (!activeType) return;
 
-        const resp = await fetch(getColorApiUrl(), {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id_type_position: activeType.id_type_position,
-            couleur_hex: state.hex,
-          }),
+        const resp = await this.apiClient.updateColor({
+          id_type_position: activeType.id_type_position,
+          couleur_hex: state.hex,
         });
 
         if (!resp.ok) {
@@ -588,10 +579,7 @@ export class MonthCalendarView {
       resetBtn.onclick = async () => {
         if (!activeType) return;
 
-        const resp = await fetch(
-          getColorApiUrl(`/${activeType.id_type_position}`),
-          { method: "DELETE" }
-        );
+        const resp = await this.apiClient.resetColor(activeType.id_type_position);
 
         if (!resp.ok) {
           const errText = await resp.text();
