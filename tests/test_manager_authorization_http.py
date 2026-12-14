@@ -265,5 +265,40 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(allowed.status_code, 200)
 
 
+    def test_manager_dashboard_page_and_secure_api_are_available(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            page = client.get("/dashboard/manager")
+            app_script = client.get("/html/manager/js/manager-app.js")
+            dashboard = client.get("/api/manager/dashboard")
+            places = client.get("/api/manager/places")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Espace Manager", page.text)
+        self.assertEqual(app_script.status_code, 200)
+        self.assertNotIn("as_login", app_script.text)
+        self.assertIn("X-CSRF-Token", app_script.text)
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertTrue(dashboard.json()["permissions"]["planning"])
+        self.assertIn("team_members", dashboard.json())
+        self.assertEqual(places.status_code, 200)
+        self.assertIn("places", places.json())
+
+    def test_manager_delegations_page_has_separate_route(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            page = client.get("/dashboard/manager/suppleances")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Gestion des suppléances", page.text)
+
+    def test_validation_only_manager_can_read_dashboard_but_not_places(self):
+        with self._client("validator.http") as client:
+            self._login(client)
+            dashboard = client.get("/api/manager/dashboard")
+            places = client.get("/api/manager/places")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertFalse(dashboard.json()["permissions"]["planning"])
+        self.assertEqual(places.status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
