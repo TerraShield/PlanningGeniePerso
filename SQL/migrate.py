@@ -1,4 +1,4 @@
-"""Apply versioned SQLite schema migrations before starting the application.
+"""Apply ordered, versioned SQLite schema migrations.
 
 Usage:
     python SQL/migrate.py
@@ -7,6 +7,7 @@ Usage:
 The command deliberately refuses to create a missing database.
 """
 import argparse
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -16,16 +17,30 @@ SQL_DIR = Path(__file__).resolve().parent
 BASE_DIR = SQL_DIR.parent
 PROJECT_ROOT = BASE_DIR.parent
 MIGRATIONS_DIR = SQL_DIR / "migrations"
+# Kept for callers/tests that refer to the first migration by name.
 MIGRATION_VERSION = "0001_add_locking_and_versions"
-MIGRATION_FILE = MIGRATIONS_DIR / f"{MIGRATION_VERSION}.sql"
 DEFAULT_DB_PATH = Path(
-    __import__("os").environ.get(
+    os.environ.get(
         "APP_DB_PATH",
         SQL_DIR / "fichier.sqlite"
         if (SQL_DIR / "fichier.sqlite").exists()
         else PROJECT_ROOT / "SQL" / "fichier.sqlite",
     )
 )
+
+# Columns are added conditionally here because SQLite versions used by the
+# application do not provide ALTER TABLE ... ADD COLUMN IF NOT EXISTS.
+_MIGRATION_COLUMNS = {
+    "0001_add_locking_and_versions": {
+        "positions_administratives": (
+            "version",
+            "INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1)",
+        ),
+    },
+    "0002_add_meal_exclusions_and_places": {
+        "positions_administratives": ("emplacement", "TEXT"),
+    },
+}
 
 
 def _iter_sql_statements(sql_text: str) -> Iterator[str]:
@@ -48,23 +63,36 @@ def _table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
     }
 
 
+def _ensure_migration_columns(conn: sqlite3.Connection, version: str) -> None:
+    for table_name, (column_name, column_definition) in _MIGRATION_COLUMNS.get(version, {}).items():
+        if table_name not in {
+            row["name"]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table';"
+            ).fetchall()
+        }:
+            raise RuntimeError(f"Schéma incompatible : table manquante : {table_name}")
+        if column_name not in _table_columns(conn, table_name):
+            conn.execute(
+                f'ALTER TABLE "{table_name}" ADD COLUMN "{column_name}" {column_definition};'
+            )
+
+
 def run_migrations(db_path: Path) -> bool:
-    """Apply pending migrations atomically. Return True if one was applied."""
+    """Apply every pending migration atomically; return True if any was applied."""
     db_path = Path(db_path)
     if not db_path.is_file():
         raise FileNotFoundError(
             f"Base SQLite introuvable : {db_path}. "
             "La migration ne crée volontairement pas une base vide."
         )
-    if not MIGRATION_FILE.is_file():
-        raise FileNotFoundError(f"Fichier de migration introuvable : {MIGRATION_FILE}")
+    migration_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+    if not migration_files:
+        raise FileNotFoundError(f"Aucun fichier de migration dans {MIGRATIONS_DIR}")
 
-    conn = sqlite3.connect(
-        db_path,
-        timeout=15.0,
-        isolation_level=None,
-    )
+    conn = sqlite3.connect(db_path, timeout=15.0, isolation_level=None)
     conn.row_factory = sqlite3.Row
+    applied_any = False
     try:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA busy_timeout = 15000;")
@@ -86,56 +114,55 @@ def run_migrations(db_path: Path) -> bool:
             );
             """
         )
-
-        already_applied = conn.execute(
-            "SELECT 1 FROM schema_migrations WHERE version = ?;",
-            (MIGRATION_VERSION,),
-        ).fetchone()
-        if already_applied:
-            conn.commit()
-            print(f"Migration déjà appliquée : {MIGRATION_VERSION}")
-            return False
-
-        required_tables = {"agents", "positions_administratives"}
-        existing_tables = {
-            row["name"]
-            for row in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table';"
-            ).fetchall()
-        }
-        missing_tables = required_tables - existing_tables
-        if missing_tables:
-            raise RuntimeError(
-                "Schéma incompatible : tables manquantes : "
-                + ", ".join(sorted(missing_tables))
-            )
-
-        if "version" not in _table_columns(conn, "positions_administratives"):
-            conn.execute(
-                """
-                ALTER TABLE positions_administratives
-                ADD COLUMN version INTEGER NOT NULL DEFAULT 1
-                CHECK (version >= 1);
-                """
-            )
-
-        migration_sql = MIGRATION_FILE.read_text(encoding="utf-8")
-        for statement in _iter_sql_statements(migration_sql):
-            conn.execute(statement)
-
-        violations = conn.execute("PRAGMA foreign_key_check;").fetchall()
-        if violations:
-            raise RuntimeError(
-                f"La migration créerait {len(violations)} violation(s) de clé étrangère."
-            )
-
-        conn.execute(
-            "INSERT INTO schema_migrations (version) VALUES (?);",
-            (MIGRATION_VERSION,),
-        )
         conn.commit()
-        print(f"Migration appliquée : {MIGRATION_VERSION}")
-        return True
+
+        for migration_file in migration_files:
+            version = migration_file.stem
+            conn.execute("BEGIN IMMEDIATE;")
+            already_applied = conn.execute(
+                "SELECT 1 FROM schema_migrations WHERE version = ?;",
+                (version,),
+            ).fetchone()
+            if already_applied:
+                conn.commit()
+                continue
+
+            required_tables = {"agents", "positions_administratives"}
+            existing_tables = {
+                row["name"]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table';"
+                ).fetchall()
+            }
+            missing_tables = required_tables - existing_tables
+            if missing_tables:
+                raise RuntimeError(
+                    "Schéma incompatible : tables manquantes : "
+                    + ", ".join(sorted(missing_tables))
+                )
+
+            _ensure_migration_columns(conn, version)
+            migration_sql = migration_file.read_text(encoding="utf-8")
+            for statement in _iter_sql_statements(migration_sql):
+                conn.execute(statement)
+
+            violations = conn.execute("PRAGMA foreign_key_check;").fetchall()
+            if violations:
+                raise RuntimeError(
+                    f"La migration {version} créerait {len(violations)} violation(s) de clé étrangère."
+                )
+
+            conn.execute(
+                "INSERT INTO schema_migrations (version) VALUES (?);",
+                (version,),
+            )
+            conn.commit()
+            applied_any = True
+            print(f"Migration appliquée : {version}")
+
+        if not applied_any:
+            print("Toutes les migrations sont déjà appliquées.")
+        return applied_any
     except BaseException:
         if conn.in_transaction:
             conn.rollback()
