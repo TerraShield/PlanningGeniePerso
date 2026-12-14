@@ -217,6 +217,13 @@ CREATE TABLE IF NOT EXISTS lieux_autorises (
     actif INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1))
 );
 
+INSERT OR IGNORE INTO lieux_autorises (libelle, actif) VALUES
+    ('Angers (49000)', 1),
+    ('Tours (37000)', 1),
+    ('Le Mans (72000)', 1),
+    ('Nantes (44000)', 1),
+    ('Saumur (49400)', 1);
+
 CREATE INDEX IF NOT EXISTS idx_lieux_autorises_actif
     ON lieux_autorises(actif);
 
