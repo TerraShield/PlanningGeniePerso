@@ -58,14 +58,15 @@ class MealExclusionHttpTests(unittest.TestCase):
             identity_provider=FakeIdentityProvider(login),
             public_origin_override="https://planning-genie.test",
         )
-        client = TestClient(
+        return TestClient(
             application,
             base_url="https://planning-genie.test",
             headers={"Origin": "https://planning-genie.test"},
         )
+
+    def _login(self, client):
         response = client.post("/api/auth/login")
         self.assertEqual(response.status_code, 200)
-        return client
 
     @staticmethod
     def _csrf_headers(client):
@@ -88,6 +89,7 @@ class MealExclusionHttpTests(unittest.TestCase):
 
     def test_mutation_requires_csrf_token(self):
         with self._client("meal.agent1") as client:
+            self._login(client)
             response = client.post(
                 "/api/agent/repas/non-mangeant",
                 json={"date_jour": "2026-12-18", "non_mangeant": True},
@@ -96,6 +98,7 @@ class MealExclusionHttpTests(unittest.TestCase):
 
     def test_agent_can_create_update_list_and_remove_own_exclusion(self):
         with self._client("meal.agent1") as client:
+            self._login(client)
             headers = self._csrf_headers(client)
             created = client.post(
                 "/api/agent/repas/non-mangeant",
@@ -141,6 +144,7 @@ class MealExclusionHttpTests(unittest.TestCase):
 
     def test_agent_cannot_read_another_agents_exclusions(self):
         with self._client("meal.agent1") as first_client:
+            self._login(first_client)
             response = first_client.post(
                 "/api/agent/repas/non-mangeant",
                 json={"date_jour": "2026-12-19", "non_mangeant": True},
