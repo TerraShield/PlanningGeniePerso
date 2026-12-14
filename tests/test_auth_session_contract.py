@@ -325,6 +325,58 @@ class AuthSessionContractTests(unittest.TestCase):
             response = client.delete("/api/agent/settings/colors/1")
         self.assertEqual(response.status_code, 403)
 
+    def test_local_http_requires_explicit_development_flags(self):
+        with patch.dict(os.environ, {"APP_ENV": "production", "APP_ALLOW_LOCAL_HTTP": "true"}):
+            with self.assertRaises(ValueError):
+                create_app(
+                    db_manager_override=DatabaseConnectionManager(self.db_path),
+                    identity_provider=FakeIdentityProvider("auth.contract"),
+                    public_origin_override="http://127.0.0.1:8000",
+                )
+
+    def test_local_http_is_allowed_only_for_loopback_in_development(self):
+        with patch.dict(os.environ, {"APP_ENV": "development", "APP_ALLOW_LOCAL_HTTP": "true"}):
+            with self.assertRaises(ValueError):
+                create_app(
+                    db_manager_override=DatabaseConnectionManager(self.db_path),
+                    identity_provider=FakeIdentityProvider("auth.contract"),
+                    public_origin_override="http://192.168.1.20:8000",
+                )
+
+            application = create_app(
+                db_manager_override=DatabaseConnectionManager(self.db_path),
+                identity_provider=FakeIdentityProvider("auth.contract"),
+                public_origin_override="http://127.0.0.1:8000",
+            )
+
+        with TestClient(
+            application,
+            base_url="http://127.0.0.1:8000",
+            headers={"Origin": "http://127.0.0.1:8000"},
+        ) as client:
+            response = client.post("/api/auth/login")
+            self.assertEqual(response.status_code, 200)
+            cookie_headers = response.headers.get_list("set-cookie")
+            self.assertTrue(cookie_headers)
+            self.assertTrue(all("secure" not in header.lower() for header in cookie_headers))
+            profile = client.get("/api/auth/session")
+            self.assertEqual(profile.status_code, 200)
+
+    def test_http_origin_is_rejected_when_local_development_is_disabled(self):
+        with patch.dict(os.environ, {"APP_ENV": "production", "APP_ALLOW_LOCAL_HTTP": "false"}):
+            application = create_app(
+                db_manager_override=DatabaseConnectionManager(self.db_path),
+                identity_provider=FakeIdentityProvider("auth.contract"),
+                public_origin_override="https://planning-genie.test",
+            )
+        with TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "http://127.0.0.1:8000"},
+        ) as client:
+            response = client.post("/api/auth/login")
+        self.assertEqual(response.status_code, 403)
+
     def test_mutation_without_public_origin_configuration_fails_closed(self):
         application = create_app(
             db_manager_override=DatabaseConnectionManager(self.db_path),
