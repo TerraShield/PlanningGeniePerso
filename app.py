@@ -7,9 +7,9 @@ from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -91,14 +91,32 @@ def _clear_auth_cookies(response) -> None:
     )
 
 
-def _require_csrf(request: Request, csrf_header: Optional[str]) -> None:
-    cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+def _normalize_origin(origin: Optional[str]) -> Optional[str]:
+    """Return a canonical HTTPS origin, rejecting paths and other URL parts."""
+    if not origin:
+        return None
+    parsed = urlsplit(origin)
     if (
-        not cookie_token
-        or not csrf_header
-        or not hmac.compare_digest(cookie_token, csrf_header)
+        parsed.scheme.lower() != "https"
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
     ):
-        raise HTTPException(status_code=403, detail="Jeton CSRF invalide ou absent.")
+        return None
+    return f"https://{parsed.netloc.lower()}"
+
+
+def _csrf_tokens_match(request: Request) -> bool:
+    cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+    header_token = request.headers.get(CSRF_HEADER_NAME)
+    return bool(
+        cookie_token
+        and header_token
+        and hmac.compare_digest(cookie_token, header_token)
+    )
 
 
 def _profile_payload(agent: dict) -> dict:
@@ -259,13 +277,11 @@ def get_session_and_profile(agent: dict = Depends(get_current_agent)):
 @router.post("/api/auth/logout")
 def logout(
     request: Request,
-    csrf_header: Optional[str] = Header(default=None, alias=CSRF_HEADER_NAME),
     db_manager: DatabaseConnectionManager = Depends(get_db_manager),
     session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
 ):
     session_token = request.cookies.get(SESSION_COOKIE_NAME)
     if session_token:
-        _require_csrf(request, csrf_header)
         with db_manager.connect(immediate=True) as conn:
             session_service_factory(conn).revoke_session(session_token)
 
@@ -592,6 +608,7 @@ def create_app(
     identity_provider: Optional[IdentityProvider] = None,
     session_service_factory: Optional[Callable[[sqlite3.Connection], SessionService]] = None,
     session_resolver_override: Optional[WindowsSessionResolver] = None,
+    public_origin_override: Optional[str] = None,
 ) -> FastAPI:
     """Create an application with replaceable infrastructure dependencies.
 
@@ -612,19 +629,52 @@ def create_app(
     application.state.session_service_factory = session_service_factory or build_session_service
     application.state.session_resolver = session_resolver_override or WindowsSessionResolver()
 
-    allowed_origins = [
-        origin.strip()
-        for origin in os.environ.get("APP_ALLOWED_ORIGINS", "").split(",")
-        if origin.strip()
-    ]
-    if allowed_origins:
-        application.add_middleware(
-            CORSMiddleware,
-            allow_origins=allowed_origins,
-            allow_credentials=True,
-            allow_methods=["GET", "POST", "PATCH", "DELETE"],
-            allow_headers=["Content-Type", CSRF_HEADER_NAME],
+    configured_origin = (
+        public_origin_override
+        if public_origin_override is not None
+        else os.environ.get("APP_PUBLIC_ORIGIN")
+    )
+    application.state.public_origin = _normalize_origin(configured_origin)
+    if configured_origin and application.state.public_origin is None:
+        raise ValueError(
+            "APP_PUBLIC_ORIGIN doit être une origine HTTPS sans chemin, "
+            "par exemple https://planning-genie.intra."
         )
+
+    @application.middleware("http")
+    async def enforce_origin_and_csrf(request: Request, call_next):
+        if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+            expected_origin = request.app.state.public_origin
+            request_origin = _normalize_origin(request.headers.get("origin"))
+
+            if expected_origin is None:
+                return JSONResponse(
+                    {"detail": "Origine publique HTTPS non configurée."},
+                    status_code=503,
+                )
+            if request_origin is None or not hmac.compare_digest(
+                request_origin, expected_origin
+            ):
+                return JSONResponse(
+                    {"detail": "Origine de la requête non autorisée."},
+                    status_code=403,
+                )
+
+            # Login is protected by Origin because no application session exists yet.
+            # Every other mutation carrying an authenticated session must also
+            # prove possession of the separate CSRF cookie through the request header.
+            if (
+                request.url.path != "/api/auth/login"
+                and request.cookies.get(SESSION_COOKIE_NAME)
+                and not _csrf_tokens_match(request)
+            ):
+                return JSONResponse(
+                    {"detail": "Jeton CSRF invalide ou absent."},
+                    status_code=403,
+                )
+
+        return await call_next(request)
+
     application.include_router(router)
 
     # Expose /html/... for the agent workspace scripts and HTML fragments.
