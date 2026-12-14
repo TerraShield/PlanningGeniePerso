@@ -348,7 +348,8 @@ export class MonthCalendarView {
     let activeType = null;
     let activeSwatchEl = null;
     let activeSquareEl = null;
-    let state = { h: 0, s: 0, v: 0, hex: "#000000" };
+    const state = modal._colorPickerState || { h: 0, s: 0, v: 0, hex: "#000000" };
+    modal._colorPickerState = state;
 
     const syncUiFromState = (updateInputs = true) => {
       const rgb = hsv255ToRgb(state);
@@ -393,7 +394,7 @@ export class MonthCalendarView {
         ? (clean.startsWith("#") ? clean : `#${clean}`).toUpperCase()
         : "#000000";
       const rgb = hexToRgb(normalized);
-      state = { ...rgbToHsv255(rgb), hex: normalized };
+      Object.assign(state, rgbToHsv255(rgb), { hex: normalized });
       syncUiFromState(true);
     };
 
@@ -493,7 +494,7 @@ export class MonthCalendarView {
             g: clamp(Number(gInput.value) || 0, 0, 255),
             b: clamp(Number(bInput.value) || 0, 0, 255),
           };
-          state = { ...rgbToHsv255(rgb), hex: rgbToHex(rgb) };
+          Object.assign(state, rgbToHsv255(rgb), { hex: rgbToHex(rgb) });
           syncUiFromState(false);
           hInput.value = String(state.h);
           sInput.value = String(state.s);
