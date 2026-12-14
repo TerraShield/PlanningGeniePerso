@@ -1,9 +1,4 @@
-"""HTTP-level tests for the existing authentication boundary.
-
-These tests establish the FastAPI TestClient setup and isolated application
-database. Cookie-based login/logout contract tests will be added with the
-corresponding routes, before those routes are implemented.
-"""
+"""HTTP tests for cookie-based application authentication."""
 
 import sqlite3
 import tempfile
@@ -17,16 +12,12 @@ from app import create_app
 from db.connection import DatabaseConnectionManager
 
 
-class FakeSessionResolver:
+class FakeIdentityProvider:
     def __init__(self, login):
         self.login = login
 
-    def resolve(self, override_login=None):
-        return {
-            "login_windows": self.login,
-            "system_login_windows": self.login,
-            "auth_mode": "test",
-        }
+    def get_authenticated_login(self, request):
+        return self.login
 
 
 class AuthenticationHttpTests(unittest.TestCase):
@@ -79,12 +70,14 @@ class AuthenticationHttpTests(unittest.TestCase):
     def _client(self, login):
         application = create_app(
             db_manager_override=DatabaseConnectionManager(self.db_path),
-            session_resolver_override=FakeSessionResolver(login),
+            identity_provider=FakeIdentityProvider(login),
         )
-        return TestClient(application)
+        return TestClient(application, base_url="https://planning-genie.test")
 
     def test_auth_session_returns_active_agent_profile(self):
         with self._client("auth.http") as client:
+            login_response = client.post("/api/auth/login")
+            self.assertEqual(login_response.status_code, 200)
             response = client.get("/api/auth/session")
 
         self.assertEqual(response.status_code, 200)
@@ -95,13 +88,13 @@ class AuthenticationHttpTests(unittest.TestCase):
 
     def test_auth_session_rejects_unknown_agent(self):
         with self._client("unknown.user") as client:
-            response = client.get("/api/auth/session")
+            response = client.post("/api/auth/login")
 
         self.assertEqual(response.status_code, 403)
 
     def test_auth_session_rejects_missing_windows_identity(self):
         with self._client("") as client:
-            response = client.get("/api/auth/session")
+            response = client.post("/api/auth/login")
 
         self.assertEqual(response.status_code, 401)
 
