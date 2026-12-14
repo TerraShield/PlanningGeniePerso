@@ -13,12 +13,18 @@ from pathlib import Path
 from typing import Iterator
 
 SQL_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SQL_DIR.parent
+BASE_DIR = SQL_DIR.parent
+PROJECT_ROOT = BASE_DIR.parent
 MIGRATIONS_DIR = SQL_DIR / "migrations"
 MIGRATION_VERSION = "0001_add_locking_and_versions"
 MIGRATION_FILE = MIGRATIONS_DIR / f"{MIGRATION_VERSION}.sql"
 DEFAULT_DB_PATH = Path(
-    __import__("os").environ.get("APP_DB_PATH", SQL_DIR / "fichier.sqlite")
+    __import__("os").environ.get(
+        "APP_DB_PATH",
+        SQL_DIR / "fichier.sqlite"
+        if (SQL_DIR / "fichier.sqlite").exists()
+        else PROJECT_ROOT / "SQL" / "fichier.sqlite",
+    )
 )
 
 
