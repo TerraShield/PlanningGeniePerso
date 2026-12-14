@@ -259,7 +259,7 @@ export function switchNav(navKey, state) {
 }
 
 export function renderKpis(kpis, data = {}) {
-  const presentsEl = document.getElementById("kpi-presents");
+  const presentsEl = document.getElementById("kpi-team");
   const pendingEl = document.getElementById("kpi-pending");
   const suppleanceEl = document.getElementById("kpi-suppleance");
   if (presentsEl) presentsEl.textContent = String(kpis?.total_equipe ?? 0);
