@@ -5,7 +5,7 @@ import {
   saveTilesConfig,
   shiftDaysIso,
   toLocalIsoDate,
-} from "./manager-utils.js";
+} from "./manager-utils.js?v=1";
 import {
   applyTilesLayout,
   canEditPlanningInCurrentContext,
@@ -17,7 +17,7 @@ import {
   renderTeamList,
   renderTilesSettings,
   switchNav,
-} from "./manager-views.js";
+} from "./manager-views.js?v=1";
 
 const today = toLocalIsoDate(new Date());
 const state = {
