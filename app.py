@@ -25,6 +25,7 @@ from repositories.session_repository import SessionRepository
 from repositories.agent_repository import AgentRepository
 from services.position_service import PositionService
 from services.position_validation import _verifier_plafond_absence_exceptionnelle, MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR
+from routers.manager import build_manager_router
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
@@ -898,6 +899,12 @@ def create_app(
         return await call_next(request)
 
     application.include_router(router)
+    application.include_router(
+        build_manager_router(
+            get_db_manager=get_db_manager,
+            get_current_agent=get_current_agent,
+        )
+    )
 
     # Expose /html/... for the agent workspace scripts and HTML fragments.
     application.mount("/html", StaticFiles(directory=HTML_DIR), name="html")
