@@ -118,7 +118,7 @@ def serve_home():
     return FileResponse(path)
 
 
-@app.get("/dashboard/agent")
+@router.get("/dashboard/agent")
 def serve_agent_dashboard():
     path = HTML_DIR / "agent" / "agent.html"
     if not path.exists():
@@ -126,7 +126,7 @@ def serve_agent_dashboard():
     return FileResponse(path)
 
 
-@app.get("/api/auth/session")
+@router.get("/api/auth/session")
 def get_session_and_profile(agent: dict = Depends(get_current_agent)):
     session_info = agent["_session_info"]
     role_code = agent["code_role"]
@@ -181,7 +181,7 @@ def get_session_and_profile(agent: dict = Depends(get_current_agent)):
     }
 
 
-@app.get("/api/agent/dashboard")
+@router.get("/api/agent/dashboard")
 def get_agent_dashboard(
     month: Optional[str] = Query(default=None, description="Format YYYY-MM"),
     agent: dict = Depends(get_current_agent),
@@ -396,7 +396,7 @@ def get_agent_dashboard(
     }
 
 
-@app.post("/api/positions", status_code=201)
+@router.post("/api/positions", status_code=201)
 def create_position(
     payload: PositionCreateRequest,
     agent: dict = Depends(get_current_agent),
@@ -428,7 +428,7 @@ def create_position(
             raise HTTPException(status_code=404, detail=str(exc))
 
 
-@app.patch("/api/agent/settings/colors")
+@router.patch("/api/agent/settings/colors")
 def update_position_colors(
     payload: PositionColorUpdateRequest,
     agent: dict = Depends(get_current_agent),
@@ -459,7 +459,7 @@ def update_position_colors(
         }
 
 
-@app.delete("/api/agent/settings/colors/{id_type_position}")
+@router.delete("/api/agent/settings/colors/{id_type_position}")
 def reset_position_color(
     id_type_position: int,
     agent: dict = Depends(get_current_agent),
