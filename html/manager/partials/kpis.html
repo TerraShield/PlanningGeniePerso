@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>KPIs</title>
+</head>
+<body>
+  <!-- Tuile 1 : 3 cartes KPI -->
+  <section id="section-kpis" data-tile-id="kpi_cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="bg-white border border-marianne-border rounded p-3 flex items-center gap-3 shadow-2xs">
+      <div class="w-10 h-10 rounded-full bg-blue-100 text-[#1e3a6e] flex items-center justify-center font-bold">👥</div>
+      <div>
+        <p class="text-xs text-marianne-muted">Agents présents aujourd'hui</p>
+        <p id="kpi-presents" class="text-xl font-bold text-[#1e3a6e]">0 / 0</p>
+      </div>
+    </div>
+
+    <div class="bg-white border border-marianne-border rounded p-3 flex items-center gap-3 shadow-2xs">
+      <div class="w-10 h-10 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center font-bold">🕒</div>
+      <div>
+        <p class="text-xs text-marianne-muted">Demandes en attente</p>
+        <p id="kpi-pending" class="text-xl font-bold text-slate-800">0</p>
+      </div>
+    </div>
+
+    <div class="bg-white border border-marianne-border rounded p-3 flex items-center gap-3 shadow-2xs">
+      <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-bold">🔄</div>
+      <div class="min-w-0">
+        <p class="text-xs text-marianne-muted">Suppléance active pour:</p>
+        <p id="kpi-suppleance" class="text-xs font-bold text-[#1e3a6e] truncate">[Aucune suppléance]</p>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

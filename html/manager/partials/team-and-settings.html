@@ -1,0 +1,37 @@
+<!-- Vue Mon équipe / Gestion des remplacements -->
+<section id="section-team" class="hidden bg-white border border-marianne-border rounded p-4 space-y-3">
+  <h3 id="manager-team-title" class="text-base font-bold text-slate-800 border-b border-marianne-border pb-2">Mon équipe</h3>
+  <div id="manager-team-list" class="divide-y divide-slate-200 text-xs"></div>
+</section>
+
+<!-- Vue Paramètres Manager : Choix des tuiles, emplacement et ordre -->
+<section id="section-settings" class="hidden bg-white border border-marianne-border rounded p-4 space-y-4 text-xs">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-marianne-border pb-2">
+    <div>
+      <h3 class="text-base font-bold text-slate-800">Paramètres d'affichage du Tableau de bord</h3>
+      <p class="text-[11px] text-marianne-muted">Choisissez les tuiles à afficher, leur zone d'emplacement et leur ordre d'apparition.</p>
+    </div>
+    <button
+      id="btn-reset-tiles"
+      type="button"
+      class="px-3 py-1.5 rounded border border-marianne-border hover:bg-slate-100 text-slate-700 font-medium cursor-pointer"
+    >
+      Réinitialiser par défaut
+    </button>
+  </div>
+
+  <p id="manager-scope-info" class="text-slate-700 bg-slate-50 border border-slate-200 rounded px-3 py-2"></p>
+
+  <div id="tiles-config-list" class="divide-y divide-slate-200 border border-marianne-border rounded"></div>
+
+  <div class="flex items-center justify-between pt-2">
+    <p id="tiles-settings-feedback" class="text-[11px] text-emerald-700 font-medium"></p>
+    <button
+      id="btn-save-tiles"
+      type="button"
+      class="px-4 py-2 rounded bg-[#1e3a6e] hover:bg-[#152a52] text-white font-semibold cursor-pointer"
+    >
+      Enregistrer la disposition
+    </button>
+  </div>
+</section>

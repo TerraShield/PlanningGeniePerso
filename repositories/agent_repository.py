@@ -1,4 +1,3 @@
-# repositories/agent_repository.py
 import sqlite3
 from typing import Optional
 
@@ -29,19 +28,6 @@ class AgentRepository:
             WHERE LOWER(a.login_windows) = LOWER(?)
               AND COALESCE(a.actif, 1) = 1
             LIMIT 1;
-        row = self.conn.execute(
-            """
-            SELECT
-                a.id_agent, a.matricule, a.login_windows, a.nom, a.prenom, a.email,
-                a.id_service, s.nom_service, s.code_section,
-                a.id_responsable_n1, a.solde_conges, a.solde_rtt, a.actif,
-                r.id_role, r.code_role, r.libelle AS libelle_role,
-                r.peut_valider, r.vue_globale, r.acces_admin
-            FROM agents a
-            JOIN roles r ON a.id_role = r.id_role
-            LEFT JOIN services s ON a.id_service = s.id_service
-            WHERE LOWER(a.login_windows) = LOWER(?)
-              AND a.actif = 1;
             """,
             (login_windows,),
         ).fetchone()

@@ -26,4 +26,22 @@ export class AgentApiClient {
     const data = await res.json();
     return { ok: res.ok, data };
   }
+
+  async fetchMealExclusions(yearMonth) {
+    const res = await fetch(
+      this.buildUrl(`/api/agent/repas?month=${encodeURIComponent(yearMonth)}`)
+    );
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async setMealExclusion(payload) {
+    const res = await fetch(this.buildUrl("/api/agent/repas/non-mangeant"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
 }

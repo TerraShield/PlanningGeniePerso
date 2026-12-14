@@ -1,0 +1,81 @@
+<!-- Colonne droite : Outils de Gestion N+1 (gérée dynamiquement par applyTilesLayout) -->
+<aside id="mgr-right-col" class="space-y-4">
+  <h3 id="mgr-right-title" class="text-base font-bold text-slate-800">Outils de Gestion N+1</h3>
+
+  <div id="mgr-right-tiles" class="space-y-4">
+    <!-- Tuile 4 : Suppléance et Délégation -->
+    <div id="section-delegation" data-tile-id="delegation_tool" class="bg-white border border-marianne-border rounded p-4 space-y-3">
+      <h4 class="text-sm font-bold text-slate-800 border-b border-marianne-border pb-2">Suppléance et Délégation</h4>
+
+      <div class="space-y-1">
+        <label for="select-suppleant" class="block text-xs font-medium text-slate-700">Suppléant</label>
+        <select id="select-suppleant" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs">
+          <option value="">Suppléant</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label for="delegation-start" class="block text-[11px] font-medium text-slate-700">Date de début</label>
+          <input id="delegation-start" type="date" class="w-full rounded border border-marianne-border bg-white px-2 py-1 text-xs" />
+        </div>
+        <div class="space-y-1">
+          <label for="delegation-end" class="block text-[11px] font-medium text-slate-700">Date de fin</label>
+          <input id="delegation-end" type="date" class="w-full rounded border border-marianne-border bg-white px-2 py-1 text-xs" />
+        </div>
+      </div>
+
+      <label class="flex items-start gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+        <input id="delegation-rights" type="checkbox" checked class="mt-0.5 rounded border-marianne-border" />
+        <span>Déléguer mes droits de validation et de modification</span>
+      </label>
+
+      <button
+        id="btn-activate-delegation"
+        type="button"
+        class="w-full py-2 px-3 rounded bg-[#1e3a6e] hover:bg-[#152a52] text-white text-xs font-semibold transition cursor-pointer"
+      >
+        Activer la suppléance
+      </button>
+      <p id="delegation-feedback" class="text-[11px] text-emerald-700 min-h-[1rem]"></p>
+    </div>
+
+    <!-- Tuile 5 : Modification de Planning -->
+    <div id="section-bulk" data-tile-id="bulk_planning_tool" class="bg-white border border-marianne-border rounded p-4 space-y-3">
+      <div>
+        <h4 class="text-sm font-bold text-slate-800">Modification de Planning</h4>
+        <p class="text-[11px] text-marianne-muted">Sélectionner la position à appliquer</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label for="bulk-date-start" class="block text-[11px] text-slate-600">Début</label>
+          <input id="bulk-date-start" type="date" class="w-full rounded border border-marianne-border bg-white px-2 py-1 text-xs" />
+        </div>
+        <div class="space-y-1">
+          <label for="bulk-date-end" class="block text-[11px] text-slate-600">Fin</label>
+          <input id="bulk-date-end" type="date" class="w-full rounded border border-marianne-border bg-white px-2 py-1 text-xs" />
+        </div>
+      </div>
+
+      <div class="space-y-1 text-xs">
+        <label for="bulk-position-type" class="block font-medium text-slate-700">Changer pour :</label>
+        <select id="bulk-position-type" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs">
+          <option value="">-- Choisir une position --</option>
+          <option value="PRESENT">Présent au poste</option>
+          <option value="MISSION">Mission extérieure</option>
+          <option value="STAGE">Stage</option>
+        </select>
+      </div>
+
+      <button
+        id="btn-apply-bulk"
+        type="button"
+        class="w-full py-2 px-3 rounded bg-[#1e3a6e] hover:bg-[#152a52] text-white text-xs font-semibold transition cursor-pointer"
+      >
+        Appliquer les modifications
+      </button>
+      <p id="bulk-feedback" class="text-[11px] text-emerald-700 min-h-[1rem]"></p>
+    </div>
+  </div>
+</aside>

@@ -209,6 +209,7 @@
   </div>
 
   <script>
+    const ADMIN_LOGIN_STORAGE_KEY = "planning_genie_as_login";
     const sessionBadge = document.getElementById("session-badge");
     const acceptCheckbox = document.getElementById("accept-policy");
     const btnProceed = document.getElementById("btn-proceed");
@@ -216,6 +217,27 @@
     const authFeedback = document.getElementById("auth-feedback");
     const customLoginInput = document.getElementById("custom-login-input");
     const btnTestCustom = document.getElementById("btn-test-custom");
+
+    function persistAsLogin(login) {
+      try {
+        if (login && login.trim()) {
+          const clean = login.trim();
+          sessionStorage.setItem(ADMIN_LOGIN_STORAGE_KEY, clean);
+          localStorage.setItem(ADMIN_LOGIN_STORAGE_KEY, clean);
+        } else {
+          sessionStorage.removeItem(ADMIN_LOGIN_STORAGE_KEY);
+          localStorage.removeItem(ADMIN_LOGIN_STORAGE_KEY);
+        }
+      } catch {
+        // ignorer si stockage indisponible
+      }
+    }
+
+    function buildTargetUrl(baseRoute, overrideLogin) {
+      if (!overrideLogin) return baseRoute;
+      const sep = baseRoute.includes("?") ? "&" : "?";
+      return `${baseRoute}${sep}as_login=${encodeURIComponent(overrideLogin)}`;
+    }
 
     function showFeedback(type, message) {
       authFeedback.classList.remove("hidden", "bg-red-50", "border-red-300", "text-red-800", "bg-emerald-50", "border-emerald-300", "text-emerald-800", "bg-amber-50", "border-amber-300", "text-amber-800");
@@ -245,12 +267,15 @@
         return;
       }
 
+      const cleanOverride = overrideLogin && overrideLogin.trim() ? overrideLogin.trim() : null;
+      persistAsLogin(cleanOverride);
+
       btnProceed.disabled = true;
       btnProceed.textContent = "Connexion en cours...";
 
       try {
-        const url = overrideLogin
-          ? `/api/auth/session?as_login=${encodeURIComponent(overrideLogin)}`
+        const url = cleanOverride
+          ? `/api/auth/session?as_login=${encodeURIComponent(cleanOverride)}`
           : "/api/auth/session";
 
         const response = await fetch(url, { credentials: "same-origin" });
@@ -265,13 +290,18 @@
           return;
         }
 
+        const effectiveLogin = cleanOverride || data.user?.login_windows || null;
+        if (effectiveLogin) {
+          persistAsLogin(effectiveLogin);
+        }
+
         // Sauvegarde légère de la session courante pour les écrans suivants
         sessionStorage.setItem("planning_genie_session", JSON.stringify(data));
         showFeedback("success", `Authentifié : ${data.user.prenom} ${data.user.nom} (${data.user.role.libelle}). Redirection...`);
 
-        // Si la route cible n'existe pas encore côté serveur, on affiche l'info clairement
+        const targetUrl = buildTargetUrl(data.default_route, cleanOverride);
         setTimeout(() => {
-          window.location.href = data.default_route;
+          window.location.href = targetUrl;
         }, 500);
       } catch (err) {
         showFeedback("error", "Impossible de joindre le serveur d'authentification.");
@@ -295,6 +325,7 @@
     btnProceed.addEventListener("click", () => authenticate(null));
 
     btnCancel.addEventListener("click", () => {
+      persistAsLogin(null);
       showFeedback("warning", "Connexion annulée. Vous pouvez fermer cet onglet ou sélectionner un profil de test.");
     });
 
@@ -302,6 +333,7 @@
       btn.addEventListener("click", () => {
         const login = btn.dataset.login;
         customLoginInput.value = login;
+        persistAsLogin(login);
         authenticate(login);
       });
     });
@@ -312,6 +344,7 @@
         showFeedback("warning", "Saisissez un login Windows à tester.");
         return;
       }
+      persistAsLogin(val);
       authenticate(val);
     });
 

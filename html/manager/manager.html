@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espace Manager N+1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            marianne: {
+              bg: "#f4f6f9",
+              surface: "#ffffff",
+              blue: "#1e3a6e",
+              blueHover: "#152a52",
+              accent: "#2563eb",
+              text: "#1e293b",
+              muted: "#64748b",
+              border: "#cbd5e1"
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-marianne-bg text-marianne-text min-h-screen flex flex-col">
+  <div id="mgr-header-slot"></div>
+
+  <div class="max-w-7xl w-full mx-auto flex-1 flex flex-row items-start gap-4 p-4">
+    <div id="mgr-sidebar-slot" class="w-48 sm:w-56 lg:w-60 shrink-0"></div>
+
+    <div class="flex-1 min-w-0 w-full grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <main id="mgr-main-col" class="xl:col-span-8 space-y-5 min-w-0">
+        <div id="mgr-center-tiles" class="space-y-5">
+          <div id="mgr-kpis-slot"></div>
+          <div id="mgr-planning-slot"></div>
+          <div id="mgr-requests-slot"></div>
+        </div>
+
+        <div id="mgr-rationnaire-slot"></div>
+        <div id="mgr-team-slot"></div>
+        <div id="mgr-settings-slot"></div>
+      </main>
+
+      <div id="mgr-tools-slot" class="xl:col-span-4 min-w-0"></div>
+    </div>
+  </div>
+
+  <div id="mgr-modals-slot"></div>
+
+  <script type="module" src="/html/manager/js/manager-app.js?v=11"></script>
+</body>
+</html>
