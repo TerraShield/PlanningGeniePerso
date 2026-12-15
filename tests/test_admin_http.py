@@ -122,7 +122,7 @@ class AdminHttpTests(unittest.TestCase):
             self.login(client)
             response = client.post(
                 "/api/admin/agents/import-csv",
-                files={"file": ("agents.csv", "login_windows;nom;prenom;role\\nnew.agent;Nouveau;Test;AGENT\\n", "text/csv")},
+                files={"file": ("agents.csv", "login_windows;nom;prenom;role\nnew.agent;Nouveau;Test;AGENT\n", "text/csv")},
                 headers=self.csrf(client),
             )
         self.assertEqual(response.status_code, 200, response.text)
@@ -137,7 +137,7 @@ class AdminHttpTests(unittest.TestCase):
             self.login(client)
             response = client.post(
                 "/api/admin/agents/import-csv",
-                files={"file": ("agents.csv", "login_windows;nom;prenom;service\\nnew.agent;Nouveau;Test;SERVICE_INCONNU\\n", "text/csv")},
+                files={"file": ("agents.csv", "login_windows;nom;prenom;service\nnew.agent;Nouveau;Test;SERVICE_INCONNU\n", "text/csv")},
                 headers=self.csrf(client),
             )
         self.assertEqual(response.status_code, 422)
