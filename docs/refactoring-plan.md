@@ -271,3 +271,18 @@ Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`
 - [x] Le serveur reste seul responsable de la validation des types et lieux ; la durée calculée côté navigateur n'est pas transmise.
 - [x] Les absences exceptionnelles ne peuvent pas être créées via le calendrier autonome ; elles restent soumises au parcours dédié « Mes demandes ».
 - [ ] Vérifier manuellement création, modification, annulation et affichage dans les tuiles du tableau de bord.
+
+
+### Intégration des nouveautés Manager de la branche Benjamin – Lot M1
+
+**KPI « Agents présents aujourd'hui » : implémenté, tests locaux à confirmer.**
+
+- [x] Ajouter au dashboard Manager le nombre d'agents présents à la date du serveur, limité à l'équipe du titulaire effectif (y compris en cas de suppléance).
+- [x] Reprendre la règle de Benjamin : parmi les positions qui couvrent la date du jour, la dernière selon l'ordre `date_debut`, puis `id_position`, détermine la position retenue pour chaque agent.
+- [x] Compter uniquement le type dont le `code_type` normalisé est `PRESENT`.
+- [x] Exclure les positions refusées ou annulées ; ne jamais compter les agents hors du périmètre d'équipe.
+- [x] Afficher le ratio `présents / effectif de l'équipe` dans la tuile KPI existante, sans perdre le total d'effectif.
+- [x] Ajouter un test HTTP couvrant les types présents/absents, le remplacement par une position plus récente, les statuts refusé/annulé et le périmètre d'équipe.
+- [ ] Suite complète de tests et vérification visuelle navigateur à confirmer par l'utilisateur.
+
+Fichiers concernés : `routers/manager_dashboard.py`, `html/manager/partials/kpis.html`, `html/manager/js/manager-views.js`, `tests/test_manager_rationnaire_http.py`.
