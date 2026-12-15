@@ -29,9 +29,6 @@ def get_identity_provider(request: Request) -> Optional[IdentityProvider]:
 def get_session_service_factory(request: Request) -> Callable[[sqlite3.Connection], SessionService]:
     return request.app.state.session_service_factory
 
-
-router = APIRouter()
-
 def get_current_agent(
     request: Request,
     db_manager: DatabaseConnectionManager = Depends(get_db_manager),
