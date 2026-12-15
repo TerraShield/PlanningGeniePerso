@@ -211,3 +211,21 @@ Pendant : déplacer sans réécrire, conserver les noms publics nécessaires, ne
 Après : vérifier syntaxe/imports, comparer les routes et exécuter les tests ciblés puis la suite complète.  
 Clôture : documenter le commit et attendre le résultat local avant le lot suivant.
 
+
+
+### Intégration des nouveautés de la branche Benjamin – Lot Agent B
+
+**Étape B1 – service métier et repository : implémentée, tests locaux à confirmer.**
+
+- [x] Ajouter la lecture d'une position appartenant à un agent avec les données du type associé.
+- [x] Ajouter la mise à jour optimiste par `version`, sans exposer de modification d'identité Agent.
+- [x] Ajouter l'annulation logique (`ANNULE`) sans suppression physique.
+- [x] Lors d'une modification, conserver les décisions historiques, invalider les étapes encore en attente (`A_REVOIR`) et reconstruire le workflow si le nouveau type exige une validation.
+- [x] Une modification d'une position validée ou refusée qui nécessite validation la remet en `EN_ATTENTE`.
+- [x] Ajouter l'audit des modifications et annulations.
+- [x] Ajouter des tests de service : modification validée, annulation logique et rejet d'une version obsolète.
+- [ ] Exécuter les tests ciblés puis la suite complète ; résultat à communiquer par l'utilisateur.
+
+Fichiers concernés : `repositories/position_repository.py`, `services/position_service.py`, `tests/test_position_transactions.py`.
+
+**Périmètre non encore réalisé :** endpoints HTTP Agent, adaptation du calendrier JavaScript/HTML, notifications et recette navigateur. Aucun changement de schéma SQL.
