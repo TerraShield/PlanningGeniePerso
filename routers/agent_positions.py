@@ -26,6 +26,16 @@ class PositionCreateRequest(BaseModel):
     motif: Optional[str] = Field(default=None, max_length=500)
 
 
+class AgentPlanningCreateRequest(BaseModel):
+    code_type: str = Field(..., min_length=1, max_length=80)
+    date_debut: date
+    date_fin: date
+    demi_journee_debut: str = Field(default="MATIN")
+    demi_journee_fin: str = Field(default="APRES_MIDI")
+    motif: str = Field(..., min_length=1, max_length=500)
+    emplacement: Optional[str] = Field(default=None, max_length=120)
+
+
 class PositionUpdateRequest(BaseModel):
     version: int = Field(..., ge=1)
     code_type: str = Field(..., min_length=1, max_length=80)
@@ -70,6 +80,30 @@ def build_agent_positions_router() -> APIRouter:
                 raise HTTPException(status_code=400, detail=str(exc))
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
+
+
+    @router.post("/api/agent/planning/position", status_code=201)
+    def create_agent_planning_position(
+        payload: AgentPlanningCreateRequest,
+        agent: dict = Depends(get_current_agent),
+        db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        try:
+            with db_manager.connect(immediate=True) as conn:
+                return PositionService(conn).create_agent_planning_position(
+                    agent=agent,
+                    code_type=payload.code_type,
+                    date_debut=payload.date_debut,
+                    date_fin=payload.date_fin,
+                    demi_journee_debut=payload.demi_journee_debut,
+                    demi_journee_fin=payload.demi_journee_fin,
+                    motif=payload.motif,
+                    emplacement=payload.emplacement,
+                )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
 
     @router.patch("/api/agent/planning/position/{id_position}")
