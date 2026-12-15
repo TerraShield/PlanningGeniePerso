@@ -119,9 +119,9 @@ Ordre strict :
 1. [x] Cartographier les endpoints, modèles, dépendances, droits et tests.
 2. [x] Extraire les lectures dashboard et lieux dans `routers/manager_dashboard.py`, en conservant la factory publique `build_manager_router()`.
 3. [x] Extraire les décisions de validation dans `routers/manager_decisions.py` ; modèle `ManagerDecisionRequest` conservé via réexport depuis `routers/manager.py`.
-4. [ ] Extraire les mutations planning dans un routeur dédié, puis isoler les cas d'usage SQL/métier si justifié.
-5. [ ] Préserver `manager_access.py`, l'audit et les transactions.
-6. [ ] Tester les scopes et permissions avant/après.
+4. [x] Extraire les mutations planning : `routers/manager_positions.py` et `routers/manager_bulk_planning.py`, modèles réexportés depuis `routers/manager.py`.
+5. [x] Réduire `routers/manager.py` à la composition des routeurs et aux réexports de modèles ; conserver `manager_access.py`, l'audit et les transactions dans les routeurs spécialisés.
+6. [x] Suite complète communiquée : 103 tests OK après les décisions et les positions ; 103 tests OK après la création groupée.
 
 ### Lot 4 – Admin
 1. [ ] Cartographier les endpoints et dépendances CSV.
@@ -161,7 +161,8 @@ Ordre strict :
 | Manager – lectures | `routers/manager_dashboard.py` ; dashboard + lieux extraits, `build_manager_router()` conserve l'assemblage public | 103 tests OK communiqués |
 | Manager – décisions | `routers/manager_decisions.py` ; endpoint de validation/refus extrait, modèle réexporté depuis `routers/manager.py`, transaction `immediate=True` et audit conservés | 103 tests OK communiqués |
 | Manager – positions | `routers/manager_positions.py` ; modification et suppression extraites, modèle réexporté depuis `routers/manager.py`, périmètre, permissions, version et audit conservés | 103 tests OK communiqués |
-| Manager – création groupée | `routers/manager_bulk_planning.py` ; création groupée extraite, modèle réexporté depuis `routers/manager.py`, transaction, permissions, périmètre, conflits et audit conservés | Tests locaux à exécuter |
+| Manager – création groupée | `routers/manager_bulk_planning.py` ; création groupée extraite, modèle réexporté depuis `routers/manager.py`, transaction, permissions, périmètre, conflits et audit conservés | 103 tests OK communiqués |
+| Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
 
 ### Anomalies préexistantes observées
 
