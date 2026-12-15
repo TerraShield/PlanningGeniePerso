@@ -126,9 +126,9 @@ Ordre strict :
 ### Lot 4 – Admin
 1. [x] Cartographier les endpoints et dépendances CSV.
 2. [x] Extraire décodage, détection du séparateur, normalisation des en-têtes et validation des lignes dans `services/admin_csv.py`.
-3. [ ] Isoler l'orchestration transactionnelle d'import dans un sous-lot distinct.
-4. [x] Conserver dans le routeur la limite de 5 Mo, les réponses HTTP et la transaction `immediate=True` ; le service valide les références rôle/service/N+1 sans écrire.
-5. [ ] Tester import valide, invalide, volumineux et rollback.
+3. [x] Isoler l'application des lignes et l'écriture de l'audit dans `apply_agent_import()` ; la fonction reçoit la connexion déjà ouverte et ne valide/commit pas elle-même.
+4. [x] Conserver dans le routeur la limite de 5 Mo, les réponses HTTP et la transaction `immediate=True` ; le service valide les références rôle/service/N+1 sans écrire pendant le staging.
+5. [ ] Tester import valide, invalide, volumineux et rollback après l'extraction de l'orchestration.
 
 ### Lot 5 – Frontend
 1. [ ] Cartographier les fonctions, états, événements et appels API d'`admin-app.js`.
@@ -163,7 +163,8 @@ Ordre strict :
 | Manager – positions | `routers/manager_positions.py` ; modification et suppression extraites, modèle réexporté depuis `routers/manager.py`, périmètre, permissions, version et audit conservés | 103 tests OK communiqués |
 | Manager – création groupée | `routers/manager_bulk_planning.py` ; création groupée extraite, modèle réexporté depuis `routers/manager.py`, transaction, permissions, périmètre, conflits et audit conservés | 103 tests OK communiqués |
 | Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
-| Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation de lignes extraits ; `routers/admin.py` conserve HTTP, transaction et écritures | Tests locaux à exécuter |
+| Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation des lignes extraits | 103 tests OK communiqués |
+| Admin – import transactionnel (extraction 4.2) | `services/admin_csv.py::apply_agent_import` ; écritures agents et audit dans la transaction fournie ; le routeur garde HTTP et `connect(immediate=True)` | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
