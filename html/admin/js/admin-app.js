@@ -1,20 +1,7 @@
+import { adminApiUrl, adminFetch } from "./admin-api.js";
+
 const ADMIN_TABS_PREFS_KEY = "planning_genie_admin_visible_tabs";
 const ADMIN_USERS_PAGE_SIZE = 10;
-
-function adminApiUrl(path) { return path; }
-
-function adminFetch(url, options = {}) {
-  const method = String(options.method || "GET").toUpperCase();
-  const headers = new Headers(options.headers || {});
-  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
-    const cookie = document.cookie.split("; ").find((part) => part.startsWith("planning_genie_csrf="));
-    if (cookie) headers.set("X-CSRF-Token", decodeURIComponent(cookie.slice("planning_genie_csrf=".length)));
-  }
-  return fetch(url, { ...options, method, headers, credentials: "same-origin", cache: "no-store" });
-}
 
 function escapeHtml(val) {
   return String(val ?? "")
