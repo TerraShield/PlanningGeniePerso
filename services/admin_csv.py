@@ -124,3 +124,57 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
         })
 
     return staged, errors
+
+
+def apply_agent_import(
+    conn: sqlite3.Connection,
+    staged: list[dict],
+    actor_id: int,
+    filename: str,
+) -> tuple[int, int]:
+    """Apply validated rows and write the audit entry in the caller's transaction."""
+    import json
+
+    created = updated = 0
+    for row in staged:
+        existing = conn.execute(
+            "SELECT id_agent FROM agents WHERE LOWER(login_windows)=LOWER(?)",
+            (row["login"],),
+        ).fetchone()
+        values = (
+            row["matricule"], row["nom"], row["prenom"], row["email"],
+            row["role_id"], row["service_id"], row["n1_id"], row["actif"],
+        )
+        if existing:
+            conn.execute(
+                """UPDATE agents SET matricule=COALESCE(?,matricule), nom=?, prenom=?,
+                   email=COALESCE(?,email), id_role=?, id_service=?, id_responsable_n1=?,
+                   actif=? WHERE id_agent=?""",
+                (*values, int(existing["id_agent"])),
+            )
+            updated += 1
+        else:
+            conn.execute(
+                """INSERT INTO agents
+                   (matricule,login_windows,nom,prenom,email,id_role,id_service,
+                    id_responsable_n1,actif,date_import)
+                   VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
+                (
+                    row["matricule"], row["login"], row["nom"], row["prenom"],
+                    row["email"], row["role_id"], row["service_id"], row["n1_id"], row["actif"],
+                ),
+            )
+            created += 1
+
+    conn.execute(
+        """INSERT INTO historique_audit
+           (id_auteur, type_action, cible_table, id_enregistrement_cible,
+            anciennes_valeurs, nouvelles_valeurs, details)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (
+            actor_id, "IMPORT_CSV", "agents", None, None,
+            json.dumps({"created": created, "updated": updated, "rows": len(staged)}, ensure_ascii=False),
+            f"Import CSV atomique ({filename}) : {created} création(s), {updated} mise(s) à jour.",
+        ),
+    )
+    return created, updated
