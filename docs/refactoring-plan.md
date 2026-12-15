@@ -152,6 +152,20 @@ Ordre strict :
 6. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
 7. [ ] Faire une recette navigateur ciblée.
 
+### Intégration des nouveautés de la branche Benjamin – Lot Agent A
+
+- [x] Comparer les écrans et modules Agent de `Benjamin` avec la branche de refactoring ; aucune fusion de branche.
+- [x] Rendre les champs date, heures et motif explicitement obligatoires dans le formulaire d'absence exceptionnelle.
+- [x] Ajouter une validation JavaScript du motif, en complément de la validation HTML native.
+- [x] Formater les dates en français dans les retours du formulaire et le tableau des demandes.
+- [x] Filtrer le tableau « Mes demandes enregistrées » sur les absences exceptionnelles et afficher un état vide explicite.
+- [x] Conserver le client API, les payloads, le endpoint de création, les règles de cumul de 2 h/jour et l'architecture de session existants.
+- [ ] Suite complète de 103 tests et recette navigateur du formulaire/tableau à confirmer par l'utilisateur.
+
+Fichiers modifiés : `html/agent/partials/tab-demandes.html`, `html/agent/js/agent-form.js`, `html/agent/js/agent-positions-table.js`, `html/agent/agent.html` (cache-busting).
+
+Écart volontaire : les deux liens Manager de Benjamin ne sont pas repris dans ce lot ; notre point d'entrée calcule déjà le droit d'accès à partir de la session côté serveur. Les nouveautés du calendrier interactif seront traitées séparément après adaptation du backend.
+
 ### Lot 6 – Consolidation
 - [ ] Contrôle des imports circulaires et dépendances interdites.
 - [ ] Vérification exhaustive des routes et contrats.
