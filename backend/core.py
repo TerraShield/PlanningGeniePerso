@@ -7,14 +7,13 @@ import secrets
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Optional
 from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from auth.identity_provider import IdentityProvider
 from auth.session_service import SessionService
 from auth.windows_session import WindowsSessionResolver
 from db.connection import DatabaseConnectionManager
@@ -129,6 +128,18 @@ class AgentMealExclusionRequest(BaseModel):
     date_jour: date
     non_mangeant: bool = True
     motif: Optional[str] = Field(default=None, max_length=250)
+
+
+class AgentIdentityUpdateRequest(BaseModel):
+    matricule: Optional[str] = Field(default=None, max_length=60)
+    nom: Optional[str] = Field(default=None, max_length=120)
+    prenom: Optional[str] = Field(default=None, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=160)
+    id_grade: Optional[int] = None
+    id_role: Optional[int] = None
+    id_service: Optional[int] = None
+    id_responsable_n1: Optional[int] = None
+    actif: Optional[bool] = None
 
 
 # --- Helpers Sécurité, Cookies & CSRF ---
@@ -253,10 +264,55 @@ def validate_mutation_security(
     return None
 
 
-# --- Helpers Métier & Demi-journées ---
+# --- Helpers Métier, Grades & Demi-journées ---
 
 def norm_key(s: str) -> str:
     return " ".join((s or "").strip().lower().split())
+
+
+def get_grades_referentiel(conn: sqlite3.Connection) -> list[dict]:
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        """
+        SELECT id_grade, code_grade, libelle, categorie, ordre_hierarchique
+        FROM grades
+        ORDER BY ordre_hierarchique ASC, id_grade ASC;
+        """
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def enrichir_agent_avec_grade(conn: sqlite3.Connection, agent: Optional[dict]) -> Optional[dict]:
+    if not agent:
+        return agent
+    id_grade = agent.get("id_grade")
+    if id_grade is None:
+        agent.setdefault("code_grade", None)
+        agent.setdefault("libelle_grade", None)
+        agent.setdefault("categorie_grade", None)
+        agent.setdefault("ordre_hierarchique", None)
+        return agent
+
+    conn.row_factory = sqlite3.Row
+    row = conn.execute(
+        """
+        SELECT id_grade, code_grade, libelle, categorie, ordre_hierarchique
+        FROM grades
+        WHERE id_grade = ?;
+        """,
+        (id_grade,),
+    ).fetchone()
+    if row:
+        agent["code_grade"] = row["code_grade"]
+        agent["libelle_grade"] = row["libelle"]
+        agent["categorie_grade"] = row["categorie"]
+        agent["ordre_hierarchique"] = row["ordre_hierarchique"]
+    else:
+        agent.setdefault("code_grade", None)
+        agent.setdefault("libelle_grade", None)
+        agent.setdefault("categorie_grade", None)
+        agent.setdefault("ordre_hierarchique", None)
+    return agent
 
 
 def est_type_exceptionnel(code_type: str, categorie: Optional[str], libelle: Optional[str]) -> bool:
@@ -424,6 +480,24 @@ def ensure_lieux_schema(conn: sqlite3.Connection) -> None:
 
     cur.execute(
         """
+        CREATE TABLE IF NOT EXISTS grades (
+            id_grade INTEGER PRIMARY KEY AUTOINCREMENT,
+            code_grade TEXT NOT NULL UNIQUE,
+            libelle TEXT NOT NULL,
+            categorie TEXT NOT NULL,
+            ordre_hierarchique INTEGER NOT NULL DEFAULT 0
+        );
+        """
+    )
+    agent_cols = {
+        r["name"] if isinstance(r, sqlite3.Row) else r[1]
+        for r in cur.execute("PRAGMA table_info(agents);").fetchall()
+    }
+    if "id_grade" not in agent_cols:
+        cur.execute("ALTER TABLE agents ADD COLUMN id_grade INTEGER REFERENCES grades(id_grade) ON DELETE SET NULL;")
+
+    cur.execute(
+        """
         CREATE TABLE IF NOT EXISTS lieux_autorises (
             id_lieu INTEGER PRIMARY KEY AUTOINCREMENT,
             libelle TEXT NOT NULL UNIQUE,
@@ -506,6 +580,8 @@ def get_current_agent(
                 if session
                 else None
             )
+            if agent:
+                enrichir_agent_avec_grade(conn, agent)
 
         if not session:
             raise HTTPException(status_code=401, detail="Session applicative invalide ou expirée.")
@@ -528,6 +604,8 @@ def get_current_agent(
 
     with db_manager.connect() as conn:
         agent = AgentRepository(conn).find_active_by_login(login)
+        if agent:
+            enrichir_agent_avec_grade(conn, agent)
 
     if not agent:
         raise HTTPException(

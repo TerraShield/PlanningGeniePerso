@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from .core import (
     db_manager,
     get_current_agent,
+    get_grades_referentiel,
     log_audit,
     norm_key,
     verifier_acces_admin,
@@ -45,6 +46,16 @@ async def import_agents_csv(
         verifier_acces_admin(agent)
         conn.row_factory = sqlite3.Row
         cur = conn.cursor()
+
+        grades_map: dict[str, int] = {}
+        valid_grade_ids: set[int] = set()
+        for g in cur.execute("SELECT id_grade, code_grade, libelle FROM grades").fetchall():
+            gid = int(g["id_grade"])
+            valid_grade_ids.add(gid)
+            if g["code_grade"]:
+                grades_map[norm_key(g["code_grade"])] = gid
+            if g["libelle"]:
+                grades_map[norm_key(g["libelle"])] = gid
 
         roles_map: dict[str, int] = {}
         valid_role_ids: set[int] = set()
@@ -100,6 +111,15 @@ async def import_agents_csv(
                 errors.append(f"Ligne {idx} : login_windows, nom et prenom sont obligatoires.")
                 continue
 
+            grade_raw = row.get("code_grade") or row.get("grade") or row.get("libelle_grade") or row.get("id_grade") or ""
+            id_grade = None
+            if grade_raw:
+                id_grade = grades_map.get(norm_key(grade_raw))
+                if id_grade is None and grade_raw.isdigit() and int(grade_raw) in valid_grade_ids:
+                    id_grade = int(grade_raw)
+                if id_grade is None:
+                    errors.append(f"Ligne {idx} : grade '{grade_raw}' introuvable.")
+
             role_raw = row.get("code_role") or row.get("role") or row.get("profil") or row.get("id_role") or ""
             id_role = None
             if role_raw:
@@ -142,11 +162,12 @@ async def import_agents_csv(
                     """
                     UPDATE agents
                     SET matricule = COALESCE(?, matricule), nom = ?, prenom = ?,
-                        email = COALESCE(?, email), id_role = COALESCE(?, id_role),
+                        email = COALESCE(?, email), id_grade = COALESCE(?, id_grade),
+                        id_role = COALESCE(?, id_role),
                         id_service = COALESCE(?, id_service), id_responsable_n1 = ?, actif = ?
                     WHERE id_agent = ?
                     """,
-                    (matricule, nom, prenom, email, id_role, id_service, id_n1, actif, existing["id_agent"]),
+                    (matricule, nom, prenom, email, id_grade, id_role, id_service, id_n1, actif, existing["id_agent"]),
                 )
                 updated += 1
             else:
@@ -154,11 +175,11 @@ async def import_agents_csv(
                     """
                     INSERT INTO agents (
                         matricule, login_windows, nom, prenom, email,
-                        id_role, id_service, id_responsable_n1, actif, date_import
+                        id_grade, id_role, id_service, id_responsable_n1, actif, date_import
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (matricule, login_win, nom, prenom, email, id_role, id_service, id_n1, actif, now_str),
+                    (matricule, login_win, nom, prenom, email, id_grade, id_role, id_service, id_n1, actif, now_str),
                 )
                 new_id = cur.lastrowid
                 if new_id:
@@ -192,21 +213,26 @@ def get_admin_dashboard(agent: dict = Depends(get_current_agent)):
         conn.row_factory = sqlite3.Row
         cur = conn.cursor()
 
+        grades_ref = get_grades_referentiel(conn)
+
         agents_rows = [
             dict(r)
             for r in cur.execute(
                 """
                 SELECT a.id_agent, a.matricule, a.login_windows, a.nom, a.prenom,
+                       a.id_grade, g.code_grade, g.libelle AS libelle_grade,
+                       g.categorie AS categorie_grade, g.ordre_hierarchique,
                        a.id_responsable_n1, a.id_service, COALESCE(a.actif, 1) AS actif,
                        s.code_section AS code_section,
                        COALESCE(r.code_role, 'AGENT') AS code_role,
                        COALESCE(r.libelle, 'Agent') AS libelle_role,
                        (n1.nom || ' ' || n1.prenom) AS superieur_n1
                 FROM agents a
+                LEFT JOIN grades g ON a.id_grade = g.id_grade
                 LEFT JOIN services s ON a.id_service = s.id_service
                 LEFT JOIN roles r ON a.id_role = r.id_role
                 LEFT JOIN agents n1 ON a.id_responsable_n1 = n1.id_agent
-                ORDER BY a.nom, a.prenom;
+                ORDER BY COALESCE(g.ordre_hierarchique, -1) DESC, a.nom, a.prenom;
                 """
             ).fetchall()
         ]
@@ -310,6 +336,7 @@ def get_admin_dashboard(agent: dict = Depends(get_current_agent)):
 
     return {
         "kpis": admin_kpis,
+        "grades": grades_ref,
         "agents": agents_rows,
         "types_positions": types_positions,
         "absence_requests": absence_requests,

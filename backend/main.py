@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Callable, Optional
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -24,9 +24,9 @@ from .core import (
     build_session_service,
     clear_auth_cookies,
     db_manager as default_db_manager,
+    enrichir_agent_avec_grade,
     ensure_lieux_schema,
     generate_csrf_token,
-    get_current_agent,
     is_loopback_hostname,
     normalize_origin,
     session_resolver as default_session_resolver,
@@ -151,12 +151,16 @@ def create_app(
             for preset in DEVELOPMENT_TEST_USERS:
                 agent = repository.find_active_by_login(preset["login_windows"])
                 if agent:
+                    enrichir_agent_avec_grade(conn, agent)
                     users.append(
                         {
                             "login_windows": agent["login_windows"],
                             "prenom": agent["prenom"],
                             "nom": agent["nom"],
                             "role": agent["libelle_role"],
+                            "id_grade": agent.get("id_grade"),
+                            "code_grade": agent.get("code_grade"),
+                            "grade": agent.get("libelle_grade"),
                         }
                     )
         return {"enabled": True, "users": users}
@@ -189,12 +193,26 @@ def create_app(
                     status_code=403,
                     detail="Compte inconnu ou inactif.",
                 )
+            enrichir_agent_avec_grade(conn, agent)
             session_data = request.app.state.session_service_factory(conn).create_session(
                 agent["id_agent"]
             )
 
         csrf_token = generate_csrf_token()
-        response = JSONResponse({"authenticated": True})
+        response = JSONResponse(
+            {
+                "authenticated": True,
+                "user": {
+                    "id_agent": agent["id_agent"],
+                    "login_windows": agent["login_windows"],
+                    "nom": agent["nom"],
+                    "prenom": agent["prenom"],
+                    "id_grade": agent.get("id_grade"),
+                    "code_grade": agent.get("code_grade"),
+                    "libelle_grade": agent.get("libelle_grade"),
+                },
+            }
+        )
         set_auth_cookies(
             response,
             session_data["token"],

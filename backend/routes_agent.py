@@ -14,9 +14,11 @@ from .core import (
     PositionCreateRequest,
     compute_half_day_duration,
     db_manager,
+    enrichir_agent_avec_grade,
     est_type_exceptionnel,
     get_current_agent,
     get_current_secretariat,
+    get_grades_referentiel,
     get_suppleance_active_pour_suppleant,
     half_day_index,
     log_audit,
@@ -58,7 +60,7 @@ def serve_manager_dashboard():
 def serve_secretariat_dashboard(agent: dict = Depends(get_current_secretariat)):
     path = HTML_DIR / "secretariat" / "secretariat.html"
     if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier secretariat/index.html introuvable.")
+        raise HTTPException(status_code=404, detail="Fichier secretariat.html introuvable.")
     return FileResponse(path)
 
 
@@ -83,6 +85,7 @@ def get_session_and_profile(agent: dict = Depends(get_current_agent)):
     role_code = agent["code_role"]
 
     with db_manager.connect() as conn:
+        enrichir_agent_avec_grade(conn, agent)
         sup_en_cours = get_suppleance_active_pour_suppleant(conn, int(agent["id_agent"]))
 
     default_route = "/dashboard/agent"
@@ -121,6 +124,18 @@ def get_session_and_profile(agent: dict = Depends(get_current_agent)):
             "nom": agent["nom"],
             "prenom": agent["prenom"],
             "email": agent["email"],
+            "id_grade": agent.get("id_grade"),
+            "code_grade": agent.get("code_grade"),
+            "libelle_grade": agent.get("libelle_grade"),
+            "categorie_grade": agent.get("categorie_grade"),
+            "ordre_hierarchique": agent.get("ordre_hierarchique"),
+            "grade": {
+                "id_grade": agent.get("id_grade"),
+                "code_grade": agent.get("code_grade"),
+                "libelle": agent.get("libelle_grade"),
+                "categorie": agent.get("categorie_grade"),
+                "ordre_hierarchique": agent.get("ordre_hierarchique"),
+            },
             "service": {
                 "id_service": agent["id_service"],
                 "nom_service": agent["nom_service"],
@@ -160,16 +175,27 @@ def get_agent_dashboard(
     n1_full_name = (
         f"{agent.get('n1_prenom') or ''} {agent.get('n1_nom') or ''}".strip() or None
     )
-    user_payload = {k: v for k, v in agent.items() if k != "_session_info"}
-    user_payload["responsable_n1_nom"] = n1_full_name
-    user_payload["responsable_n1"] = {
-        "id_agent": agent.get("id_responsable_n1"),
-        "nom_complet": n1_full_name,
-    }
 
     with db_manager.connect() as conn:
         conn.row_factory = sqlite3.Row
         cur = conn.cursor()
+
+        enrichir_agent_avec_grade(conn, agent)
+        grades_ref = get_grades_referentiel(conn)
+
+        user_payload = {k: v for k, v in agent.items() if k != "_session_info"}
+        user_payload["responsable_n1_nom"] = n1_full_name
+        user_payload["responsable_n1"] = {
+            "id_agent": agent.get("id_responsable_n1"),
+            "nom_complet": n1_full_name,
+        }
+        user_payload["grade"] = {
+            "id_grade": agent.get("id_grade"),
+            "code_grade": agent.get("code_grade"),
+            "libelle": agent.get("libelle_grade"),
+            "categorie": agent.get("categorie_grade"),
+            "ordre_hierarchique": agent.get("ordre_hierarchique"),
+        }
 
         sup_en_cours = get_suppleance_active_pour_suppleant(conn, int(agent["id_agent"]))
 
@@ -300,6 +326,7 @@ def get_agent_dashboard(
     return {
         "month": f"{year:04d}-{m:02d}",
         "user": user_payload,
+        "grades": grades_ref,
         "suppleance_en_cours": sup_en_cours,
         "types_positions": types_positions,
         "positions": positions,

@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .core import (
     db_manager,
+    enrichir_agent_avec_grade,
     ensure_lieux_schema,
     est_mangeant,
     est_type_exceptionnel,
     get_current_secretariat,
+    get_grades_referentiel,
     half_day_index,
     position_couvre_demi_journee,
 )
@@ -49,6 +51,9 @@ def get_secretariat_overview(
         ensure_lieux_schema(conn)
         cur = conn.cursor()
 
+        enrichir_agent_avec_grade(conn, agent)
+        grades_ref = get_grades_referentiel(conn)
+
         services = [
             dict(r)
             for r in cur.execute(
@@ -75,12 +80,15 @@ def get_secretariat_overview(
 
         agent_sql = """
             SELECT a.id_agent, a.matricule, a.login_windows, a.nom, a.prenom, a.email,
+                   a.id_grade, g.code_grade, g.libelle AS libelle_grade,
+                   g.categorie AS categorie_grade, g.ordre_hierarchique,
                    a.id_service, a.id_responsable_n1, COALESCE(a.actif, 1) AS actif,
                    s.nom_service, s.code_section,
                    COALESCE(r.code_role, 'AGENT') AS code_role,
                    COALESCE(r.libelle, 'Agent') AS libelle_role,
                    (n1.prenom || ' ' || n1.nom) AS responsable_n1_nom
             FROM agents a
+            LEFT JOIN grades g ON a.id_grade = g.id_grade
             LEFT JOIN services s ON a.id_service = s.id_service
             LEFT JOIN roles r ON a.id_role = r.id_role
             LEFT JOIN agents n1 ON a.id_responsable_n1 = n1.id_agent
@@ -98,12 +106,13 @@ def get_secretariat_overview(
                 AND (
                     a.nom LIKE ? OR a.prenom LIKE ?
                     OR COALESCE(a.matricule, '') LIKE ? OR a.login_windows LIKE ?
+                    OR COALESCE(g.code_grade, '') LIKE ? OR COALESCE(g.libelle, '') LIKE ?
                     OR COALESCE(s.nom_service, '') LIKE ? OR COALESCE(s.code_section, '') LIKE ?
                 )
             """
-            params.extend([like, like, like, like, like, like])
+            params.extend([like, like, like, like, like, like, like, like])
 
-        agent_sql += " ORDER BY COALESCE(s.nom_service, ''), a.nom, a.prenom;"
+        agent_sql += " ORDER BY COALESCE(s.nom_service, ''), COALESCE(g.ordre_hierarchique, -1) DESC, a.nom, a.prenom;"
 
         agents_rows = [dict(r) for r in cur.execute(agent_sql, tuple(params)).fetchall()]
         agent_ids = [int(a["id_agent"]) for a in agents_rows]
@@ -120,10 +129,12 @@ def get_secretariat_overview(
                        p.date_debut, p.demi_journee_debut, p.date_fin, p.demi_journee_fin,
                        p.intitule, p.emplacement, p.motif, p.statut_global,
                        a.nom AS agent_nom, a.prenom AS agent_prenom, a.matricule AS agent_matricule,
+                       g.code_grade AS agent_code_grade, g.libelle AS agent_grade,
                        s.nom_service, s.code_section
                 FROM positions_administratives p
                 JOIN types_positions tp ON p.id_type_position = tp.id_type_position
                 JOIN agents a ON p.id_agent = a.id_agent
+                LEFT JOIN grades g ON a.id_grade = g.id_grade
                 LEFT JOIN services s ON a.id_service = s.id_service
                 WHERE p.id_agent IN ({placeholders})
                   AND p.date_debut <= ? AND p.date_fin >= ?
@@ -237,11 +248,14 @@ def get_secretariat_overview(
                     e2 = half_day_index(date.fromisoformat(str(p2["date_fin"])[:10]), p2.get("demi_journee_fin"))
 
                     if s1 <= e2 and e1 >= s2:
+                        grade_prefix = f"{p1.get('agent_grade')} " if p1.get("agent_grade") else ""
+                        agent_label = f"{grade_prefix}{p1.get('agent_prenom') or ''} {p1.get('agent_nom') or ''}".strip()
                         anomalies.append(
                             {
                                 "type": "CHEVAUCHEMENT",
                                 "id_agent": aid,
-                                "agent": f"{p1.get('agent_prenom') or ''} {p1.get('agent_nom') or ''}".strip(),
+                                "agent": agent_label,
+                                "grade": p1.get("agent_grade"),
                                 "service": p1.get("nom_service") or p1.get("code_section") or "Non affecté",
                                 "detail": (
                                     f"Conflit entre {p1.get('type_libelle') or p1.get('code_type')} "
@@ -262,6 +276,7 @@ def get_secretariat_overview(
     return {
         "month": f"{year:04d}-{m:02d}",
         "user": {k: v for k, v in agent.items() if k != "_session_info"},
+        "grades": grades_ref,
         "services": services,
         "types_positions": types_positions,
         "agents": agents_rows,
