@@ -189,6 +189,11 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
             views_script = client.get("/html/manager/js/manager-views.js?v=2")
 
         self.assertEqual(page.status_code, 200)
+        center_start = page.text.index('<div id="mgr-center-tiles"')
+        rationnaire_slot = page.text.index('id="mgr-rationnaire-slot"')
+        center_end = page.text.index("</div>", rationnaire_slot)
+        self.assertLess(center_start, rationnaire_slot)
+        self.assertLess(rationnaire_slot, center_end)
         self.assertEqual(sidebar.status_code, 200)
         self.assertIn('data-nav="rationnaire"', sidebar.text)
         self.assertEqual(app_script.status_code, 200)
