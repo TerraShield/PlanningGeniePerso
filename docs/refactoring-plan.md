@@ -215,6 +215,10 @@ Clôture : documenter le commit et attendre le résultat local avant le lot suiv
 
 ### Intégration des nouveautés de la branche Benjamin – Lot Agent B
 
+**Correction métier – modification autonome par l'agent (15 décembre 2026).**
+
+La modification d'une position existante par son agent titulaire est une opération directe, sans nouveau circuit de validation, indépendamment du type de position. Elle conserve le statut et l'étape courants, ne modifie pas les lignes de suivi de validation et ne crée aucune nouvelle étape. Les décisions déjà enregistrées restent intactes. L'annulation reste logique et invalide uniquement les étapes encore en attente, afin qu'aucune validation ne continue sur une position annulée.
+
 **Étape B1 – service métier et repository : implémentée, tests locaux à confirmer.**
 
 - [x] Ajouter la lecture d'une position appartenant à un agent avec les données du type associé.
@@ -223,7 +227,7 @@ Clôture : documenter le commit et attendre le résultat local avant le lot suiv
 - [x] Lors d'une modification, conserver les décisions historiques, invalider les étapes encore en attente (`A_REVOIR`) et reconstruire le workflow si le nouveau type exige une validation.
 - [x] Une modification d'une position validée ou refusée qui nécessite validation la remet en `EN_ATTENTE`.
 - [x] Ajouter l'audit des modifications et annulations.
-- [x] Ajouter des tests de service : modification validée, annulation logique et rejet d'une version obsolète.
+- [x] Ajouter des tests de service : modification immédiate d'une position validée sans relancer le workflow, annulation logique et rejet d'une version obsolète.
 - [ ] Exécuter les tests ciblés puis la suite complète ; résultat à communiquer par l'utilisateur.
 
 Fichiers concernés : `repositories/position_repository.py`, `services/position_service.py`, `tests/test_position_transactions.py`.
