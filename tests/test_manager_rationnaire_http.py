@@ -139,6 +139,23 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         self.assertEqual([row["repas_prevus"] for row in forecast], [2, 1, 0, 0, 0])
         self.assertEqual([row["taux_presence"] for row in forecast], [33, 17, 0, 0, 0])
 
+    def test_manager_rationnaire_navigation_and_scripts_are_served(self):
+        with self._client() as client:
+            login = client.post("/api/auth/login")
+            self.assertEqual(login.status_code, 200)
+            page = client.get("/dashboard/manager")
+            sidebar = client.get("/html/manager/partials/sidebar.html")
+            app_script = client.get("/html/manager/js/manager-app.js?v=2")
+            views_script = client.get("/html/manager/js/manager-views.js?v=2")
+
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(sidebar.status_code, 200)
+        self.assertIn('data-nav="rationnaire"', sidebar.text)
+        self.assertEqual(app_script.status_code, 200)
+        self.assertIn("renderRationnaire", app_script.text)
+        self.assertEqual(views_script.status_code, 200)
+        self.assertIn("export function renderRationnaire", views_script.text)
+
     def test_agent_without_manager_access_cannot_read_forecast(self):
         application = create_app(
             db_manager_override=DatabaseConnectionManager(self.db_path),
