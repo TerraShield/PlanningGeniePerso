@@ -18,7 +18,7 @@ import {
   renderTeamList,
   renderTilesSettings,
   switchNav,
-} from "./manager-views.js?v=3";
+} from "./manager-views.js?v=4";
 
 const today = toLocalIsoDate(new Date());
 const state = {
