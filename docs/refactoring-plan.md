@@ -136,12 +136,15 @@ Ordre strict :
 10. [x] Suite complète communiquée : 103 tests OK après l'extraction du forçage de position.
 
 ### Lot 5 – Frontend
+
+**État au 15 décembre 2026 :** lot 5.1 (API HTTP) et lot 5.2 (préférences/navigation) extraits sur la branche de refactoring ; tests locaux du lot 5.2 en attente. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
 1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
 2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
-3. [ ] Extraire les fonctionnalités UI par cohésion, sans modifier le DOM contractuel.
-4. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
-5. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
-6. [ ] Faire une recette navigateur ciblée.
+3. [x] Extraire préférences/navigation dans `html/admin/js/admin-preferences.js`, avec injection explicite de l'état et des helpers UI.
+4. [ ] Extraire les autres fonctionnalités UI par cohésion, sans modifier le DOM contractuel.
+5. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
+6. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
+7. [ ] Faire une recette navigateur ciblée.
 
 ### Lot 6 – Consolidation
 - [ ] Contrôle des imports circulaires et dépendances interdites.
