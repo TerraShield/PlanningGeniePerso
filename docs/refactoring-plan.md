@@ -1,0 +1,319 @@
+# Plan directeur de refactoring – maintenabilité
+
+Branche de travail : `refactor/architecture-maintainability`  
+Branche de référence : `main`  
+Périmètre : refactoring interne et intégration incrémentale des fonctionnalités explicitement convenues.
+
+## 1. Objectifs et critères de réussite
+
+- Réduire le couplage et la taille des modules, pas seulement déplacer des lignes.
+- Une responsabilité principale par module ; dépendances explicites et orientées.
+- Conserver strictement les contrats HTTP, règles métier, permissions, sessions, CSRF, transactions et comportements UI.
+- Garder `create_app()` comme composition root et préserver l'injection par `application.state`.
+- Chaque lot doit être petit, réversible, relisible et validé localement avant le suivant.
+- Aucun merge vers `main` sans accord explicite.
+
+## 2. Dimensions de pilotage
+
+### A. Dimension architecture / couches
+
+| Couche | Responsabilité cible | Interdits / garde-fous |
+|---|---|---|
+| `app.py` | Configuration, lifespan, middleware transversal, assemblage des routeurs | Pas de logique métier ni de SQL de domaine |
+| `auth/` | Fournisseurs d'identité, sessions, sécurité HTTP, dépendances d'authentification | Ne dépend pas des routeurs métier |
+| `routers/` | Contrats HTTP, validation d'entrée, traduction erreurs HTTP | Pas de calcul métier complexe |
+| `services/` | Cas d'usage et règles métier | Pas de dépendance FastAPI / Request |
+| `repositories/` | Requêtes et persistance par agrégat | Pas de logique HTTP |
+| `db/` | Connexions, transactions et configuration SQLite | Pas de logique métier |
+| `html/*/js/` | Présentation et orchestration UI par domaine | Pas de règles d'autorisation faisant autorité |
+| `tests/` | Tests unitaires, contrats et intégration | Conserver les tests de sécurité et de concurrence |
+
+### B. Dimension domaines fonctionnels
+
+| Domaine | Modules cibles indicatifs | État / ordre |
+|---|---|---|
+| Authentification | `auth/http_security.py`, `auth/dependencies.py`, `routers/auth.py` | En cours, priorité 1 |
+| Pages | `routers/pages.py` | Extrait |
+| Agent – dashboard | `routers/agent_dashboard.py`, puis service/repository si justifié | Priorité 2 |
+| Agent – positions | `routers/agent_positions.py`, services existants | Priorité 3 |
+| Agent – repas / préférences | `routers/agent_meals.py`, `routers/agent_settings.py` | Priorité 4 |
+| Manager – rationnaire | `services/manager_rationnaire.py` | Extrait |
+| Manager – accès | `services/manager_access.py` | Existe, à préserver |
+| Manager – planning / dashboard | routeurs et services séparés selon cas d'usage | Priorité 5 |
+| Manager – suppléances | `routers/manager_delegations.py` | Existe, audit ultérieur |
+| Admin – import | `services/admin_import.py` ou module dédié de parsing | Priorité 6 |
+| Admin – gestion | routeurs spécialisés seulement si baisse réelle du couplage | Priorité 7 |
+| Frontend Admin | modules JS par fonctionnalité | Priorité 8 |
+| Frontend Agent / Manager | audit des modules existants, extraction sans duplication | Priorité 9 |
+
+Les noms sont des cibles de travail, pas une obligation de créer un fichier par endpoint. Le découpage sera guidé par la cohésion et les dépendances observées.
+
+### C. Dimension dépendances
+
+Direction autorisée :
+
+`app.py → routers → services → repositories → db`
+
+L'authentification fournit des dépendances transversales aux routeurs. Les services ne doivent pas importer `app.py`, FastAPI, les routeurs ou les objets globaux. Les routeurs reçoivent leurs dépendances via `Depends` ou une factory explicite. Aucun singleton DB ou provider global ne sera introduit.
+
+### D. Dimension contrats / non-régression
+
+Pour chaque extraction, vérifier :
+- chemins, méthodes, noms d'opérations et ordre des routeurs si pertinent ;
+- codes HTTP, corps JSON, schémas Pydantic et messages d'erreur ;
+- cookies (nom, flags, durée, path), création/révocation/expiration des sessions ;
+- validation Origin, CSRF et exceptions de développement loopback ;
+- autorisations Agent / Manager / Admin et périmètres d'équipe ;
+- transactions `connect(immediate=True)`, audit, ordre lecture/écriture ;
+- comportement des écrans, chargement des scripts et cache-busting.
+
+Aucune modification de contrat ou correction métier opportuniste dans un commit d'extraction. Les anomalies préexistantes seront consignées et traitées dans un lot distinct avec tests dédiés.
+
+### E. Dimension tests / qualité
+
+| Niveau | Vérification obligatoire |
+|---|---|
+| Syntaxe | Compilation Python des modules touchés |
+| Imports | Import des modules, absence de cycle |
+| Unitaire | Tests du service/helper extrait |
+| Contrat HTTP | Tests des endpoints touchés, statuts et payloads |
+| Sécurité | Tests auth, CSRF, permissions et mode test concernés |
+| Régression | Suite complète `python -m unittest discover -s tests -v` |
+| Manuel | Recette ciblée si l'interface ou le parcours utilisateur change |
+
+Référence actuelle confirmée par l'utilisateur : **103 tests OK** après les extractions Agent, Manager et Admin déjà validées. Chaque nouveau lot reste soumis à une nouvelle exécution locale de la suite complète.
+
+### F. Dimension Git / livraison
+
+- Tous les changements sur `refactor/architecture-maintainability`.
+- Un commit cohérent par lot ; pas de mélange extraction + évolution fonctionnelle.
+- Après chaque commit, noter les fichiers, dépendances, tests demandés et résultat communiqué.
+- Comparer périodiquement la branche à `main`.
+- Ne pas supprimer de branche, merger, rebaser ou pousser vers `main` sans autorisation.
+
+## 3. Inventaire et lots ordonnés
+
+### Lot 0 – Cartographie et garde-fous
+- [x] Relever les fichiers volumineux et responsabilités initiales.
+- [x] Créer la branche depuis `main`.
+- [x] Créer ce plan directeur.
+- [ ] Cartographier les symboles importés directement par les tests et autres modules.
+- [ ] Tenir un inventaire des routes et signatures avant/après extraction.
+
+### Lot 1 – Service rationnaire Manager
+- [x] Extraire le calcul vers `services/manager_rationnaire.py`.
+- [x] Conserver la délégation depuis `routers/manager.py`.
+- [x] Suite complète communiquée : 103 tests OK.
+
+### Lot 2 – Décomposition de `app.py`
+Ordre strict :
+1. [x] Extraire les helpers de sécurité HTTP dans `auth/http_security.py`.
+2. [x] Extraire les routes HTML dans `routers/pages.py`.
+3. [x] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
+4. [x] Extraire les dépendances d'authentification dans `auth/dependencies.py`, en conservant les réexports historiques nécessaires.
+5. [x] Extraire les endpoints Agent par cohésion : dashboard, positions, repas et préférences de couleurs.
+6. [x] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan ; supprimer les imports et le routeur vides devenus inutiles.
+7. [x] Relancer les 103 tests après chaque sous-lot ; les lots 2.6, 2.7 et 2.8 ont été confirmés OK par l'utilisateur.
+
+### Lot 3 – Manager
+1. [x] Cartographier les endpoints, modèles, dépendances, droits et tests.
+2. [x] Extraire les lectures dashboard et lieux dans `routers/manager_dashboard.py`, en conservant la factory publique `build_manager_router()`.
+3. [x] Extraire les décisions de validation dans `routers/manager_decisions.py` ; modèle `ManagerDecisionRequest` conservé via réexport depuis `routers/manager.py`.
+4. [x] Extraire les mutations planning : `routers/manager_positions.py` et `routers/manager_bulk_planning.py`, modèles réexportés depuis `routers/manager.py`.
+5. [x] Réduire `routers/manager.py` à la composition des routeurs et aux réexports de modèles ; conserver `manager_access.py`, l'audit et les transactions dans les routeurs spécialisés.
+6. [x] Suite complète communiquée : 103 tests OK après les décisions et les positions ; 103 tests OK après la création groupée.
+
+### Lot 4 – Admin
+1. [x] Cartographier les endpoints et dépendances CSV.
+2. [x] Extraire décodage, détection du séparateur, normalisation des en-têtes et validation des lignes dans `services/admin_csv.py`.
+3. [x] Isoler l'application des lignes et l'écriture de l'audit dans `apply_agent_import()` ; la fonction reçoit la connexion déjà ouverte et ne valide/commit pas elle-même.
+4. [x] Conserver dans le routeur la limite de 5 Mo, les réponses HTTP et la transaction `immediate=True` ; le service valide les références rôle/service/N+1 sans écrire pendant le staging.
+5. [x] Suite complète communiquée : 103 tests OK après l'extraction transactionnelle et les extractions Admin suivantes. Les scénarios CSV ciblés (valide, invalide, volumineux, rollback) restent à compléter en recette dédiée.
+6. [x] Extraire le read model du dashboard dans `services/admin_dashboard.py` ; le routeur conserve le contrôle d'accès et la connexion en lecture seule.
+7. [x] Extraire les routes des lieux autorisés dans `routers/admin_places.py` et les modèles/helpers partagés dans `routers/admin_common.py` ; `routers/admin.py` compose le routeur et réexporte les symboles historiques.
+8. [x] Extraire la modification du rôle d'un agent dans `routers/admin_agents.py` ; conserver le modèle `RoleUpdate` réexporté depuis `routers.admin` et la transaction/audit.
+9. [x] Extraire le forçage de position dans `routers/admin_positions.py` ; conserver le modèle `ForcePosition` réexporté depuis `routers.admin` et la transaction/audit.
+10. [x] Suite complète communiquée : 103 tests OK après l'extraction du forçage de position.
+
+### Lot 5 – Frontend
+
+**État au 15 décembre 2026 :** lots 5.1 à 5.9 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit, lieux, chargement des données, import CSV, bootstrap) extraits ; initialisateurs Admin raccordés et revue statique effectuée. L'audit Agent/Manager confirme les modules dédiés déjà en place, les parcours de suppléance et planning distincts, et cache-busting actualisé pour le retour M4. Recette navigateur M4 à faire. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
+1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
+2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
+3. [x] Extraire préférences/navigation dans `html/admin/js/admin-preferences.js`, avec injection explicite de l'état et des helpers UI.
+4. [x] Extraire les utilisateurs et rôles dans `html/admin/js/admin-users.js` : filtre par section, pagination, tableau, ouverture et sauvegarde du modal de rôle ; appels API et rechargement injectés. Pagination à 10 lignes, conformément au contrat HTML.
+5. [x] Extraire le formulaire de forçage de position et le remplissage des listes dans `html/admin/js/admin-positions.js`, en conservant endpoint, payload, feedback et rechargement.
+6. [x] Extraire l'affichage combiné des demandes d'absence et de l'audit ainsi que son filtre dans `html/admin/js/admin-audit.js`, sans modifier le tableau HTML.
+7. [x] Extraire le rendu et les actions CRUD des lieux autorisés dans `html/admin/js/admin-places.js`, en conservant les endpoints, payloads, retours et rechargements.
+8. [x] Extraire le chargement du dashboard Admin, la mise à jour de l'état, les KPI/rationnaire et la coordination du rendu dans `html/admin/js/admin-data.js` ; les modules UI reçoivent un callback de rechargement injecté.
+9. [x] Extraire l'import CSV UI dans `html/admin/js/admin-csv-import.js`, avec injection des appels API et du rechargement.
+10. [x] Finaliser le bootstrap Admin : initialisateurs des modules raccordés dans `admin-app.js` ; vérifier l'ordre et les dépendances.
+11. [x] Vérifier ordre des scripts, imports, cache-busting et chemins ; incrémenter `manager-app.js` à `v=6` après changement du message de résultat.
+12. [x] Auditer Agent et Manager sans recréer les modules déjà présents.
+13. [ ] Faire une recette navigateur ciblée du flux groupé M4.
+
+### Intégration des nouveautés de la branche Benjamin – Lot Agent A
+
+- [x] Comparer les écrans et modules Agent de `Benjamin` avec la branche de refactoring ; aucune fusion de branche.
+- [x] Rendre les champs date, heures et motif explicitement obligatoires dans le formulaire d'absence exceptionnelle.
+- [x] Ajouter une validation JavaScript du motif, en complément de la validation HTML native.
+- [x] Formater les dates en français dans les retours du formulaire et le tableau des demandes.
+- [x] Filtrer le tableau « Mes demandes enregistrées » sur les absences exceptionnelles et afficher un état vide explicite.
+- [x] Conserver le client API, les payloads, le endpoint de création, les règles de cumul de 2 h/jour et l'architecture de session existants.
+- [ ] Suite complète de 103 tests et recette navigateur du formulaire/tableau à confirmer par l'utilisateur.
+
+Fichiers modifiés : `html/agent/partials/tab-demandes.html`, `html/agent/js/agent-form.js`, `html/agent/js/agent-positions-table.js`, `html/agent/agent.html` (cache-busting).
+
+Écart volontaire : les deux liens Manager de Benjamin ne sont pas repris dans ce lot ; notre point d'entrée calcule déjà le droit d'accès à partir de la session côté serveur. Les nouveautés du calendrier interactif seront traitées séparément après adaptation du backend.
+
+### Lot 6 – Consolidation
+- [x] Contrôle syntaxique des 61 fichiers Python et import de l'application ; vérification OpenAPI des routes Agent/Manager/Admin/Secrétariat.
+- [x] Vérification des contrats couverts par la suite HTTP complète : statuts, permissions, sessions/CSRF, versions et journaux.
+- [x] Suite complète : 126 tests OK. Recette visuelle non réalisée : IAB isolé du loopback ; l'inspection native du navigateur n'a pas rendu d'état exploitable.
+- [x] Mise à jour du handoff et du plan ; aucune évolution de schéma pour le tableau Secrétariat.
+- [ ] Préparer une PR ; aucune fusion automatique.
+
+## 4. Journal des lots et état courant
+
+| Lot | Branche / résultat | Validation |
+|---|---|---|
+| Rationnaire | `services/manager_rationnaire.py` | 103 tests OK communiqués |
+| Pages | `routers/pages.py` | 103 tests OK communiqués |
+| Sécurité HTTP | `auth/http_security.py` | 103 tests OK communiqués après correction de structure |
+| Routes auth | `routers/auth.py` via `build_auth_router(...)` ; quatre endpoints déplacés, dépendances injectées depuis `create_app()` | 103 tests OK communiqués |
+| Dépendances auth | `auth/dependencies.py` ; `app.py` réimporte les fonctions pour préserver les imports historiques des tests | 103 tests OK communiqués |
+| Dashboard Agent | `routers/agent_dashboard.py` via `build_agent_dashboard_router()` ; endpoint déplacé sans réécriture SQL | 103 tests OK communiqués |
+| Création positions Agent | `routers/agent_positions.py` ; modèle réexporté depuis `app.py` | 103 tests OK communiqués |
+| Repas Agent | `routers/agent_meals.py` ; lecture et déclaration/retrait non-mangeant, modèle réexporté | 103 tests OK communiqués |
+| Préférences Agent | `routers/agent_preferences.py` ; PATCH/DELETE couleurs, modèle réexporté | 103 tests OK communiqués |
+| Nettoyage composition root | `app.py` réduit à 225 lignes ; imports inutilisés et routeur vide supprimés | 103 tests OK communiqués |
+| Manager – lectures | `routers/manager_dashboard.py` ; dashboard + lieux extraits, `build_manager_router()` conserve l'assemblage public | 103 tests OK communiqués |
+| Manager – décisions | `routers/manager_decisions.py` ; endpoint de validation/refus extrait, modèle réexporté depuis `routers/manager.py`, transaction `immediate=True` et audit conservés | 103 tests OK communiqués |
+| Manager – positions | `routers/manager_positions.py` ; modification et suppression extraites, modèle réexporté depuis `routers/manager.py`, périmètre, permissions, version et audit conservés | 103 tests OK communiqués |
+| Manager – création groupée | `routers/manager_bulk_planning.py` ; création groupée extraite, modèle réexporté depuis `routers/manager.py`, transaction, permissions, périmètre, conflits et audit conservés | 103 tests OK communiqués |
+| Manager – création groupée M4 | Les positions actives chevauchantes sont annulées logiquement ; lignes et audits de validation conservés, étapes en attente passées à `A_REVOIR`, nouvelles positions créées et décompte affiché à l'écran | 19 tests Manager ciblés OK ; 120 tests complets OK ; IAB isolé du serveur loopback |
+| Secrétariat Benjamin | Dashboard lecture seule dans `services/secretariat_dashboard.py` + `routers/secretariat_dashboard.py`, page `/secretariat`, sécurité session/rôle, absence de `as_login` et de colonne `intitule` | 6 tests HTTP ciblés OK ; 126 tests complets OK |
+| Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
+| Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation des lignes extraits | 103 tests OK communiqués |
+| Admin – import transactionnel (extraction 4.2) | `services/admin_csv.py::apply_agent_import` ; écritures agents et audit dans la transaction fournie ; le routeur garde HTTP et `connect(immediate=True)` | 103 tests OK communiqués avant lot dashboard |
+| Admin – dashboard (extraction 4.3) | `services/admin_dashboard.py` ; lectures et calcul KPI extraits ; routeur conserve contrôle Admin et connexion | 103 tests OK communiqués (deux exécutions) |
+| Admin – lieux autorisés (extraction 4.4) | `routers/admin_places.py` ; modèles et helpers communs dans `routers/admin_common.py` ; routeur Admin compose le sous-routeur et conserve les réexports | 103 tests OK communiqués |
+| Admin – gestion des rôles (extraction 4.5) | `routers/admin_agents.py` ; route `PATCH /api/admin/agents/{id_agent}/role` extraite ; modèle `RoleUpdate` conservé dans `routers.admin` | 103 tests OK communiqués |
+| Admin – forçage de position (extraction 4.6) | `routers/admin_positions.py` ; route `POST /api/admin/positions/force` extraite ; modèle `ForcePosition` conservé dans `routers.admin` | 103 tests OK communiqués |
+
+### Anomalies préexistantes observées
+
+- `PositionCreateRequest` contient deux déclarations successives de `code_type` dans `main` comme dans la branche de refactoring. Python/Pydantic retient la dernière déclaration ; ne pas corriger dans un lot d'extraction. Créer un changement séparé si l'intention métier est clarifiée.
+- Une précédente tentative d'extraction a provoqué une indentation invalide dans `app.py`. Elle a été corrigée et la suite de 103 tests est repassée au vert. Pour éviter une répétition, toute extraction de route sera réalisée en un sous-lot limité avec contrôle des blocs complets.
+
+## 5. Protocole de chaque extraction
+
+Avant : lire le fichier entier, relever les symboles importés, endpoints, dépendances et tests concernés.  
+Pendant : déplacer sans réécrire, conserver les noms publics nécessaires, ne pas introduire de logique nouvelle.  
+Après : vérifier syntaxe/imports, comparer les routes et exécuter les tests ciblés puis la suite complète.  
+Clôture : documenter le commit et attendre le résultat local avant le lot suivant.
+
+
+
+### Intégration des nouveautés de la branche Benjamin – Lot Agent B
+
+**Correction métier – modification autonome par l'agent (15 décembre 2026).**
+
+La modification d'une position existante par son agent titulaire est une opération directe, sans nouveau circuit de validation, indépendamment du type de position. Elle conserve le statut et l'étape courants, ne modifie pas les lignes de suivi de validation et ne crée aucune nouvelle étape. Les décisions déjà enregistrées restent intactes. L'annulation reste logique et invalide uniquement les étapes encore en attente, afin qu'aucune validation ne continue sur une position annulée.
+
+**Étape B1 – service métier et repository : implémentée.**
+
+- [x] Ajouter la lecture d'une position appartenant à un agent avec les données du type associé.
+- [x] Ajouter la mise à jour optimiste par `version`, sans exposer de modification d'identité Agent.
+- [x] Ajouter l'annulation logique (`ANNULE`) sans suppression physique.
+- [x] Lors d'une modification par son titulaire, conserver le statut et l'étape courants, conserver intégralement l'historique de validation et ne créer aucune nouvelle étape.
+- [x] Ajouter l'audit des modifications et annulations.
+- [x] Ajouter des tests de service : modification immédiate d'une position validée sans relancer le workflow, annulation logique et rejet d'une version obsolète.
+- [x] Tests locaux confirmés par l'utilisateur : 106 tests OK avant l'ajout des endpoints HTTP.
+
+Fichiers concernés : `repositories/position_repository.py`, `services/position_service.py`, `tests/test_position_transactions.py`.
+
+**Périmètre non encore réalisé :** endpoints HTTP Agent, adaptation du calendrier JavaScript/HTML, notifications et recette navigateur. Aucun changement de schéma SQL.
+
+
+**Étape B2 – endpoints HTTP Agent : implémentée, tests locaux à confirmer.**
+
+- [x] Ajouter `PATCH /api/agent/planning/position/{id_position}` avec version obligatoire et validation du payload.
+- [x] Ajouter `DELETE /api/agent/planning/position/{id_position}?version=...` pour l'annulation logique.
+- [x] Utiliser exclusivement l'agent issu de la session serveur ; aucune identité transmise par le navigateur.
+- [x] Exécuter les mutations dans `connect(immediate=True)` et laisser le middleware existant appliquer Origin/CSRF.
+- [x] Retourner 404 si la position n'appartient pas à l'agent, 400 pour les règles métier et 409 en cas de concurrence.
+- [x] Exposer `version` dans les données de planning Agent pour permettre le contrôle optimiste côté client.
+- [x] Ajouter des tests HTTP couvrant modification, annulation, CSRF et propriété.
+- [ ] Exécuter les tests ciblés puis la suite complète ; résultat à communiquer par l'utilisateur.
+
+Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`, `tests/test_agent_positions_http.py`.
+
+**Périmètre non encore réalisé :** adaptation du calendrier JavaScript/HTML et recette navigateur. Le frontend ne doit pas encore appeler ces routes avant intégration du lot B3.
+
+
+**Étape B3a – création autonome et client API du calendrier : implémentée, tests locaux à confirmer.**
+
+- [x] Ajouter `POST /api/agent/planning/position` : création directe par l'agent titulaire, statut `VALIDE`, sans création d'étapes de validation.
+- [x] Valider dates, demi-journées, motif, type actif et lieu autorisé côté serveur.
+- [x] Conserver transaction immédiate, identité de session, CSRF, audit et détection des chevauchements.
+- [x] Ajouter les méthodes API JavaScript de création, modification et annulation ; l'annulation transmet obligatoirement la version attendue.
+- [x] Ajouter des tests HTTP vérifiant qu'une création autonome n'engendre aucune ligne dans `validations_suivi` et que les absences exceptionnelles restent dans le parcours « Mes demandes ».
+- [ ] Adapter le calendrier interactif et sa synchronisation avec le dashboard.
+
+
+**Étape B3b – calendrier interactif Agent : intégrée, recette locale à confirmer.**
+
+- [x] Reprendre le calendrier interactif de Benjamin dans notre module, sans mécanisme d'identité côté client.
+- [x] Permettre le clic sur une journée/demi-journée pour créer ou modifier une position.
+- [x] Transmettre la version courante lors des modifications et annulations.
+- [x] Actualiser le dashboard après chaque opération réussie.
+- [x] Afficher les demi-journées, lieux, motifs, légendes et badges d'absences exceptionnelles.
+- [x] Ne pas reprendre le champ `intitule` absent du modèle SQL ; le libellé du type reste l'intitulé affiché.
+- [x] Le serveur reste seul responsable de la validation des types et lieux ; la durée calculée côté navigateur n'est pas transmise.
+- [x] Les absences exceptionnelles ne peuvent pas être créées via le calendrier autonome ; elles restent soumises au parcours dédié « Mes demandes ».
+- [ ] Vérifier manuellement création, modification, annulation et affichage dans les tuiles du tableau de bord.
+
+
+### Intégration des nouveautés Manager de la branche Benjamin – Lot M1
+
+**KPI « Agents présents aujourd'hui » : implémenté et recette visuelle confirmée par l'utilisateur.**
+
+- [x] Ajouter au dashboard Manager le nombre d'agents présents à la date du serveur, limité à l'équipe du titulaire effectif (y compris en cas de suppléance).
+- [x] Reprendre la règle de Benjamin : parmi les positions qui couvrent la date du jour, la dernière selon l'ordre `date_debut`, puis `id_position`, détermine la position retenue pour chaque agent.
+- [x] Compter uniquement le type dont le `code_type` normalisé est `PRESENT`.
+- [x] Exclure les positions refusées ou annulées ; ne jamais compter les agents hors du périmètre d'équipe.
+- [x] Afficher le ratio `présents / effectif de l'équipe` dans la tuile KPI existante, sans perdre le total d'effectif.
+- [x] Ajouter un test HTTP couvrant les types présents/absents, le remplacement par une position plus récente, les statuts refusé/annulé et le périmètre d'équipe.
+- [x] Suite complète communiquée par l'utilisateur : 113 tests OK.
+- [x] Vérification visuelle confirmée par l'utilisateur : ratio et carte corrects.
+
+Fichiers concernés : `routers/manager_dashboard.py`, `html/manager/partials/kpis.html`, `html/manager/js/manager-views.js`, `tests/test_manager_rationnaire_http.py`.
+
+### Intégration des nouveautés Manager – Lot M2
+
+**Création depuis la grille et annulation avec conservation de l'historique : implémentées et validées.**
+
+- [x] Un clic sur une case vide de la grille ouvre le formulaire de création pour l'agent et le jour sélectionnés.
+- [x] La création Manager est limitée aux types `PRESENT`, `MISSION` et `STAGE`, comme l'outil groupé existant ; elle crée une position directement `VALIDE` et ne démarre pas un workflow de validation.
+- [x] Le serveur vérifie le périmètre d'équipe, les dates, les conflits et les lieux autorisés dans une transaction `immediate=True`.
+- [x] La suppression est remplacée par une annulation logique (`ANNULE`) ; la position et les décisions déjà traitées restent en base, les validations encore en attente passent à `A_REVOIR`.
+- [x] Les modifications et annulations Manager utilisent la version affichée par la grille et répondent 409 si la version est obsolète.
+- [x] L'identité Agent demeure tirée de la session serveur. La modification autonome d'une position par son agent titulaire, déjà intégrée dans le lot Agent B, est conservée.
+- [x] Ajouter les tests HTTP de création, périmètre, annulation/historique et concurrence.
+- [x] Suite complète exécutée dans le terminal du dépôt : 118 tests OK.
+- [x] Recette navigateur confirmée par l'utilisateur : création depuis une case vide, modification et annulation avec historique conservé.
+
+Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-app.js`, `html/manager/js/manager-views.js`, `html/manager/partials/modals.html`, `html/manager/partials/planning.html`, `tests/test_manager_authorization_http.py`.
+
+### Lot M3 — audit des suppléances
+
+**Audit de conservation terminé ; comportement existant conservé.**
+
+- [x] Confirmer que les droits validation/planning sont séparés et contrôlés côté serveur.
+- [x] Confirmer que les suppléances actives incompatibles se chevauchant sont refusées dans une transaction immédiate.
+- [x] Confirmer que la clôture met `actif = 0`, conserve la ligne et écrit l'audit.
+- [x] Ajouter des tests HTTP couvrant la clôture, la conservation de la ligne et des deux événements d'audit, le refus d'une double clôture et le refus de clôture par un suppléant.
+- [x] Tests ciblés : 8 OK ; suite complète : 119 OK.
+
+Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`, `docs/CODEX_HANDOFF.md`.

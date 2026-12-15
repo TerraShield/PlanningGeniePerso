@@ -18,7 +18,7 @@ import {
   renderTeamList,
   renderTilesSettings,
   switchNav,
-} from "./manager-views.js?v=3";
+} from "./manager-views.js?v=5";
 
 const today = toLocalIsoDate(new Date());
 const state = {
@@ -213,6 +213,7 @@ function bindEvents() {
     document.getElementById("mgr-modal-title").textContent = "Modifier la position";
     document.getElementById("mgr-field-type").classList.remove("hidden");
     document.getElementById("mgr-field-agent").classList.add("hidden");
+    document.getElementById("mgr-modal-agent-label").textContent = "Transférer à l'agent";
     document.getElementById("mgr-field-location").classList.remove("hidden");
     document.getElementById("mgr-field-dates").classList.remove("hidden");
     document.getElementById("mgr-modal-type").value = position.code_type || "";
@@ -228,16 +229,41 @@ function bindEvents() {
     editModal.classList.add("flex");
   });
 
+  document.getElementById("ctx-create-position")?.addEventListener("click", () => {
+    hideContextMenu();
+    if (!canEditPlanningInCurrentContext(state)) return;
+    const target = state.contextTarget;
+    if (!target?.member?.id_agent || target.position) return;
+    state.modalMode = "create";
+    document.getElementById("mgr-modal-title").textContent = "Créer une position";
+    document.getElementById("mgr-field-type").classList.remove("hidden");
+    document.getElementById("mgr-field-agent").classList.remove("hidden");
+    document.getElementById("mgr-modal-agent-label").textContent = "Agent";
+    document.getElementById("mgr-field-dates").classList.remove("hidden");
+    document.getElementById("mgr-field-location").classList.remove("hidden");
+    document.getElementById("mgr-modal-agent").value = String(target.member.id_agent);
+    const typeSelect = document.getElementById("mgr-modal-type");
+    typeSelect.value = Array.from(typeSelect.options).some((option) => option.value === "PRESENT")
+      ? "PRESENT"
+      : (typeSelect.options[1]?.value || "");
+    document.getElementById("mgr-modal-start").value = target.dayIso;
+    document.getElementById("mgr-modal-end").value = target.dayIso;
+    document.getElementById("mgr-modal-location").value = "";
+    document.getElementById("mgr-modal-motif").value = "";
+    editModal.classList.remove("hidden");
+    editModal.classList.add("flex");
+  });
+
   document.getElementById("ctx-delete-absence")?.addEventListener("click", async () => {
     hideContextMenu();
     if (!canEditPlanningInCurrentContext(state)) return;
     const position = state.contextTarget?.position;
     if (!position?.id_position) return;
-    if (!window.confirm("Supprimer cette position du planning ?")) return;
+    if (!window.confirm("Annuler cette position ? Elle restera dans l'historique.")) return;
     try {
-      await api(`/api/manager/planning/position/${position.id_position}`, { method: "DELETE" });
+      await api(`/api/manager/planning/position/${position.id_position}?version=${encodeURIComponent(position.version)}`, { method: "DELETE" });
       await loadDashboard();
-      feedback("Position supprimée.");
+      feedback("Position annulée. Elle reste dans l'historique.");
     } catch (error) {
       feedback(error.message, true);
     }
@@ -252,6 +278,7 @@ function bindEvents() {
     document.getElementById("mgr-modal-title").textContent = "Transférer la position à un agent de l'équipe";
     document.getElementById("mgr-field-type").classList.add("hidden");
     document.getElementById("mgr-field-agent").classList.remove("hidden");
+    document.getElementById("mgr-modal-agent-label").textContent = "Transférer à l'agent";
     document.getElementById("mgr-field-dates").classList.add("hidden");
     document.getElementById("mgr-field-location").classList.add("hidden");
     document.getElementById("mgr-modal-agent").value = String(position.id_agent);
@@ -265,24 +292,44 @@ function bindEvents() {
     if (!canEditPlanningInCurrentContext(state)) return;
     const position = state.contextTarget?.position;
     if (!position?.id_position) return;
-    const body = {
-      id_position: position.id_position,
-      motif: document.getElementById("mgr-modal-motif").value,
-    };
+    const body = { motif: document.getElementById("mgr-modal-motif").value };
+    let path = "/api/manager/planning/position";
+    let method = "PATCH";
+    let successMessage = "Position mise à jour.";
     if (state.modalMode === "edit") {
+      body.id_position = position.id_position;
+      body.version = position.version;
       body.code_type = document.getElementById("mgr-modal-type").value || position.code_type;
       body.date_debut = document.getElementById("mgr-modal-start").value;
       body.date_fin = document.getElementById("mgr-modal-end").value;
       const chosenLocation = document.getElementById("mgr-modal-location").value;
       if (chosenLocation !== (position.emplacement || "")) body.emplacement = chosenLocation;
-    } else {
+    } else if (state.modalMode === "transfer") {
+      body.id_position = position.id_position;
+      body.version = position.version;
       body.nouvel_agent_id = Number(document.getElementById("mgr-modal-agent").value);
+    } else {
+      body.id_agent = Number(document.getElementById("mgr-modal-agent").value);
+      body.code_type = document.getElementById("mgr-modal-type").value;
+      body.date_debut = document.getElementById("mgr-modal-start").value;
+      body.date_fin = document.getElementById("mgr-modal-end").value;
+      body.emplacement = document.getElementById("mgr-modal-location").value || null;
+      if (!body.code_type) return feedback("Choisissez un type de position.", true);
+      if (!body.date_debut || !body.date_fin || body.date_fin < body.date_debut) {
+        return feedback("Vérifiez les dates de début et de fin.", true);
+      }
+      if (["MISSION", "STAGE"].includes(body.code_type) && !body.emplacement) {
+        return feedback("Choisissez un lieu autorisé.", true);
+      }
+      path = "/api/manager/planning/position";
+      method = "POST";
+      successMessage = "Position créée.";
     }
     try {
-      await api("/api/manager/planning/position", { method: "PATCH", body: JSON.stringify(body) });
+      await api(path, { method, body: JSON.stringify(body) });
       closeEditModal();
       await loadDashboard();
-      feedback("Position mise à jour.");
+      feedback(successMessage);
     } catch (error) {
       feedback(error.message, true);
     }
@@ -307,11 +354,16 @@ function bindEvents() {
     const button = document.getElementById("btn-apply-bulk");
     button.disabled = true;
     try {
-      await api("/api/manager/planning/bulk", {
+      const result = await api("/api/manager/planning/bulk", {
         method: "POST",
         body: JSON.stringify({ date_debut: start, date_fin: end, code_type: code, emplacement: location || null }),
       });
-      feedback("Modification appliquée à l'équipe.", false, target);
+      const createdCount = Number(result.count || 0);
+      const cancelledCount = Number(result.cancelled_count || 0);
+      const cancelledMessage = cancelledCount
+        ? ` ${cancelledCount} position(s) chevauchante(s) annulée(s), historique conservé.`
+        : " Aucune position existante à annuler.";
+      feedback(`${createdCount} position(s) créée(s) pour l'équipe.${cancelledMessage}`, false, target);
       await loadDashboard();
     } catch (error) {
       feedback(error.message, true, target);

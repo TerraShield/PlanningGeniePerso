@@ -1,3 +1,5 @@
+import { formatDateFr } from "./agent-calendar.js";
+
 export class PositionsTableView {
   constructor(tbodyId = "positions-tbody") {
     this.tbodyId = tbodyId;
@@ -29,22 +31,46 @@ export class PositionsTableView {
     };
   }
 
+  isExceptionalAbsence(pos) {
+    const raw = `${pos?.code_type || ""} ${pos?.categorie || ""} ${pos?.type_libelle || ""} ${pos?.libelle || ""}`
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return (
+      String(pos?.code_type || "").toUpperCase() === "ABS_EXCEPTIONNELLE" ||
+      raw.includes("ABS_EXCEPTIONNELLE") ||
+      raw.includes("EXCEPTIONNEL")
+    );
+  }
+
   render(positions) {
     const tbody = document.getElementById(this.tbodyId);
     if (!tbody) return;
 
     tbody.replaceChildren();
-    for (const pos of positions || []) {
+    const filtered = (positions || []).filter((pos) => this.isExceptionalAbsence(pos));
+    if (!filtered.length) {
+      const emptyRow = document.createElement("tr");
+      const emptyCell = document.createElement("td");
+      emptyCell.colSpan = 6;
+      emptyCell.className = "py-3 px-3 text-marianne-muted text-xs";
+      emptyCell.textContent = "Aucune demande d'absence exceptionnelle enregistrée.";
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+
+    for (const pos of filtered) {
       const { slotLabel, durationLabel, cleanMotif } = this.parseSlotAndMotif(pos.motif);
       const tr = document.createElement("tr");
 
       const typeCell = document.createElement("td");
       typeCell.className = "py-2 px-3 font-medium";
-      typeCell.textContent = String(pos.type_libelle ?? "—");
+      typeCell.textContent = String(pos.type_libelle || pos.libelle || pos.code_type || "Absence exceptionnelle");
 
       const dateCell = document.createElement("td");
       dateCell.className = "py-2 px-3 font-mono text-xs";
-      dateCell.textContent = String(pos.date_debut ?? "—");
+      dateCell.textContent = formatDateFr(pos.date_debut) || "—";
 
       const slotCell = document.createElement("td");
       slotCell.className = "py-2 px-3 font-mono text-xs";

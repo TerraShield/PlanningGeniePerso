@@ -52,6 +52,38 @@ export class AgentApiClient {
     return { ok: res.ok, data };
   }
 
+  async createPlanningPosition(payload) {
+    const res = await this.request("/api/agent/planning/position", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async updatePlanningPosition(idPosition, payload) {
+    const res = await this.request(
+      `/api/agent/planning/position/${encodeURIComponent(idPosition)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async deletePlanningPosition(idPosition, version) {
+    const res = await this.request(
+      `/api/agent/planning/position/${encodeURIComponent(idPosition)}?version=${encodeURIComponent(version)}`,
+      { method: "DELETE" }
+    );
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
   async updateColor(payload) {
     return this.request("/api/agent/settings/colors", {
       method: "PATCH",

@@ -142,6 +142,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
                 "/api/manager/planning/position",
                 json={
                     "id_position": self.outside_position_id,
+                    "version": 1,
                     "code_type": "PRESENT",
                 },
                 headers=self._headers(client),
@@ -155,6 +156,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
                 "/api/manager/planning/position",
                 json={
                     "id_position": self.team_position_id,
+                    "version": 1,
                     "nouvel_agent_id": self.outside_agent_id,
                 },
                 headers=self._headers(client),
@@ -174,11 +176,22 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
                 "/api/manager/planning/position",
                 json={
                     "id_position": self.team_position_id,
+                    "version": 1,
                     "motif": "Modification autorisée",
                 },
                 headers=self._headers(client),
             )
         self.assertEqual(response.status_code, 200)
+
+    def test_manager_update_rejects_stale_version(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.patch(
+                "/api/manager/planning/position",
+                json={"id_position": self.team_position_id, "version": 2, "motif": "Obsolète"},
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 409)
 
     def test_bulk_planning_rejects_duplicate_agent_ids(self):
         with self._client("mgr.http") as client:
@@ -195,14 +208,125 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 400)
 
+    def test_bulk_planning_logically_cancels_overlaps_and_preserves_history(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.post(
+                "/api/manager/planning/bulk",
+                json={
+                    "id_agents": [self.team_agent_id],
+                    "date_debut": self.today.isoformat(),
+                    "date_fin": self.today.isoformat(),
+                    "code_type": "PRESENT",
+                },
+                headers=self._headers(client),
+            )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["cancelled_count"], 2)
+        self.assertCountEqual(result["cancelled_ids"], [self.team_position_id, self.pending_position_id])
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            old_positions = conn.execute(
+                "SELECT id_position, statut_global, version FROM positions_administratives WHERE id_position IN (?, ?) ORDER BY id_position;",
+                (self.team_position_id, self.pending_position_id),
+            ).fetchall()
+            validation = conn.execute(
+                "SELECT statut_etape FROM validations_suivi WHERE id_position = ?;",
+                (self.pending_position_id,),
+            ).fetchone()
+            new_position = conn.execute(
+                "SELECT statut_global FROM positions_administratives WHERE id_position = ?;",
+                (result["ids"][0],),
+            ).fetchone()
+            cancellation_audits = conn.execute(
+                "SELECT COUNT(*) FROM historique_audit WHERE type_action = 'ANNULATION_POSITION' AND id_enregistrement_cible IN (?, ?);",
+                (self.team_position_id, self.pending_position_id),
+            ).fetchone()[0]
+        self.assertEqual([row[1:] for row in old_positions], [("ANNULE", 2), ("ANNULE", 2)])
+        self.assertEqual(validation[0], "A_REVOIR")
+        self.assertEqual(new_position[0], "VALIDE")
+        self.assertEqual(cancellation_audits, 2)
+
     def test_manager_cannot_delete_position_outside_own_team(self):
         with self._client("mgr.http") as client:
             self._login(client)
             response = client.delete(
-                f"/api/manager/planning/position/{self.outside_position_id}",
+                f"/api/manager/planning/position/{self.outside_position_id}?version=1",
                 headers=self._headers(client),
             )
         self.assertEqual(response.status_code, 404)
+
+    def test_manager_can_create_position_for_team_agent(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.post(
+                "/api/manager/planning/position",
+                json={
+                    "id_agent": self.team_agent_id,
+                    "code_type": "PRESENT",
+                    "date_debut": self.tomorrow.isoformat(),
+                    "date_fin": self.tomorrow.isoformat(),
+                },
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 201, response.text)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            position = conn.execute(
+                "SELECT statut_global, etape_courante FROM positions_administratives WHERE id_position = ?;",
+                (response.json()["id_position"],),
+            ).fetchone()
+            validations = conn.execute(
+                "SELECT COUNT(*) FROM validations_suivi WHERE id_position = ?;",
+                (response.json()["id_position"],),
+            ).fetchone()[0]
+        self.assertEqual(tuple(position), ("VALIDE", 0))
+        self.assertEqual(validations, 0)
+
+    def test_manager_cannot_create_position_for_agent_outside_team(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.post(
+                "/api/manager/planning/position",
+                json={
+                    "id_agent": self.outside_agent_id,
+                    "code_type": "PRESENT",
+                    "date_debut": self.tomorrow.isoformat(),
+                    "date_fin": self.tomorrow.isoformat(),
+                },
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 404)
+
+    def test_manager_cancels_position_and_preserves_validation_history(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.delete(
+                f"/api/manager/planning/position/{self.pending_position_id}?version=1",
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            position = conn.execute(
+                "SELECT statut_global, version FROM positions_administratives WHERE id_position = ?;",
+                (self.pending_position_id,),
+            ).fetchone()
+            validation = conn.execute(
+                "SELECT statut_etape FROM validations_suivi WHERE id_position = ?;",
+                (self.pending_position_id,),
+            ).fetchone()
+        self.assertEqual(tuple(position), ("ANNULE", 2))
+        self.assertEqual(validation[0], "A_REVOIR")
+
+    def test_manager_cancel_rejects_stale_version(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.delete(
+                f"/api/manager/planning/position/{self.team_position_id}?version=2",
+                headers=self._headers(client),
+            )
+        self.assertEqual(response.status_code, 409)
 
     def test_bulk_planning_rejects_any_agent_outside_team(self):
         with self._client("mgr.http") as client:
@@ -229,7 +353,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             self._login(client)
             response = client.patch(
                 "/api/manager/planning/position",
-                json={"id_position": self.validator_position_id, "code_type": "PRESENT"},
+                json={"id_position": self.validator_position_id, "version": 1, "code_type": "PRESENT"},
                 headers=self._headers(client),
             )
         self.assertEqual(response.status_code, 403)
@@ -252,7 +376,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             headers = self._headers(client)
             denied = client.patch(
                 "/api/manager/planning/position",
-                json={"id_position": self.team_position_id, "code_type": "PRESENT"},
+                json={"id_position": self.team_position_id, "version": 1, "code_type": "PRESENT"},
                 headers=headers,
             )
             allowed = client.post(
@@ -270,6 +394,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             self._login(client)
             page = client.get("/dashboard/manager")
             default_page = client.get("/manager")
+            manager_page = client.get("/html/manager/manager.html")
             app_script = client.get("/html/manager/js/manager-app.js")
             views_script = client.get("/html/manager/js/manager-views.js")
             utils_script = client.get("/html/manager/js/manager-utils.js")
@@ -285,6 +410,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn("Espace Manager", page.text)
         self.assertEqual(default_page.status_code, 200)
+        self.assertIn("manager-app.js?v=6", manager_page.text)
         self.assertIn("Espace Manager", default_page.text)
         self.assertEqual(app_script.status_code, 200)
         self.assertEqual(views_script.status_code, 200)
@@ -294,6 +420,9 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertNotIn("as_login", views_script.text)
         self.assertNotIn("as_login", utils_script.text)
         self.assertIn("X-CSRF-Token", app_script.text)
+        self.assertIn("ctx-create-position", views_script.text)
+        self.assertIn('method = "POST"', app_script.text)
+        self.assertIn("?version=", app_script.text)
         self.assertEqual(dashboard.status_code, 200)
         self.assertTrue(dashboard.json()["permissions"]["planning"])
         self.assertIn("team_members", dashboard.json())

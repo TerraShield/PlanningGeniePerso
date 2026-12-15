@@ -216,11 +216,12 @@ class PositionTransactionTests(unittest.TestCase):
 
     def test_position_endpoint_uses_immediate_before_business_checks(self):
         """The API must acquire the write lock before reading the plafond."""
-        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        app_path = Path(__file__).resolve().parents[1] / "routers" / "agent_positions.py"
         module = ast.parse(app_path.read_text(encoding="utf-8"))
         endpoint = next(
-            node for node in module.body
-            if isinstance(node, ast.FunctionDef) and node.name == "create_position"
+            node for node in ast.walk(module)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "create_position"
         )
 
         immediate_contexts = [
@@ -280,6 +281,145 @@ class PositionTransactionTests(unittest.TestCase):
             handled_by_http_400,
             "Plafond validation errors must be caught and returned as HTTP 400.",
         )
+
+
+    def test_agent_edit_of_validated_position_is_immediate_and_keeps_validation_history(self):
+        agent = {
+            "id_agent": self.agent_id,
+            "id_responsable_n1": self.manager_id,
+        }
+        with self.manager.connect(immediate=True) as conn:
+            service = PositionService(conn)
+            created = self._create_position(service)
+            position_id = created["id_position"]
+            conn.execute(
+                """
+                UPDATE positions_administratives
+                SET statut_global = 'VALIDE'
+                WHERE id_position = ?;
+                """,
+                (position_id,),
+            )
+            conn.execute(
+                """
+                UPDATE validations_suivi
+                SET statut_etape = 'VALIDE', id_valideur_effectif = ?,
+                    date_decision = CURRENT_TIMESTAMP
+                WHERE id_position = ?;
+                """,
+                (self.manager_id, position_id),
+            )
+
+        with self.manager.connect(immediate=True) as conn:
+            result = PositionService(conn).update_agent_position(
+                agent=agent,
+                id_position=position_id,
+                expected_version=1,
+                code_type="ABS_EXCEPTIONNELLE",
+                date_debut=date.today() + timedelta(days=21),
+                date_fin=date.today() + timedelta(days=21),
+                demi_journee_debut="MATIN",
+                demi_journee_fin="APRES_MIDI",
+                motif="Motif modifié",
+            )
+
+        self.assertEqual(result["statut_global"], "VALIDE")
+        with self.manager.connect() as conn:
+            position = conn.execute(
+                "SELECT statut_global, version FROM positions_administratives WHERE id_position = ?;",
+                (position_id,),
+            ).fetchone()
+            validations = conn.execute(
+                """
+                SELECT statut_etape FROM validations_suivi
+                WHERE id_position = ? ORDER BY id_validation;
+                """,
+                (position_id,),
+            ).fetchall()
+            audits = conn.execute(
+                """
+                SELECT type_action FROM historique_audit
+                WHERE id_enregistrement_cible = ? ORDER BY id_historique;
+                """,
+                (position_id,),
+            ).fetchall()
+        self.assertEqual(tuple(position), ("VALIDE", 2))
+        self.assertEqual([row["statut_etape"] for row in validations], ["VALIDE"])
+        self.assertEqual([row["type_action"] for row in audits], ["CREATION_DEMANDE", "MODIF_PLANNING"])
+
+    def test_agent_cancellation_is_logical_and_keeps_position(self):
+        agent = {
+            "id_agent": self.agent_id,
+            "id_responsable_n1": self.manager_id,
+        }
+        with self.manager.connect(immediate=True) as conn:
+            created = self._create_position(PositionService(conn))
+            position_id = created["id_position"]
+
+        with self.manager.connect(immediate=True) as conn:
+            result = PositionService(conn).cancel_agent_position(
+                agent=agent,
+                id_position=position_id,
+                expected_version=1,
+            )
+
+        self.assertEqual(result["statut_global"], "ANNULE")
+        with self.manager.connect() as conn:
+            position = conn.execute(
+                "SELECT statut_global, version FROM positions_administratives WHERE id_position = ?;",
+                (position_id,),
+            ).fetchone()
+            validation = conn.execute(
+                "SELECT statut_etape FROM validations_suivi WHERE id_position = ?;",
+                (position_id,),
+            ).fetchone()
+            audit = conn.execute(
+                """
+                SELECT type_action FROM historique_audit
+                WHERE id_enregistrement_cible = ? ORDER BY id_historique DESC LIMIT 1;
+                """,
+                (position_id,),
+            ).fetchone()
+        self.assertEqual(tuple(position), ("ANNULE", 2))
+        self.assertEqual(validation["statut_etape"], "A_REVOIR")
+        self.assertEqual(audit["type_action"], "ANNULATION_POSITION")
+
+    def test_agent_edit_rejects_stale_version_without_persisting_changes(self):
+        agent = {
+            "id_agent": self.agent_id,
+            "id_responsable_n1": self.manager_id,
+        }
+        with self.manager.connect(immediate=True) as conn:
+            created = self._create_position(PositionService(conn))
+            position_id = created["id_position"]
+
+        with self.assertRaisesRegex(ValueError, "modifiée simultanément"):
+            with self.manager.connect(immediate=True) as conn:
+                PositionService(conn).update_agent_position(
+                    agent=agent,
+                    id_position=position_id,
+                    expected_version=99,
+                    code_type="ABS_EXCEPTIONNELLE",
+                    date_debut=date.today() + timedelta(days=22),
+                    date_fin=date.today() + timedelta(days=22),
+                    demi_journee_debut="MATIN",
+                    demi_journee_fin="APRES_MIDI",
+                    motif="Version obsolète",
+                )
+
+        with self.manager.connect() as conn:
+            position = conn.execute(
+                "SELECT date_debut, statut_global, version FROM positions_administratives WHERE id_position = ?;",
+                (position_id,),
+            ).fetchone()
+            validation_statuses = conn.execute(
+                "SELECT statut_etape FROM validations_suivi WHERE id_position = ?;",
+                (position_id,),
+            ).fetchall()
+        self.assertEqual(position["date_debut"], (date.today() + timedelta(days=20)).isoformat())
+        self.assertEqual(position["statut_global"], "EN_ATTENTE")
+        self.assertEqual(position["version"], 1)
+        self.assertEqual([row["statut_etape"] for row in validation_statuses], ["EN_ATTENTE"])
 
 
 if __name__ == "__main__":

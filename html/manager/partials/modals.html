@@ -6,8 +6,11 @@
   <button id="ctx-edit-position" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
     <span>✏️</span><span>Modifier la position</span>
   </button>
+  <button id="ctx-create-position" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
+    <span>＋</span><span>Créer une position</span>
+  </button>
   <button id="ctx-delete-absence" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 text-rose-700 flex items-center gap-2 cursor-pointer">
-    <span>✖</span><span>Supprimer la position</span>
+    <span>✖</span><span>Annuler la position</span>
   </button>
   <button id="ctx-transfer-mgmt" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
     <span>↪</span><span>Transférer la gestion</span>
@@ -25,7 +28,7 @@
     </div>
 
     <div id="mgr-field-agent" class="space-y-1 hidden">
-      <label class="block font-medium text-slate-700">Transférer à l'agent</label>
+      <label id="mgr-modal-agent-label" class="block font-medium text-slate-700">Transférer à l'agent</label>
       <select id="mgr-modal-agent" class="w-full rounded border border-marianne-border px-2.5 py-1.5"></select>
     </div>
 

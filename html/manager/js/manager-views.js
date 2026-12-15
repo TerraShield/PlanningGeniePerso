@@ -312,10 +312,14 @@ export function switchNav(navKey, state) {
 }
 
 export function renderKpis(kpis, data = {}) {
-  const presentsEl = document.getElementById("kpi-team");
+  const presentsEl = document.getElementById("kpi-presents");
   const pendingEl = document.getElementById("kpi-pending");
   const suppleanceEl = document.getElementById("kpi-suppleance");
-  if (presentsEl) presentsEl.textContent = String(kpis?.total_equipe ?? 0);
+  if (presentsEl) {
+    const presentCount = Number(kpis?.presents_aujourd_hui ?? 0);
+    const teamCount = Number(kpis?.total_equipe ?? 0);
+    presentsEl.textContent = `${presentCount} / ${teamCount}`;
+  }
   if (pendingEl) pendingEl.textContent = String(kpis?.demandes_en_attente ?? 0);
   if (suppleanceEl) {
     const sup = data.suppleance_en_cours;
@@ -419,9 +423,18 @@ export function renderPlanningTable(data, state, ctxMenu, onSelectContext) {
           ev.preventDefault();
           ev.stopPropagation();
           onSelectContext({ member, dayIso: d, position: activePos });
+          if (ev.type === "click" && !activePos) {
+            ctxMenu?.classList.add("hidden");
+            ctxMenu?.querySelector("#ctx-create-position")?.click();
+            return;
+          }
           if (!ctxMenu) return;
+          ctxMenu.querySelector("#ctx-create-position")?.classList.toggle("hidden", Boolean(activePos));
+          for (const selector of ["#ctx-edit-position", "#ctx-delete-absence", "#ctx-transfer-mgmt"]) {
+            ctxMenu.querySelector(selector)?.classList.toggle("hidden", !activePos);
+          }
           ctxMenu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`;
-          ctxMenu.style.top = `${Math.min(ev.clientY, window.innerHeight - 130)}px`;
+          ctxMenu.style.top = `${Math.min(ev.clientY, window.innerHeight - 160)}px`;
           ctxMenu.classList.remove("hidden");
         };
 
