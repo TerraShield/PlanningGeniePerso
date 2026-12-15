@@ -35,7 +35,7 @@ export class PositionsTableView {
     const raw = `${pos?.code_type || ""} ${pos?.categorie || ""} ${pos?.type_libelle || ""} ${pos?.libelle || ""}`
       .toUpperCase()
       .normalize("NFD")
-      .replace(/[\\u0300-\\u036f]/g, "");
+      .replace(/[\u0300-\u036f]/g, "");
     return (
       String(pos?.code_type || "").toUpperCase() === "ABS_EXCEPTIONNELLE" ||
       raw.includes("ABS_EXCEPTIONNELLE") ||
