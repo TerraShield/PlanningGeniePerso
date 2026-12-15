@@ -274,6 +274,15 @@ def serve_agent_dashboard():
     return FileResponse(path)
 
 
+@router.get("/admin")
+@router.get("/dashboard/admin")
+def serve_admin_dashboard():
+    path = HTML_DIR / "admin" / "admin.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier admin.html introuvable.")
+    return FileResponse(path)
+
+
 @router.get("/manager")
 def serve_manager_default_route():
     return serve_manager_dashboard()
