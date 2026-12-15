@@ -54,3 +54,12 @@ def serve_manager_delegations():
     return FileResponse(path)
 
 
+@router.get("/secretariat")
+@router.get("/dashboard/secretariat")
+def serve_secretariat_dashboard():
+    path = HTML_DIR / "secretariat" / "secretariat.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier secretariat.html introuvable.")
+    return FileResponse(path)
+
+

@@ -185,7 +185,8 @@ Tests utilisateur confirmés à 110 OK, puis lots suivants ont fait monter le to
 - M2 édition interactive : création depuis case vide et annulation logique implémentées, tests et recette confirmés.
 - M3 suppléances : audit de conservation terminé ; comportement existant conservé et tests de clôture/historique ajoutés.
 - M4 modification rapide planning : création groupée avec annulation logique des positions actives chevauchantes, conservation de l'historique et des étapes.
-- M5 harmonisation écrans Manager : audit des pages/modules existants réalisé ; retour de la création groupée clarifié, cache-busting actualisé. Recette navigateur via IAB inaccessible au serveur loopback ; validation HTTP et tests automatisés disponibles.
+- M5 harmonisation écrans Manager : audit des pages/modules existants réalisé ; retour de la création groupée clarifié, cache-busting actualisé. Recette navigateur non réalisée : l'IAB ne peut pas joindre le loopback et l'inspection native du navigateur échoue ; validation HTTP et tests automatisés disponibles.
+- Benjamin Secrétariat : tableau de bord en lecture seule intégré à la session serveur, accès limité au Secrétariat/Admin/vision globale ; `as_login` et la colonne absente `intitule` ne sont pas repris.
 
 ### Lot M1 — KPI agents présents aujourd'hui
 Implémenté sur refactor/architecture-maintainability.
@@ -203,7 +204,16 @@ Implémenté sur refactor/architecture-maintainability.
 - Suite complète après M1 communiquée par l'utilisateur : 113 tests OK.
 - Recette visuelle M1 confirmée par l'utilisateur : ratio et carte corrects.
 
-## 9. État de validation tests connu
+## 9. Intégration Benjamin — Secrétariat
+
+- Vue en lecture seule avec filtres mois/service/recherche, vue des agents et positions, absences/missions, prévision rationnaire S+1 et détection de chevauchements.
+- Route `GET /api/secretariat/overview` ; autorisation par session serveur et rôle `SECRETARIAT`, `ADMIN`, permission `vue_globale` ou `acces_admin`.
+- Route de page `/secretariat`, cohérente avec `default_route` du profil d'authentification.
+- Requêtes adaptées au schéma existant : aucune création de colonne, aucun `intitule`, aucune identité en query string.
+- Déconnexion par POST protégé CSRF ; rendu échappé des valeurs dynamiques.
+- Tests HTTP d'accès, filtre, mois invalide, présence d'anomalies, schéma et chargement des scripts.
+
+## 10. État de validation tests connu
 
 Les tests sont exécutés localement par l'utilisateur (et à l'avenir potentiellement par Codex dans son terminal). Historique communiqué :
 - 103 tests OK après de nombreux lots de refactoring et intégration Agent A.
@@ -212,23 +222,26 @@ Les tests sont exécutés localement par l'utilisateur (et à l'avenir potentiel
 - 112 tests OK après calendrier Agent.
 - 113 tests OK après M1 Manager, puis 118 après M2.
 - 119 tests OK après l'audit M3 et l'ajout des tests HTTP de conservation des suppléances ; résultat exécuté par Codex dans le terminal du dépôt.
+- 120 tests OK après M4 ; le lot Secrétariat a ensuite ajouté cinq tests HTTP ciblés. Relancer la suite complète avant le merge final.
+- 125 tests OK après l'intégration Secrétariat, suite complète exécutée localement.
+- 126 tests OK après ajout du contrôle d'authentification obligatoire pour l'API Secrétariat.
 
 Commande habituelle :
 python -m unittest discover -s tests -v
 
 Ne pas considérer un lot ultérieur validé simplement parce qu'un ancien total de tests était vert. Relancer après chaque modification.
 
-## 10. Prochaines étapes
+## 11. Prochaines étapes
 
-M1, M2 et M3 sont terminés et validés sur la branche locale.
+M1, M2, M3, M4 et le tableau Secrétariat sont intégrés dans la branche locale. Les suites automatisées passent ; recette visuelle M4/Secrétariat non réalisée dans cet environnement.
 
 M4 applique la décision métier : annuler logiquement les positions actives chevauchantes, conserver les lignes et décisions de validation, passer les étapes en attente à A_REVOIR, puis créer les positions groupées. Une recette navigateur M4 reste à faire.
 
 L'endpoint retourne aussi `cancelled_count` et `cancelled_ids`, en conservant `count` et `ids`. L'interface affiche les nombres créés/annulés et rappelle que l'historique est conservé. Le test HTTP M4 vérifie l'annulation d'une position validée et d'une position en attente, l'étape A_REVOIR, l'audit et la création. Suite complète après M4 : 120 tests OK. Le navigateur intégré ne peut pas accéder au serveur loopback lancé dans la session du dépôt ; le contrôle HTTP de page et les tests automatisés passent.
 
-Terminer la recette M4, puis la consolidation architecture/contrats. Pour chaque lot, relire les fichiers actuels, ajouter les tests pertinents, documenter le résultat, exécuter la suite complète et faire la recette navigateur lorsque l'UI change.
+Terminer la consolidation architecture/contrats et le contrôle final Git. Le merge local vers `main` a été autorisé par l'utilisateur une fois la validation terminée ; ne pas pousser sans demande explicite. La recette visuelle reste une limite documentée : l'environnement navigateur intégré ne rejoint pas le serveur local et le contrôle natif n'a pas pu fournir d'état.
 
-## 11. Liens utiles
+## 12. Liens utiles
 
 - Dépôt : https://github.com/TerraShield/PlanningGeniePerso
 - Branche de travail : https://github.com/TerraShield/PlanningGeniePerso/tree/refactor/architecture-maintainability
@@ -237,6 +250,6 @@ Terminer la recette M4, puis la consolidation architecture/contrats. Pour chaque
 
 Le plan directeur docs/refactoring-plan.md reste la feuille de route opérationnelle détaillée. Ce document est la passation de contexte et des décisions. En cas de divergence, vérifier le code et les commits; demander à l'utilisateur en cas d'ambiguïté métier.
 
-## 12. Prompt de démarrage conseillé pour Codex
+## 13. Prompt de démarrage conseillé pour Codex
 
-Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. Commence par un audit en lecture seule : vérifie la branche, l'état Git, les derniers commits, l'arborescence et la cohérence avec la branche distante. Protège les fichiers non suivis. M1, M2 et M3 sont validés ; M4 implémente la création groupée avec annulation logique et conservation d'historique, et attend sa recette navigateur. Le dernier total après M3 était 119 tests OK ; relance toute la suite après les changements M4. En cas d'ambiguïté métier, demande une décision avant de coder.
+Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. La branche de travail contient M1–M4 et le tableau Secrétariat Benjamin adapté à la session serveur. Dernière suite complète : 126 tests OK. Contrôle les imports/contrats puis, si rien ne bloque, réalise le merge local autorisé vers `main` ; ne pousse pas sans demande explicite. Protège les fichiers non suivis et documente que la recette visuelle est bloquée dans l'environnement navigateur local.

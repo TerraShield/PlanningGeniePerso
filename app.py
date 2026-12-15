@@ -40,6 +40,7 @@ from routers.agent_preferences import (
 from routers.admin import build_admin_router
 from routers.manager import build_manager_router
 from routers.manager_delegations import build_manager_delegations_router
+from routers.secretariat_dashboard import build_secretariat_dashboard_router
 from routers.pages import router as pages_router
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -210,6 +211,12 @@ def create_app(
     )
     application.include_router(
         build_manager_delegations_router(
+            get_db_manager=get_db_manager,
+            get_current_agent=get_current_agent,
+        )
+    )
+    application.include_router(
+        build_secretariat_dashboard_router(
             get_db_manager=get_db_manager,
             get_current_agent=get_current_agent,
         )

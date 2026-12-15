@@ -167,10 +167,10 @@ Fichiers modifiés : `html/agent/partials/tab-demandes.html`, `html/agent/js/age
 Écart volontaire : les deux liens Manager de Benjamin ne sont pas repris dans ce lot ; notre point d'entrée calcule déjà le droit d'accès à partir de la session côté serveur. Les nouveautés du calendrier interactif seront traitées séparément après adaptation du backend.
 
 ### Lot 6 – Consolidation
-- [ ] Contrôle des imports circulaires et dépendances interdites.
-- [ ] Vérification exhaustive des routes et contrats.
-- [ ] Suite complète de tests et recette manuelle.
-- [ ] Mise à jour des docs d'architecture, décisions et validation.
+- [x] Contrôle syntaxique des 61 fichiers Python et import de l'application ; vérification OpenAPI des routes Agent/Manager/Admin/Secrétariat.
+- [x] Vérification des contrats couverts par la suite HTTP complète : statuts, permissions, sessions/CSRF, versions et journaux.
+- [x] Suite complète : 126 tests OK. Recette visuelle non réalisée : IAB isolé du loopback ; l'inspection native du navigateur n'a pas rendu d'état exploitable.
+- [x] Mise à jour du handoff et du plan ; aucune évolution de schéma pour le tableau Secrétariat.
 - [ ] Préparer une PR ; aucune fusion automatique.
 
 ## 4. Journal des lots et état courant
@@ -192,6 +192,7 @@ Fichiers modifiés : `html/agent/partials/tab-demandes.html`, `html/agent/js/age
 | Manager – positions | `routers/manager_positions.py` ; modification et suppression extraites, modèle réexporté depuis `routers/manager.py`, périmètre, permissions, version et audit conservés | 103 tests OK communiqués |
 | Manager – création groupée | `routers/manager_bulk_planning.py` ; création groupée extraite, modèle réexporté depuis `routers/manager.py`, transaction, permissions, périmètre, conflits et audit conservés | 103 tests OK communiqués |
 | Manager – création groupée M4 | Les positions actives chevauchantes sont annulées logiquement ; lignes et audits de validation conservés, étapes en attente passées à `A_REVOIR`, nouvelles positions créées et décompte affiché à l'écran | 19 tests Manager ciblés OK ; 120 tests complets OK ; IAB isolé du serveur loopback |
+| Secrétariat Benjamin | Dashboard lecture seule dans `services/secretariat_dashboard.py` + `routers/secretariat_dashboard.py`, page `/secretariat`, sécurité session/rôle, absence de `as_login` et de colonne `intitule` | 6 tests HTTP ciblés OK ; 126 tests complets OK |
 | Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
 | Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation des lignes extraits | 103 tests OK communiqués |
 | Admin – import transactionnel (extraction 4.2) | `services/admin_csv.py::apply_agent_import` ; écritures agents et audit dans la transaction fournie ; le routeur garde HTTP et `connect(immediate=True)` | 103 tests OK communiqués avant lot dashboard |
