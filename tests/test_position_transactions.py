@@ -219,8 +219,9 @@ class PositionTransactionTests(unittest.TestCase):
         app_path = Path(__file__).resolve().parents[1] / "routers" / "agent_positions.py"
         module = ast.parse(app_path.read_text(encoding="utf-8"))
         endpoint = next(
-            node for node in module.body
-            if isinstance(node, ast.FunctionDef) and node.name == "create_position"
+            node for node in ast.walk(module)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "create_position"
         )
 
         immediate_contexts = [
