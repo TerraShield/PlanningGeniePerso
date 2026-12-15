@@ -126,26 +126,71 @@ def build_manager_bulk_planning_router(
                     raise HTTPException(status_code=404, detail="Type de position introuvable.")
                 type_id = int(type_row["id_type_position"])
     
-                # Do not silently destroy or truncate existing approved positions.
-                # A later planning workflow can add an explicit conflict-resolution UI.
+                # Replace active overlapping positions logically so their rows,
+                # validation decisions and audit trail remain available.
+                positions_to_cancel = []
                 for target_id in agent_ids:
-                    conflict = conn.execute(
+                    conflicts = conn.execute(
                         """
-                        SELECT id_position FROM positions_administratives
+                        SELECT id_position, statut_global, version
+                        FROM positions_administratives
                         WHERE id_agent = ?
-                          AND UPPER(TRIM(COALESCE(statut_global, ''))) = 'VALIDE'
+                          AND UPPER(TRIM(COALESCE(statut_global, ''))) IN
+                              ('VALIDE', 'VALIDEE', 'VALIDÉ', 'VALIDÉE', 'EN_ATTENTE')
                           AND date_debut <= ? AND date_fin >= ?
-                        LIMIT 1;
+                        ORDER BY id_position;
                         """,
                         (target_id, end.isoformat(), start.isoformat()),
-                    ).fetchone()
-                    if conflict:
+                    ).fetchall()
+                    positions_to_cancel.extend(
+                        (target_id, row["id_position"], row["statut_global"], row["version"])
+                        for row in conflicts
+                    )
+
+                cancelled_ids = []
+                cur = conn.cursor()
+                for target_id, position_id, old_status, version in positions_to_cancel:
+                    cur.execute(
+                        """
+                        UPDATE positions_administratives
+                        SET statut_global = 'ANNULE', etape_courante = 0,
+                            saisi_par = ?, date_derniere_modif = CURRENT_TIMESTAMP,
+                            version = version + 1
+                        WHERE id_position = ? AND version = ?;
+                        """,
+                        (int(agent["id_agent"]), position_id, version),
+                    )
+                    if cur.rowcount != 1:
                         raise HTTPException(
                             status_code=409,
-                            detail=f"Une position validée chevauche la période pour l'agent #{target_id}.",
+                            detail="Une position a été modifiée simultanément. Rechargez le planning.",
                         )
+                    cur.execute(
+                        """
+                        UPDATE validations_suivi
+                        SET statut_etape = 'A_REVOIR',
+                            commentaire = CASE
+                                WHEN commentaire IS NULL OR TRIM(commentaire) = ''
+                                THEN 'Étape invalidée par l’annulation de la position.'
+                                ELSE commentaire || char(10) || 'Étape invalidée par l’annulation de la position.'
+                            END,
+                            date_decision = CURRENT_TIMESTAMP
+                        WHERE id_position = ? AND statut_etape = 'EN_ATTENTE';
+                        """,
+                        (position_id,),
+                    )
+                    _write_audit(
+                        cur,
+                        actor_id=int(agent["id_agent"]),
+                        action="ANNULATION_POSITION",
+                        table="positions_administratives",
+                        target_id=position_id,
+                        old_values={"statut_global": old_status, "version": version},
+                        new_values={"statut_global": "ANNULE", "version": version + 1},
+                        details=f"Annulation de la position #{position_id} par une création groupée Manager.",
+                    )
+                    cancelled_ids.append(position_id)
     
-                cur = conn.cursor()
                 created_ids = []
                 for target_id in agent_ids:
                     cur.execute(
@@ -175,11 +220,18 @@ def build_manager_bulk_planning_router(
                         "date_debut": start.isoformat(),
                         "date_fin": end.isoformat(),
                         "agents": agent_ids,
+                        "positions_annulees": cancelled_ids,
                         "positions_creees": created_ids,
                     },
                     details=f"Création groupée de {len(created_ids)} positions Manager.",
                 )
-            return {"updated": True, "count": len(created_ids), "ids": created_ids}
+            return {
+                "updated": True,
+                "count": len(created_ids),
+                "ids": created_ids,
+                "cancelled_count": len(cancelled_ids),
+                "cancelled_ids": cancelled_ids,
+            }
         except ManagerAccessError as exc:
             _raise_http_access_error(exc)
     

@@ -354,11 +354,16 @@ function bindEvents() {
     const button = document.getElementById("btn-apply-bulk");
     button.disabled = true;
     try {
-      await api("/api/manager/planning/bulk", {
+      const result = await api("/api/manager/planning/bulk", {
         method: "POST",
         body: JSON.stringify({ date_debut: start, date_fin: end, code_type: code, emplacement: location || null }),
       });
-      feedback("Modification appliquée à l'équipe.", false, target);
+      const createdCount = Number(result.count || 0);
+      const cancelledCount = Number(result.cancelled_count || 0);
+      const cancelledMessage = cancelledCount
+        ? ` ${cancelledCount} position(s) chevauchante(s) annulée(s), historique conservé.`
+        : " Aucune position existante à annuler.";
+      feedback(`${createdCount} position(s) créée(s) pour l'équipe.${cancelledMessage}`, false, target);
       await loadDashboard();
     } catch (error) {
       feedback(error.message, true, target);

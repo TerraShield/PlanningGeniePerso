@@ -208,6 +208,47 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 400)
 
+    def test_bulk_planning_logically_cancels_overlaps_and_preserves_history(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            response = client.post(
+                "/api/manager/planning/bulk",
+                json={
+                    "id_agents": [self.team_agent_id],
+                    "date_debut": self.today.isoformat(),
+                    "date_fin": self.today.isoformat(),
+                    "code_type": "PRESENT",
+                },
+                headers=self._headers(client),
+            )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["cancelled_count"], 2)
+        self.assertCountEqual(result["cancelled_ids"], [self.team_position_id, self.pending_position_id])
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            old_positions = conn.execute(
+                "SELECT id_position, statut_global, version FROM positions_administratives WHERE id_position IN (?, ?) ORDER BY id_position;",
+                (self.team_position_id, self.pending_position_id),
+            ).fetchall()
+            validation = conn.execute(
+                "SELECT statut_etape FROM validations_suivi WHERE id_position = ?;",
+                (self.pending_position_id,),
+            ).fetchone()
+            new_position = conn.execute(
+                "SELECT statut_global FROM positions_administratives WHERE id_position = ?;",
+                (result["ids"][0],),
+            ).fetchone()
+            cancellation_audits = conn.execute(
+                "SELECT COUNT(*) FROM historique_audit WHERE type_action = 'ANNULATION_POSITION' AND id_enregistrement_cible IN (?, ?);",
+                (self.team_position_id, self.pending_position_id),
+            ).fetchone()[0]
+        self.assertEqual([row[1:] for row in old_positions], [("ANNULE", 2), ("ANNULE", 2)])
+        self.assertEqual(validation[0], "A_REVOIR")
+        self.assertEqual(new_position[0], "VALIDE")
+        self.assertEqual(cancellation_audits, 2)
+
     def test_manager_cannot_delete_position_outside_own_team(self):
         with self._client("mgr.http") as client:
             self._login(client)
@@ -369,7 +410,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn("Espace Manager", page.text)
         self.assertEqual(default_page.status_code, 200)
-        self.assertIn("manager-app.js?v=5", manager_page.text)
+        self.assertIn("manager-app.js?v=6", manager_page.text)
         self.assertIn("Espace Manager", default_page.text)
         self.assertEqual(app_script.status_code, 200)
         self.assertEqual(views_script.status_code, 200)

@@ -184,8 +184,8 @@ Tests utilisateur confirmés à 110 OK, puis lots suivants ont fait monter le to
 - M1 KPI agents présents aujourd'hui : implémenté, recette visuelle confirmée.
 - M2 édition interactive : création depuis case vide et annulation logique implémentées, tests et recette confirmés.
 - M3 suppléances : audit de conservation terminé ; comportement existant conservé et tests de clôture/historique ajoutés.
-- M4 modification rapide planning : à recadrer pour éviter suppression silencieuse/perte d'historique.
-- M5 harmonisation écrans Manager.
+- M4 modification rapide planning : création groupée avec annulation logique des positions actives chevauchantes, conservation de l'historique et des étapes.
+- M5 harmonisation écrans Manager : audit des pages/modules existants réalisé ; retour de la création groupée clarifié, cache-busting actualisé. Recette navigateur via IAB inaccessible au serveur loopback ; validation HTTP et tests automatisés disponibles.
 
 ### Lot M1 — KPI agents présents aujourd'hui
 Implémenté sur refactor/architecture-maintainability.
@@ -222,9 +222,11 @@ Ne pas considérer un lot ultérieur validé simplement parce qu'un ancien total
 
 M1, M2 et M3 sont terminés et validés sur la branche locale.
 
-Prochaine étape : cadrer M4 (modification rapide collective) avant toute implémentation. Proposer un flux qui annule logiquement les positions impactées et conserve les étapes de validation et l'audit ; faire confirmer les règles de sélection et de conflit avant le code.
+M4 applique la décision métier : annuler logiquement les positions actives chevauchantes, conserver les lignes et décisions de validation, passer les étapes en attente à A_REVOIR, puis créer les positions groupées. Une recette navigateur M4 reste à faire.
 
-Ensuite, terminer M5 (harmonisation des écrans Manager) et la consolidation architecture/contrats. Pour chaque lot, relire les fichiers actuels, ajouter les tests pertinents, documenter le résultat, exécuter la suite complète et faire la recette navigateur lorsque l'UI change.
+L'endpoint retourne aussi `cancelled_count` et `cancelled_ids`, en conservant `count` et `ids`. L'interface affiche les nombres créés/annulés et rappelle que l'historique est conservé. Le test HTTP M4 vérifie l'annulation d'une position validée et d'une position en attente, l'étape A_REVOIR, l'audit et la création. Suite complète après M4 : 120 tests OK. Le navigateur intégré ne peut pas accéder au serveur loopback lancé dans la session du dépôt ; le contrôle HTTP de page et les tests automatisés passent.
+
+Terminer la recette M4, puis la consolidation architecture/contrats. Pour chaque lot, relire les fichiers actuels, ajouter les tests pertinents, documenter le résultat, exécuter la suite complète et faire la recette navigateur lorsque l'UI change.
 
 ## 11. Liens utiles
 
@@ -237,4 +239,4 @@ Le plan directeur docs/refactoring-plan.md reste la feuille de route opérationn
 
 ## 12. Prompt de démarrage conseillé pour Codex
 
-Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. Commence par un audit en lecture seule : vérifie la branche, l'état Git, les derniers commits, l'arborescence et la cohérence avec la branche distante. N'effectue pas de pull sans examiner les changements locaux ; ne fusionne/rebase/pousse pas vers main sans autorisation explicite. Protège les fichiers non suivis. Après M1, le total était 113 tests ; M2 ajoute cinq tests et le total local était 118. Le dernier total après M3 est 119 tests OK. M1, M2 et M3 sont validés ; prochaine étape : cadrer M4, puis M5 et la consolidation. En cas d'ambiguïté métier, demande une décision avant de coder.
+Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. Commence par un audit en lecture seule : vérifie la branche, l'état Git, les derniers commits, l'arborescence et la cohérence avec la branche distante. Protège les fichiers non suivis. M1, M2 et M3 sont validés ; M4 implémente la création groupée avec annulation logique et conservation d'historique, et attend sa recette navigateur. Le dernier total après M3 était 119 tests OK ; relance toute la suite après les changements M4. En cas d'ambiguïté métier, demande une décision avant de coder.
