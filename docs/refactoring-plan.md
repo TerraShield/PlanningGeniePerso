@@ -137,7 +137,7 @@ Ordre strict :
 
 ### Lot 5 – Frontend
 
-**État au 15 décembre 2026 :** lots 5.1 à 5.5 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit) extraits et confirmés par 103 tests OK ; lot 5.6 (lieux) extrait, tests en attente. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
+**État au 15 décembre 2026 :** lots 5.1 à 5.6 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit, lieux) extraits et confirmés par 103 tests OK ; lot 5.7 (chargement des données) extrait, tests en attente. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
 1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
 2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
 3. [x] Extraire préférences/navigation dans `html/admin/js/admin-preferences.js`, avec injection explicite de l'état et des helpers UI.
@@ -145,7 +145,8 @@ Ordre strict :
 5. [x] Extraire le formulaire de forçage de position et le remplissage des listes dans `html/admin/js/admin-positions.js`, en conservant endpoint, payload, feedback et rechargement.
 6. [x] Extraire l'affichage combiné des demandes d'absence et de l'audit ainsi que son filtre dans `html/admin/js/admin-audit.js`, sans modifier le tableau HTML.
 7. [x] Extraire le rendu et les actions CRUD des lieux autorisés dans `html/admin/js/admin-places.js`, en conservant les endpoints, payloads, retours et rechargements.
-8. [ ] Extraire les autres fonctionnalités UI par cohésion, sans modifier le DOM contractuel.
+8. [x] Extraire le chargement du dashboard Admin, la mise à jour de l'état, les KPI/rationnaire et la coordination du rendu dans `html/admin/js/admin-data.js` ; les modules UI reçoivent un callback de rechargement injecté.
+9. [ ] Finaliser le bootstrap et le nettoyage du point d'entrée Admin.
 5. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
 6. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
 7. [ ] Faire une recette navigateur ciblée.
