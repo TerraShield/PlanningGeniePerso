@@ -47,7 +47,7 @@ export const DEFAULT_TILES = [
   { id: "kpi_cards", label: "Indicateurs clés", zone: "center", visible: true },
   { id: "team_planning", label: "Planning d'équipe interactif", zone: "center", visible: true },
   { id: "pending_requests", label: "Demandes en attente", zone: "center", visible: true },
-  { id: "rationnaire", label: "Prévisionnel restauration (à raccorder)", zone: "center", visible: false },
+  { id: "rationnaire", label: "Prévisionnel restauration — semaine S+1", zone: "center", visible: true },
   { id: "delegation_tool", label: "Gestion des suppléances", zone: "right", visible: true },
   { id: "bulk_planning_tool", label: "Modification rapide du planning", zone: "right", visible: true },
 ];
