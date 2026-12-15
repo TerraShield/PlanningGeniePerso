@@ -155,6 +155,28 @@ class AgentPositionHttpTests(unittest.TestCase):
         self.assertEqual(tuple(row), ("VALIDE", 0))
         self.assertEqual(validation_count, 0)
 
+    def test_create_planning_position_rejects_exceptional_absence_type(self):
+        with self.manager.connect(immediate=True) as conn:
+            conn.execute(
+                """
+                INSERT INTO types_positions (
+                    code_type, libelle, categorie, necessite_validation, actif
+                ) VALUES ('ABS_EXCEPTIONNELLE', 'Absence exceptionnelle', 'ABSENCE_EXCEPTIONNELLE', 1, 1);
+                """
+            )
+        response = self.client.post(
+            "/api/agent/planning/position",
+            headers=self._mutation_headers(),
+            json={
+                "code_type": "ABS_EXCEPTIONNELLE",
+                "date_debut": (date.today() + timedelta(days=33)).isoformat(),
+                "date_fin": (date.today() + timedelta(days=33)).isoformat(),
+                "motif": "Absence exceptionnelle",
+            },
+        )
+        self.assertEqual(response.status_code, 400, response.text)
+        self.assertIn("Mes demandes", response.json()["detail"])
+
     def test_patch_updates_owned_position_without_restarting_validation(self):
         position_id = self._create_position()
         response = self.client.patch(
@@ -174,6 +196,12 @@ class AgentPositionHttpTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["statut_global"], "EN_ATTENTE")
         self.assertEqual(response.json()["version"], 2)
+        with self.manager.connect() as conn:
+            validation_count = conn.execute(
+                "SELECT COUNT(*) FROM validations_suivi WHERE id_position = ?;",
+                (position_id,),
+            ).fetchone()[0]
+        self.assertEqual(validation_count, 1)
 
     def test_delete_cancels_position_without_physical_deletion(self):
         position_id = self._create_position()
