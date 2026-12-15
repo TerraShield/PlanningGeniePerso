@@ -130,6 +130,7 @@ Ordre strict :
 4. [x] Conserver dans le routeur la limite de 5 Mo, les réponses HTTP et la transaction `immediate=True` ; le service valide les références rôle/service/N+1 sans écrire pendant le staging.
 5. [ ] Tester import valide, invalide, volumineux et rollback après l'extraction de l'orchestration.
 6. [x] Extraire le read model du dashboard dans `services/admin_dashboard.py` ; le routeur conserve le contrôle d'accès et la connexion en lecture seule.
+7. [x] Extraire les routes des lieux autorisés dans `routers/admin_places.py` et les modèles/helpers partagés dans `routers/admin_common.py` ; `routers/admin.py` compose le routeur et réexporte les symboles historiques.
 
 ### Lot 5 – Frontend
 1. [ ] Cartographier les fonctions, états, événements et appels API d'`admin-app.js`.
@@ -166,7 +167,8 @@ Ordre strict :
 | Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
 | Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation des lignes extraits | 103 tests OK communiqués |
 | Admin – import transactionnel (extraction 4.2) | `services/admin_csv.py::apply_agent_import` ; écritures agents et audit dans la transaction fournie ; le routeur garde HTTP et `connect(immediate=True)` | 103 tests OK communiqués avant lot dashboard |
-| Admin – dashboard (extraction 4.3) | `services/admin_dashboard.py` ; lectures et calcul KPI extraits ; routeur conserve contrôle Admin et connexion | Tests locaux à exécuter |
+| Admin – dashboard (extraction 4.3) | `services/admin_dashboard.py` ; lectures et calcul KPI extraits ; routeur conserve contrôle Admin et connexion | 103 tests OK communiqués |
+| Admin – lieux autorisés (extraction 4.4) | `routers/admin_places.py` ; modèles et helpers communs dans `routers/admin_common.py` ; routeur Admin compose le sous-routeur et conserve les réexports | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
