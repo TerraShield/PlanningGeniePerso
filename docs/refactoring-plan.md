@@ -137,12 +137,13 @@ Ordre strict :
 
 ### Lot 5 – Frontend
 
-**État au 15 décembre 2026 :** lots 5.1 (API HTTP), 5.2 (préférences/navigation) et 5.3 (utilisateurs/rôles) extraits sur la branche de refactoring ; tests locaux du lot 5.3 en attente. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
+**État au 15 décembre 2026 :** lots 5.1 (API HTTP), 5.2 (préférences/navigation), 5.3 (utilisateurs/rôles) et 5.4 (positions) extraits sur la branche de refactoring ; les lots 5.1 à 5.3 ont été confirmés par 103 tests OK, tests du lot 5.4 en attente. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
 1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
 2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
 3. [x] Extraire préférences/navigation dans `html/admin/js/admin-preferences.js`, avec injection explicite de l'état et des helpers UI.
 4. [x] Extraire les utilisateurs et rôles dans `html/admin/js/admin-users.js` : filtre par section, pagination, tableau, ouverture et sauvegarde du modal de rôle ; appels API et rechargement injectés. Pagination à 10 lignes, conformément au contrat HTML.
-5. [ ] Extraire les autres fonctionnalités UI par cohésion, sans modifier le DOM contractuel.
+5. [x] Extraire le formulaire de forçage de position et le remplissage des listes dans `html/admin/js/admin-positions.js`, en conservant endpoint, payload, feedback et rechargement.
+6. [ ] Extraire les autres fonctionnalités UI par cohésion, sans modifier le DOM contractuel.
 5. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
 6. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
 7. [ ] Faire une recette navigateur ciblée.
