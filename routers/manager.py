@@ -22,11 +22,10 @@ from services.manager_access import (
     validate_manager_agent_ids,
 )
 from routers.manager_dashboard import build_manager_dashboard_router
-
-
-class ManagerDecisionRequest(BaseModel):
-    action: str = Field(pattern=r"^(VALIDER|REFUSER)$")
-    commentaire: Optional[str] = Field(default=None, max_length=500)
+from routers.manager_decisions import (
+    ManagerDecisionRequest,
+    build_manager_decisions_router,
+)
 
 
 class ManagerPositionUpdateRequest(BaseModel):
@@ -94,68 +93,12 @@ def build_manager_router(
             get_current_agent=get_current_agent,
         )
     )
-
-    @router.post("/api/manager/requests/{id_position}/decision")
-    def decide_manager_request(
-        id_position: int,
-        payload: ManagerDecisionRequest,
-        agent: dict = Depends(get_current_agent),
-        db_manager: DatabaseConnectionManager = Depends(get_db_manager),
-    ):
-        try:
-            with db_manager.connect(immediate=True) as conn:
-                access = resolve_manager_access(conn, int(agent["id_agent"]))
-                require_manager_permission(access, "can_validate")
-                position = require_position_in_manager_scope(
-                    conn, access["id_titulaire"], id_position
-                )
-                if str(position.get("statut_global") or "").strip().upper() != "EN_ATTENTE":
-                    raise HTTPException(status_code=409, detail="Cette demande n'est plus en attente.")
-
-                new_status = "VALIDE" if payload.action == "VALIDER" else "REFUSE"
-                cur = conn.cursor()
-                cur.execute(
-                    """
-                    UPDATE positions_administratives
-                    SET statut_global = ?, date_derniere_modif = CURRENT_TIMESTAMP,
-                        version = version + 1
-                    WHERE id_position = ? AND version = ?;
-                    """,
-                    (new_status, id_position, position["version"]),
-                )
-                if cur.rowcount != 1:
-                    raise HTTPException(status_code=409, detail="La demande a été modifiée simultanément.")
-
-                cur.execute(
-                    """
-                    UPDATE validations_suivi
-                    SET statut_etape = ?, id_valideur_effectif = ?,
-                        commentaire = ?, date_decision = CURRENT_TIMESTAMP
-                    WHERE id_position = ?
-                      AND ordre_etape = COALESCE(?, 1)
-                      AND statut_etape = 'EN_ATTENTE';
-                    """,
-                    (
-                        new_status,
-                        agent["id_agent"],
-                        payload.commentaire,
-                        id_position,
-                        position.get("etape_courante"),
-                    ),
-                )
-                _write_audit(
-                    cur,
-                    actor_id=int(agent["id_agent"]),
-                    action="VALIDATION_N1" if new_status == "VALIDE" else "REFUS",
-                    table="positions_administratives",
-                    target_id=id_position,
-                    old_values={"statut_global": position["statut_global"]},
-                    new_values={"statut_global": new_status},
-                    details=f"Décision Manager par agent #{agent['id_agent']}.",
-                )
-            return {"updated": True, "id_position": id_position, "statut_global": new_status}
-        except ManagerAccessError as exc:
-            _raise_http_access_error(exc)
+    router.include_router(
+        build_manager_decisions_router(
+            get_db_manager=get_db_manager,
+            get_current_agent=get_current_agent,
+        )
+    )
 
     @router.patch("/api/manager/planning/position")
     def update_manager_position(
