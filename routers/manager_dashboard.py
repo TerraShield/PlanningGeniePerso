@@ -70,7 +70,30 @@ def build_manager_dashboard_router(
                 ]
                 planning = []
                 pending = []
+                present_today_ids = set()
                 if team_ids:
+                    marks = ",".join("?" for _ in team_ids)
+                    today_positions = conn.execute(
+                        f"""
+                        SELECT p.id_agent, p.id_position, p.date_debut, tp.code_type
+                        FROM positions_administratives p
+                        JOIN types_positions tp ON tp.id_type_position = p.id_type_position
+                        WHERE p.id_agent IN ({marks})
+                          AND p.date_debut <= ? AND p.date_fin >= ?
+                          AND UPPER(TRIM(COALESCE(p.statut_global, ''))) NOT IN
+                              ('REFUSE', 'REFUSÉ', 'REFUSEE', 'REFUSÉE', 'ANNULE', 'ANNULÉ')
+                        ORDER BY p.date_debut, p.id_position;
+                        """,
+                        (*team_ids, access_day.isoformat(), access_day.isoformat()),
+                    ).fetchall()
+                    latest_position_by_agent = {
+                        int(row["id_agent"]): row for row in today_positions
+                    }
+                    present_today_ids = {
+                        agent_id
+                        for agent_id, row in latest_position_by_agent.items()
+                        if str(row["code_type"] or "").strip().upper() == "PRESENT"
+                    }
                     marks = ",".join("?" for _ in team_ids)
                     planning = [
                         dict(row) for row in conn.execute(
@@ -123,6 +146,7 @@ def build_manager_dashboard_router(
                     "rationnaire_s1": rationnaire_s1,
                     "kpis": {
                         "total_equipe": len(members),
+                        "presents_aujourd_hui": len(present_today_ids),
                         "demandes_en_attente": len(pending),
                     },
                 }
