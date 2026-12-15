@@ -111,7 +111,7 @@ Ordre strict :
 2. [x] Extraire les routes HTML dans `routers/pages.py`.
 3. [x] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
 4. [ ] Extraire les dépendances d'authentification dans `auth/dependencies.py), uniquement après analyse des imports de tests et routeurs.
-5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences).
+5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences) — dashboard extrait, validation en attente.
 6. [ ] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan.
 7. [ ] Relancer les 103 tests après chaque sous-lot.
 
@@ -151,7 +151,8 @@ Ordre strict :
 | Pages | `routers/pages.py` | 103 tests OK communiqués |
 | Sécurité HTTP | `auth/http_security.py` | 103 tests OK communiqués après correction de structure |
 | Routes auth | `routers/auth.py` via `build_auth_router(...)` ; quatre endpoints déplacés, dépendances injectées depuis `create_app()` | 103 tests OK communiqués |
-| Dépendances auth | `auth/dependencies.py` ; `app.py` réimporte les fonctions pour préserver les imports historiques des tests | Tests locaux à exécuter |
+| Dépendances auth | `auth/dependencies.py` ; `app.py` réimporte les fonctions pour préserver les imports historiques des tests | 103 tests OK communiqués |
+| Dashboard Agent | `routers/agent_dashboard.py` via `build_agent_dashboard_router()` ; endpoint déplacé sans réécriture SQL | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
