@@ -159,7 +159,8 @@ Ordre strict :
 | Préférences Agent | `routers/agent_preferences.py` ; PATCH/DELETE couleurs, modèle réexporté | 103 tests OK communiqués |
 | Nettoyage composition root | `app.py` réduit à 225 lignes ; imports inutilisés et routeur vide supprimés | 103 tests OK communiqués |
 | Manager – lectures | `routers/manager_dashboard.py` ; dashboard + lieux extraits, `build_manager_router()` conserve l'assemblage public | 103 tests OK communiqués |
-| Manager – décisions | `routers/manager_decisions.py` ; endpoint de validation/refus extrait, modèle réexporté depuis `routers/manager.py`, transaction `immediate=True` et audit conservés | Tests locaux à exécuter |
+| Manager – décisions | `routers/manager_decisions.py` ; endpoint de validation/refus extrait, modèle réexporté depuis `routers/manager.py`, transaction `immediate=True` et audit conservés | 103 tests OK communiqués |
+| Manager – positions | `routers/manager_positions.py` ; modification et suppression extraites, modèle réexporté depuis `routers/manager.py`, périmètre, permissions, version et audit conservés | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
