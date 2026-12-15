@@ -127,7 +127,35 @@ class AgentPositionHttpTests(unittest.TestCase):
     def _mutation_headers(self):
         return {"X-CSRF-Token": self.csrf}
 
-    def test_patch_updates_owned_position_and_restarts_validation(self):
+    def test_create_planning_position_is_immediate_without_validation(self):
+        response = self.client.post(
+            "/api/agent/planning/position",
+            headers=self._mutation_headers(),
+            json={
+                "code_type": "MISSION",
+                "date_debut": (date.today() + timedelta(days=32)).isoformat(),
+                "date_fin": (date.today() + timedelta(days=32)).isoformat(),
+                "demi_journee_debut": "MATIN",
+                "demi_journee_fin": "APRES_MIDI",
+                "motif": "Mission saisie directement",
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["statut_global"], "VALIDE")
+        self.assertFalse(response.json()["necessite_validation"])
+        with self.manager.connect() as conn:
+            row = conn.execute(
+                "SELECT statut_global, etape_courante FROM positions_administratives WHERE id_position = ?;",
+                (response.json()["id_position"],),
+            ).fetchone()
+            validation_count = conn.execute(
+                "SELECT COUNT(*) FROM validations_suivi WHERE id_position = ?;",
+                (response.json()["id_position"],),
+            ).fetchone()[0]
+        self.assertEqual(tuple(row), ("VALIDE", 0))
+        self.assertEqual(validation_count, 0)
+
+    def test_patch_updates_owned_position_without_restarting_validation(self):
         position_id = self._create_position()
         response = self.client.patch(
             f"/api/agent/planning/position/{position_id}",
