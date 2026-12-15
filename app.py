@@ -1,19 +1,14 @@
-import hashlib
-import json
 import hmac
-import ipaddress
 import os
 import sqlite3
 from contextlib import asynccontextmanager
-from datetime import date
 from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
 
 from auth.identity_provider import IdentityProvider
 from auth.development_identity_provider import DevelopmentIdentityProvider
@@ -31,9 +26,6 @@ from auth.http_security import (
     _is_loopback_hostname, _normalize_origin,
 )
 from db.connection import DatabaseConnectionManager
-from repositories.agent_repository import AgentRepository
-from services.position_service import PositionService
-from services.position_validation import _verifier_plafond_absence_exceptionnelle, MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR
 from routers.auth import build_auth_router
 from routers.agent_dashboard import build_agent_dashboard_router
 from routers.agent_positions import (
@@ -84,7 +76,6 @@ def ensure_agent_color_preferences_table(db_manager: DatabaseConnectionManager) 
 
 
 
-router = APIRouter()
 
 
 
@@ -205,7 +196,6 @@ def create_app(
     application.include_router(build_agent_positions_router())
     application.include_router(build_agent_meals_router())
     application.include_router(build_agent_preferences_router())
-    application.include_router(router)
     application.include_router(
         build_admin_router(
             get_db_manager=get_db_manager,
