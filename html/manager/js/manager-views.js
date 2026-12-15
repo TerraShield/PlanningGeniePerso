@@ -312,10 +312,14 @@ export function switchNav(navKey, state) {
 }
 
 export function renderKpis(kpis, data = {}) {
-  const presentsEl = document.getElementById("kpi-team");
+  const presentsEl = document.getElementById("kpi-presents");
   const pendingEl = document.getElementById("kpi-pending");
   const suppleanceEl = document.getElementById("kpi-suppleance");
-  if (presentsEl) presentsEl.textContent = String(kpis?.total_equipe ?? 0);
+  if (presentsEl) {
+    const presentCount = Number(kpis?.presents_aujourd_hui ?? 0);
+    const teamCount = Number(kpis?.total_equipe ?? 0);
+    presentsEl.textContent = `${presentCount} / ${teamCount}`;
+  }
   if (pendingEl) pendingEl.textContent = String(kpis?.demandes_en_attente ?? 0);
   if (suppleanceEl) {
     const sup = data.suppleance_en_cours;
