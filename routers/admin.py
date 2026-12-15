@@ -281,85 +281,17 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
             raise HTTPException(status_code=413, detail="Le fichier CSV dépasse la limite de 5 Mo.")
         if not raw:
             raise HTTPException(status_code=400, detail="Le fichier CSV est vide.")
+        from services.admin_csv import parse_agent_csv, stage_agent_import
+
         try:
-            decoded = raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise HTTPException(status_code=400, detail="Le fichier CSV doit être encodé en UTF-8.")
-        sample = "\n".join(decoded.splitlines()[:10])
-        delimiter = ";" if sample.count(";") >= sample.count(",") else ","
-        reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
-        if not reader.fieldnames:
-            raise HTTPException(status_code=400, detail="En-têtes CSV introuvables.")
-
-        def norm(value):
-            value = unicodedata.normalize("NFKD", str(value or ""))
-            value = "".join(ch for ch in value if not unicodedata.combining(ch))
-            return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
-
-        headers = {norm(h) for h in reader.fieldnames if h}
-        if not ({"login_windows", "login"} & headers) or "nom" not in headers or "prenom" not in headers:
-            raise HTTPException(status_code=400, detail="Colonnes obligatoires : login_windows (ou login), nom, prenom.")
+            rows = parse_agent_csv(raw)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
         with db.connect(immediate=True) as conn:
             actor = _require_admin(conn, agent)
             conn.row_factory = sqlite3.Row
-            roles = {}
-            for row in conn.execute("SELECT id_role, code_role, libelle FROM roles"):
-                for value in (row["code_role"], row["libelle"], str(row["id_role"])):
-                    roles[norm(value)] = int(row["id_role"])
-            default_role = roles.get("agent")
-            services = {}
-            for row in conn.execute("SELECT id_service, nom_service, code_section FROM services"):
-                for value in (row["nom_service"], row["code_section"], str(row["id_service"])):
-                    if value:
-                        services[norm(value)] = int(row["id_service"])
-            n1_lookup = {}
-            for row in conn.execute("SELECT id_agent, login_windows, matricule, nom, prenom FROM agents"):
-                for value in (row["login_windows"], row["matricule"],
-                              f'{row["nom"] or ""} {row["prenom"] or ""}',
-                              f'{row["prenom"] or ""} {row["nom"] or ""}'):
-                    if value:
-                        n1_lookup.setdefault(norm(value), int(row["id_agent"]))
-
-            staged = []
-            errors = []
-            seen_logins = set()
-            for line_no, raw_row in enumerate(reader, start=2):
-                row = {norm(k): (v or "").strip() for k, v in raw_row.items() if k}
-                if not any(row.values()):
-                    continue
-                login = row.get("login_windows") or row.get("login") or ""
-                nom, prenom = row.get("nom", ""), row.get("prenom", "")
-                if not login or not nom or not prenom:
-                    errors.append(f"Ligne {line_no} : login_windows, nom et prenom sont obligatoires.")
-                    continue
-                key = norm(login)
-                if key in seen_logins:
-                    errors.append(f"Ligne {line_no} : login dupliqué dans le fichier ({login}).")
-                    continue
-                seen_logins.add(key)
-                role_raw = row.get("code_role") or row.get("role") or row.get("profil") or row.get("id_role") or ""
-                role_id = roles.get(norm(role_raw)) if role_raw else default_role
-                if role_id is None:
-                    errors.append(f"Ligne {line_no} : rôle inconnu ({role_raw}).")
-                    continue
-                service_raw = row.get("code_section") or row.get("section") or row.get("service") or row.get("id_service") or ""
-                service_id = services.get(norm(service_raw)) if service_raw else None
-                if service_raw and service_id is None:
-                    errors.append(f"Ligne {line_no} : service/section inconnu ({service_raw}).")
-                    continue
-                n1_raw = row.get("responsable_n1") or row.get("superieur_n1") or row.get("n1") or row.get("id_responsable_n1") or ""
-                n1_id = n1_lookup.get(norm(n1_raw)) if n1_raw else None
-                if n1_raw and n1_id is None:
-                    errors.append(f"Ligne {line_no} : responsable N+1 introuvable ({n1_raw}).")
-                    continue
-                actif_raw = norm(row.get("actif") or "1")
-                actif = 0 if actif_raw in {"0", "false", "non", "inactif"} else 1
-                staged.append({
-                    "login": login, "nom": nom, "prenom": prenom,
-                    "matricule": row.get("matricule") or None, "email": row.get("email") or None,
-                    "role_id": role_id, "service_id": service_id, "n1_id": n1_id, "actif": actif,
-                })
+            staged, errors = stage_agent_import(rows, conn)
             if errors:
                 raise HTTPException(status_code=422, detail={"message": "Import annulé : corrigez les lignes signalées.", "errors": errors[:100]})
             if not staged:
