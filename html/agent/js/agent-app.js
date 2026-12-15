@@ -1,5 +1,5 @@
-import { AgentApiClient } from "./agent-api.js?v=10";
-import { MonthCalendarView } from "./agent-calendar.js?v=10";
+import { AgentApiClient } from "./agent-api.js?v=11";
+import { MonthCalendarView } from "./agent-calendar.js?v=11";
 import { PositionFormController } from "./agent-form.js?v=6";
 import { PositionsTableView } from "./agent-positions-table.js?v=7";
 import { TabNavigator } from "./agent-tabs.js?v=6";
@@ -16,7 +16,11 @@ const PARTIALS = [
 ];
 
 const apiClient = new AgentApiClient();
-const calendarView = new MonthCalendarView(apiClient);
+const calendarView = new MonthCalendarView(apiClient, {
+  onPlanningUpdated: async () => {
+    await loadDashboard();
+  }
+});
 const tableView = new PositionsTableView();
 const tileManager = new TileManager();
 
