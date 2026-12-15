@@ -118,7 +118,7 @@ Ordre strict :
 ### Lot 3 – Manager
 1. [x] Cartographier les endpoints, modèles, dépendances, droits et tests.
 2. [x] Extraire les lectures dashboard et lieux dans `routers/manager_dashboard.py`, en conservant la factory publique `build_manager_router()`.
-3. [ ] Extraire les décisions de validation dans un routeur dédié.
+3. [x] Extraire les décisions de validation dans `routers/manager_decisions.py` ; modèle `ManagerDecisionRequest` conservé via réexport depuis `routers/manager.py`.
 4. [ ] Extraire les mutations planning dans un routeur dédié, puis isoler les cas d'usage SQL/métier si justifié.
 5. [ ] Préserver `manager_access.py`, l'audit et les transactions.
 6. [ ] Tester les scopes et permissions avant/après.
@@ -158,7 +158,8 @@ Ordre strict :
 | Repas Agent | `routers/agent_meals.py` ; lecture et déclaration/retrait non-mangeant, modèle réexporté | 103 tests OK communiqués |
 | Préférences Agent | `routers/agent_preferences.py` ; PATCH/DELETE couleurs, modèle réexporté | 103 tests OK communiqués |
 | Nettoyage composition root | `app.py` réduit à 225 lignes ; imports inutilisés et routeur vide supprimés | 103 tests OK communiqués |
-| Manager – lectures | `routers/manager_dashboard.py` ; dashboard + lieux extraits, `build_manager_router()` conserve l'assemblage public | Tests locaux à exécuter |
+| Manager – lectures | `routers/manager_dashboard.py` ; dashboard + lieux extraits, `build_manager_router()` conserve l'assemblage public | 103 tests OK communiqués |
+| Manager – décisions | `routers/manager_decisions.py` ; endpoint de validation/refus extrait, modèle réexporté depuis `routers/manager.py`, transaction `immediate=True` et audit conservés | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
