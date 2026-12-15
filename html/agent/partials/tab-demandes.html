@@ -25,17 +25,17 @@
         </div>
 
         <div>
-          <label for="date-absence" class="block text-xs font-medium mb-1">Date</label>
+          <label for="date-absence" class="block text-xs font-medium mb-1">Date <span class="text-marianne-red">*</span></label>
           <input id="date-absence" type="date" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
         </div>
 
         <div>
-          <label for="heure-debut" class="block text-xs font-medium mb-1">Heure de début</label>
+          <label for="heure-debut" class="block text-xs font-medium mb-1">Heure de début <span class="text-marianne-red">*</span></label>
           <input id="heure-debut" type="time" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
         </div>
 
         <div>
-          <label for="heure-fin" class="block text-xs font-medium mb-1">Heure de fin</label>
+          <label for="heure-fin" class="block text-xs font-medium mb-1">Heure de fin <span class="text-marianne-red">*</span></label>
           <input id="heure-fin" type="time" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
           <p id="heure-fin-hint" class="text-[11px] text-marianne-muted mt-1">
             Max auto : renseignez la date et l'heure de début.
@@ -44,10 +44,11 @@
       </div>
 
       <div>
-        <label for="motif" class="block text-xs font-medium mb-1">Motif / Précision</label>
+        <label for="motif" class="block text-xs font-medium mb-1">Motif / Précision <span class="text-marianne-red">*</span></label>
         <input
           id="motif"
           type="text"
+          required
           placeholder="Ex. Convocation, rendez-vous médical..."
           class="w-full rounded border border-marianne-border px-3 py-2 text-sm"
         />
