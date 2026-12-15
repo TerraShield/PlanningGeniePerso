@@ -1,10 +1,14 @@
 """Administration API adapted to the application's session and database architecture."""
+import csv
+import io
 import json
+import re
 import sqlite3
+import unicodedata
 from datetime import date
 from typing import Callable, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from db.connection import DatabaseConnectionManager
@@ -242,5 +246,133 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
                           "date_debut":payload.date_debut.isoformat(),"date_fin":payload.date_fin.isoformat(),
                           "statut_global":"VALIDE"}, "Position créée directement par l'administration.")
             return {"created": True, "id_position": position_id}
+
+
+    @router.post("/api/admin/agents/import-csv")
+    async def import_agents_csv(file: UploadFile = File(...),
+                                agent: dict = Depends(get_current_agent),
+                                db: DatabaseConnectionManager = Depends(get_db_manager)):
+        if not file.filename or not file.filename.lower().endswith(".csv"):
+            raise HTTPException(status_code=400, detail="Veuillez sélectionner un fichier .csv.")
+        raw = await file.read(5 * 1024 * 1024 + 1)
+        if len(raw) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Le fichier CSV dépasse la limite de 5 Mo.")
+        if not raw:
+            raise HTTPException(status_code=400, detail="Le fichier CSV est vide.")
+        try:
+            decoded = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=400, detail="Le fichier CSV doit être encodé en UTF-8.")
+        sample = "\\n".join(decoded.splitlines()[:10])
+        delimiter = ";" if sample.count(";") >= sample.count(",") else ","
+        reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
+        if not reader.fieldnames:
+            raise HTTPException(status_code=400, detail="En-têtes CSV introuvables.")
+
+        def norm(value):
+            value = unicodedata.normalize("NFKD", str(value or ""))
+            value = "".join(ch for ch in value if not unicodedata.combining(ch))
+            return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
+
+        headers = {norm(h) for h in reader.fieldnames if h}
+        if not ({"login_windows", "login"} & headers) or "nom" not in headers or "prenom" not in headers:
+            raise HTTPException(status_code=400, detail="Colonnes obligatoires : login_windows (ou login), nom, prenom.")
+
+        with db.connect(immediate=True) as conn:
+            actor = _require_admin(conn, agent)
+            conn.row_factory = sqlite3.Row
+            roles = {}
+            for row in conn.execute("SELECT id_role, code_role, libelle FROM roles"):
+                for value in (row["code_role"], row["libelle"], str(row["id_role"])):
+                    roles[norm(value)] = int(row["id_role"])
+            default_role = roles.get("agent")
+            services = {}
+            for row in conn.execute("SELECT id_service, nom_service, code_section FROM services"):
+                for value in (row["nom_service"], row["code_section"], str(row["id_service"])):
+                    if value:
+                        services[norm(value)] = int(row["id_service"])
+            n1_lookup = {}
+            for row in conn.execute("SELECT id_agent, login_windows, matricule, nom, prenom FROM agents"):
+                for value in (row["login_windows"], row["matricule"],
+                              f'{row["nom"] or ""} {row["prenom"] or ""}',
+                              f'{row["prenom"] or ""} {row["nom"] or ""}'):
+                    if value:
+                        n1_lookup.setdefault(norm(value), int(row["id_agent"]))
+
+            staged = []
+            errors = []
+            seen_logins = set()
+            for line_no, raw_row in enumerate(reader, start=2):
+                row = {norm(k): (v or "").strip() for k, v in raw_row.items() if k}
+                if not any(row.values()):
+                    continue
+                login = row.get("login_windows") or row.get("login") or ""
+                nom, prenom = row.get("nom", ""), row.get("prenom", "")
+                if not login or not nom or not prenom:
+                    errors.append(f"Ligne {line_no} : login_windows, nom et prenom sont obligatoires.")
+                    continue
+                key = norm(login)
+                if key in seen_logins:
+                    errors.append(f"Ligne {line_no} : login dupliqué dans le fichier ({login}).")
+                    continue
+                seen_logins.add(key)
+                role_raw = row.get("code_role") or row.get("role") or row.get("profil") or row.get("id_role") or ""
+                role_id = roles.get(norm(role_raw)) if role_raw else default_role
+                if role_id is None:
+                    errors.append(f"Ligne {line_no} : rôle inconnu ({role_raw}).")
+                    continue
+                service_raw = row.get("code_section") or row.get("section") or row.get("service") or row.get("id_service") or ""
+                service_id = services.get(norm(service_raw)) if service_raw else None
+                if service_raw and service_id is None:
+                    errors.append(f"Ligne {line_no} : service/section inconnu ({service_raw}).")
+                    continue
+                n1_raw = row.get("responsable_n1") or row.get("superieur_n1") or row.get("n1") or row.get("id_responsable_n1") or ""
+                n1_id = n1_lookup.get(norm(n1_raw)) if n1_raw else None
+                if n1_raw and n1_id is None:
+                    errors.append(f"Ligne {line_no} : responsable N+1 introuvable ({n1_raw}).")
+                    continue
+                actif_raw = norm(row.get("actif") or "1")
+                actif = 0 if actif_raw in {"0", "false", "non", "inactif"} else 1
+                staged.append({
+                    "login": login, "nom": nom, "prenom": prenom,
+                    "matricule": row.get("matricule") or None, "email": row.get("email") or None,
+                    "role_id": role_id, "service_id": service_id, "n1_id": n1_id, "actif": actif,
+                })
+            if errors:
+                raise HTTPException(status_code=422, detail={"message": "Import annulé : corrigez les lignes signalées.", "errors": errors[:100]})
+            if not staged:
+                raise HTTPException(status_code=400, detail="Aucune ligne exploitable dans le fichier CSV.")
+
+            created = updated = 0
+            try:
+                for row in staged:
+                    existing = conn.execute(
+                        "SELECT id_agent FROM agents WHERE LOWER(login_windows)=LOWER(?)",
+                        (row["login"],)).fetchone()
+                    values = (row["matricule"], row["nom"], row["prenom"], row["email"],
+                              row["role_id"], row["service_id"], row["n1_id"], row["actif"])
+                    if existing:
+                        conn.execute(
+                            """UPDATE agents SET matricule=COALESCE(?,matricule), nom=?, prenom=?,
+                               email=COALESCE(?,email), id_role=?, id_service=?, id_responsable_n1=?,
+                               actif=? WHERE id_agent=?""",
+                            (*values, int(existing["id_agent"])))
+                        updated += 1
+                    else:
+                        conn.execute(
+                            """INSERT INTO agents
+                               (matricule,login_windows,nom,prenom,email,id_role,id_service,
+                                id_responsable_n1,actif,date_import)
+                               VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
+                            (row["matricule"], row["login"], row["nom"], row["prenom"],
+                             row["email"], row["role_id"], row["service_id"], row["n1_id"], row["actif"]))
+                        created += 1
+            except sqlite3.IntegrityError as exc:
+                raise HTTPException(status_code=409, detail=f"Import annulé : conflit de données (login ou matricule unique). {exc}")
+            _audit(conn, actor, "IMPORT_CSV", "agents", None, None,
+                   {"created": created, "updated": updated, "rows": len(staged)},
+                   f"Import CSV atomique ({file.filename}) : {created} création(s), {updated} mise(s) à jour.")
+            return {"status": "ok", "created": created, "updated": updated,
+                    "created_sections": [], "created_roles": [], "errors": []}
 
     return router
