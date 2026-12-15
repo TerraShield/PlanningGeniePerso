@@ -423,9 +423,18 @@ export function renderPlanningTable(data, state, ctxMenu, onSelectContext) {
           ev.preventDefault();
           ev.stopPropagation();
           onSelectContext({ member, dayIso: d, position: activePos });
+          if (ev.type === "click" && !activePos) {
+            ctxMenu?.classList.add("hidden");
+            ctxMenu?.querySelector("#ctx-create-position")?.click();
+            return;
+          }
           if (!ctxMenu) return;
+          ctxMenu.querySelector("#ctx-create-position")?.classList.toggle("hidden", Boolean(activePos));
+          for (const selector of ["#ctx-edit-position", "#ctx-delete-absence", "#ctx-transfer-mgmt"]) {
+            ctxMenu.querySelector(selector)?.classList.toggle("hidden", !activePos);
+          }
           ctxMenu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`;
-          ctxMenu.style.top = `${Math.min(ev.clientY, window.innerHeight - 130)}px`;
+          ctxMenu.style.top = `${Math.min(ev.clientY, window.innerHeight - 160)}px`;
           ctxMenu.classList.remove("hidden");
         };
 

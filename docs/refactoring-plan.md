@@ -2,7 +2,7 @@
 
 Branche de travail : `refactor/architecture-maintainability`  
 Branche de référence : `main`  
-Périmètre : refactoring interne, sans évolution fonctionnelle.
+Périmètre : refactoring interne et intégration incrémentale des fonctionnalités explicitement convenues.
 
 ## 1. Objectifs et critères de réussite
 
@@ -275,7 +275,7 @@ Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`
 
 ### Intégration des nouveautés Manager de la branche Benjamin – Lot M1
 
-**KPI « Agents présents aujourd'hui » : implémenté, tests locaux à confirmer.**
+**KPI « Agents présents aujourd'hui » : implémenté et recette visuelle confirmée par l'utilisateur.**
 
 - [x] Ajouter au dashboard Manager le nombre d'agents présents à la date du serveur, limité à l'équipe du titulaire effectif (y compris en cas de suppléance).
 - [x] Reprendre la règle de Benjamin : parmi les positions qui couvrent la date du jour, la dernière selon l'ordre `date_debut`, puis `id_position`, détermine la position retenue pour chaque agent.
@@ -283,6 +283,23 @@ Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`
 - [x] Exclure les positions refusées ou annulées ; ne jamais compter les agents hors du périmètre d'équipe.
 - [x] Afficher le ratio `présents / effectif de l'équipe` dans la tuile KPI existante, sans perdre le total d'effectif.
 - [x] Ajouter un test HTTP couvrant les types présents/absents, le remplacement par une position plus récente, les statuts refusé/annulé et le périmètre d'équipe.
-- [ ] Suite complète de tests et vérification visuelle navigateur à confirmer par l'utilisateur.
+- [x] Suite complète communiquée par l'utilisateur : 113 tests OK.
+- [x] Vérification visuelle confirmée par l'utilisateur : ratio et carte corrects.
 
 Fichiers concernés : `routers/manager_dashboard.py`, `html/manager/partials/kpis.html`, `html/manager/js/manager-views.js`, `tests/test_manager_rationnaire_http.py`.
+
+### Intégration des nouveautés Manager – Lot M2
+
+**Création depuis la grille et annulation avec conservation de l'historique : implémentées, validation locale à faire.**
+
+- [x] Un clic sur une case vide de la grille ouvre le formulaire de création pour l'agent et le jour sélectionnés.
+- [x] La création Manager est limitée aux types `PRESENT`, `MISSION` et `STAGE`, comme l'outil groupé existant ; elle crée une position directement `VALIDE` et ne démarre pas un workflow de validation.
+- [x] Le serveur vérifie le périmètre d'équipe, les dates, les conflits et les lieux autorisés dans une transaction `immediate=True`.
+- [x] La suppression est remplacée par une annulation logique (`ANNULE`) ; la position et les décisions déjà traitées restent en base, les validations encore en attente passent à `A_REVOIR`.
+- [x] Les modifications et annulations Manager utilisent la version affichée par la grille et répondent 409 si la version est obsolète.
+- [x] L'identité Agent demeure tirée de la session serveur. La modification autonome d'une position par son agent titulaire, déjà intégrée dans le lot Agent B, est conservée.
+- [x] Ajouter les tests HTTP de création, périmètre, annulation/historique et concurrence.
+- [x] Suite complète exécutée dans le terminal du dépôt : 118 tests OK.
+- [x] Recette navigateur confirmée par l'utilisateur : création depuis une case vide, modification et annulation avec historique conservé.
+
+Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-app.js`, `html/manager/js/manager-views.js`, `html/manager/partials/modals.html`, `html/manager/partials/planning.html`, `tests/test_manager_authorization_http.py`.
