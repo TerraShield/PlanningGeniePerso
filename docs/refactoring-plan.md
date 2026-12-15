@@ -133,14 +133,15 @@ Ordre strict :
 7. [x] Extraire les routes des lieux autorisés dans `routers/admin_places.py` et les modèles/helpers partagés dans `routers/admin_common.py` ; `routers/admin.py` compose le routeur et réexporte les symboles historiques.
 8. [x] Extraire la modification du rôle d'un agent dans `routers/admin_agents.py` ; conserver le modèle `RoleUpdate` réexporté depuis `routers.admin` et la transaction/audit.
 9. [x] Extraire le forçage de position dans `routers/admin_positions.py` ; conserver le modèle `ForcePosition` réexporté depuis `routers.admin` et la transaction/audit.
-10. [ ] Exécuter la suite complète après l'extraction du forçage de position.
+10. [x] Suite complète communiquée : 103 tests OK après l'extraction du forçage de position.
 
 ### Lot 5 – Frontend
-1. [ ] Cartographier les fonctions, états, événements et appels API d'`admin-app.js`.
-2. [ ] Extraire par fonctionnalité, sans modifier le DOM contractuel.
-3. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
-4. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
-5. [ ] Faire une recette navigateur ciblée.
+1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
+2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
+3. [ ] Extraire les fonctionnalités UI par cohésion, sans modifier le DOM contractuel.
+4. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
+5. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
+6. [ ] Faire une recette navigateur ciblée.
 
 ### Lot 6 – Consolidation
 - [ ] Contrôle des imports circulaires et dépendances interdites.
@@ -184,3 +185,4 @@ Avant : lire le fichier entier, relever les symboles importés, endpoints, dépe
 Pendant : déplacer sans réécrire, conserver les noms publics nécessaires, ne pas introduire de logique nouvelle.  
 Après : vérifier syntaxe/imports, comparer les routes et exécuter les tests ciblés puis la suite complète.  
 Clôture : documenter le commit et attendre le résultat local avant le lot suivant.
+
