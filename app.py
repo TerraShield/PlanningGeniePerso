@@ -90,52 +90,6 @@ def get_current_agent(
     return agent
 
 
-@router.get("/")
-def serve_home():
-    path = HTML_DIR / "index.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier index.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/dashboard/agent")
-def serve_agent_dashboard():
-    path = HTML_DIR / "agent" / "agent.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier agent.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/admin")
-@router.get("/dashboard/admin")
-def serve_admin_dashboard():
-    path = HTML_DIR / "admin" / "admin.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier admin.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/manager")
-def serve_manager_default_route():
-    return serve_manager_dashboard()
-
-
-@router.get("/dashboard/manager")
-def serve_manager_dashboard():
-    path = HTML_DIR / "manager" / "manager.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier manager.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/dashboard/manager/suppleances")
-def serve_manager_delegations():
-    path = HTML_DIR / "manager" / "delegations.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier delegations.html introuvable.")
-    return FileResponse(path)
-
-
 @router.get("/api/auth/dev-users")
 def get_development_test_users(
     request: Request,
@@ -190,27 +144,6 @@ def login(
         csrf_token,
         secure=request.app.state.secure_cookies,
     )
-    return response
-
-
-@router.get("/api/auth/session")
-def get_session_and_profile(agent: dict = Depends(get_current_agent)):
-    return _profile_payload(agent)
-
-
-@router.post("/api/auth/logout")
-def logout(
-    request: Request,
-    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
-    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
-):
-    session_token = request.cookies.get(SESSION_COOKIE_NAME)
-    if session_token:
-        with db_manager.connect(immediate=True) as conn:
-            session_service_factory(conn).revoke_session(session_token)
-
-    response = JSONResponse({"authenticated": False})
-    _clear_auth_cookies(response, secure=request.app.state.secure_cookies)
     return response
 
 
