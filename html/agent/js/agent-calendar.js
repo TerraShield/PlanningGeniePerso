@@ -180,6 +180,10 @@ export class MonthCalendarView {
 
     const isEdit = Boolean(position && position.id_position);
     const availableTypes = this.getSelectableTypes();
+    if (!isEdit && !availableTypes.length) {
+      window.alert("Aucun type de position actif n'est disponible.");
+      return;
+    }
     const targetCode = String(
       position?.code_type || availableTypes[0]?.code_type || "PRESENT"
     ).toUpperCase();
