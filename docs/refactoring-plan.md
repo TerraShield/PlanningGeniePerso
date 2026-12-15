@@ -1,78 +1,165 @@
-# Plan de refactoring – maintenabilité
+# Plan directeur de refactoring – maintenabilité
 
 Branche de travail : `refactor/architecture-maintainability`  
 Branche de référence : `main`  
-Périmètre : refactoring interne sans évolution fonctionnelle.
+Périmètre : refactoring interne, sans évolution fonctionnelle.
 
-## Règles non négociables
+## 1. Objectifs et critères de réussite
 
-- Conserver les routes HTTP, méthodes, statuts, schémas JSON et comportements métier.
-- Ne pas modifier les règles de validation, d'autorisation, de session, CSRF ou de transaction pendant une extraction.
-- Ne pas remplacer l'architecture d'injection `create_app()` par des objets globaux.
-- Garder les accès SQL paramétrés et les connexions sous gestion du `DatabaseConnectionManager`.
-- Travailler par petits lots ; chaque lot doit être relisible et testable indépendamment.
-- Ne fusionner dans `main` qu'après validation complète.
+- Réduire le couplage et la taille des modules, pas seulement déplacer des lignes.
+- Une responsabilité principale par module ; dépendances explicites et orientées.
+- Conserver strictement les contrats HTTP, règles métier, permissions, sessions, CSRF, transactions et comportements UI.
+- Garder `create_app()` comme composition root et préserver l'injection par `application.state`.
+- Chaque lot doit être petit, réversible, relisible et validé localement avant le suivant.
+- Aucun merge vers `main` sans accord explicite.
 
-## Inventaire initial (main au 15 décembre 2026)
+## 2. Dimensions de pilotage
 
-| Fichier | Taille | Constat |
-|---|---:|---|
-| `app.py` | 960 lignes | Composition de l'application, sécurité HTTP, authentification, pages et API Agent mélangées |
-| `routers/manager.py` | 629 lignes | Routes, modèles HTTP, SQL et calcul métier du rationnaire |
-| `routers/admin.py` | 401 lignes | Routes Admin et traitement d'import CSV dans le même module |
-| `routers/manager_delegations.py` | 212 lignes | Taille raisonnable ; règles d'accès à surveiller |
-| `html/admin/js/admin-app.js` | 1 125 lignes | Principal candidat de découpage frontend |
-| `html/agent/js/agent-app.js` | 410 lignes | À examiner après cartographie des modules Agent |
-| `html/manager/js/manager-app.js` | 340 lignes | Déjà accompagné de modules views/utils ; découpage à évaluer sans duplication |
+### A. Dimension architecture / couches
 
-## Lots proposés
+| Couche | Responsabilité cible | Interdits / garde-fous |
+|---|---|---|
+| `app.py` | Configuration, lifespan, middleware transversal, assemblage des routeurs | Pas de logique métier ni de SQL de domaine |
+| `auth/` | Fournisseurs d'identité, sessions, sécurité HTTP, dépendances d'authentification | Ne dépend pas des routeurs métier |
+| `routers/` | Contrats HTTP, validation d'entrée, traduction erreurs HTTP | Pas de calcul métier complexe |
+| `services/` | Cas d'usage et règles métier | Pas de dépendance FastAPI / Request |
+| `repositories/` | Requêtes et persistance par agrégat | Pas de logique HTTP |
+| `db/` | Connexions, transactions et configuration SQLite | Pas de logique métier |
+| `html/*/js/` | Présentation et orchestration UI par domaine | Pas de règles d'autorisation faisant autorité |
+| `tests/` | Tests unitaires, contrats et intégration | Conserver les tests de sécurité et de concurrence |
+
+### B. Dimension domaines fonctionnels
+
+| Domaine | Modules cibles indicatifs | État / ordre |
+|---|---|---|
+| Authentification | `auth/http_security.py`, `auth/dependencies.py`, `routers/auth.py` | En cours, priorité 1 |
+| Pages | `routers/pages.py` | Extrait |
+| Agent – dashboard | `routers/agent_dashboard.py`, puis service/repository si justifié | Priorité 2 |
+| Agent – positions | `routers/agent_positions.py`, services existants | Priorité 3 |
+| Agent – repas / préférences | `routers/agent_meals.py`, `routers/agent_settings.py` | Priorité 4 |
+| Manager – rationnaire | `services/manager_rationnaire.py` | Extrait |
+| Manager – accès | `services/manager_access.py` | Existe, à préserver |
+| Manager – planning / dashboard | routeurs et services séparés selon cas d'usage | Priorité 5 |
+| Manager – suppléances | `routers/manager_delegations.py` | Existe, audit ultérieur |
+| Admin – import | `services/admin_import.py` ou module dédié de parsing | Priorité 6 |
+| Admin – gestion | routeurs spécialisés seulement si baisse réelle du couplage | Priorité 7 |
+| Frontend Admin | modules JS par fonctionnalité | Priorité 8 |
+| Frontend Agent / Manager | audit des modules existants, extraction sans duplication | Priorité 9 |
+
+Les noms sont des cibles de travail, pas une obligation de créer un fichier par endpoint. Le découpage sera guidé par la cohésion et les dépendances observées.
+
+### C. Dimension dépendances
+
+Direction autorisée :
+
+`app.py → routers → services → repositories → db`
+
+L'authentification fournit des dépendances transversales aux routeurs. Les services ne doivent pas importer `app.py`, FastAPI, les routeurs ou les objets globaux. Les routeurs reçoivent leurs dépendances via `Depends` ou une factory explicite. Aucun singleton DB ou provider global ne sera introduit.
+
+### D. Dimension contrats / non-régression
+
+Pour chaque extraction, vérifier :
+- chemins, méthodes, noms d'opérations et ordre des routeurs si pertinent ;
+- codes HTTP, corps JSON, schémas Pydantic et messages d'erreur ;
+- cookies (nom, flags, durée, path), création/révocation/expiration des sessions ;
+- validation Origin, CSRF et exceptions de développement loopback ;
+- autorisations Agent / Manager / Admin et périmètres d'équipe ;
+- transactions `connect(immediate=True)`, audit, ordre lecture/écriture ;
+- comportement des écrans, chargement des scripts et cache-busting.
+
+Aucune modification de contrat ou correction métier opportuniste dans un commit d'extraction. Les anomalies préexistantes seront consignées et traitées dans un lot distinct avec tests dédiés.
+
+### E. Dimension tests / qualité
+
+| Niveau | Vérification obligatoire |
+|---|---|
+| Syntaxe | Compilation Python des modules touchés |
+| Imports | Import des modules, absence de cycle |
+| Unitaire | Tests du service/helper extrait |
+| Contrat HTTP | Tests des endpoints touchés, statuts et payloads |
+| Sécurité | Tests auth, CSRF, permissions et mode test concernés |
+| Régression | Suite complète `python -m unittest discover -s tests -v` |
+| Manuel | Recette ciblée si l'interface ou le parcours utilisateur change |
+
+Référence actuelle confirmée par l'utilisateur : **103 tests OK** après correction du lot 2.2. Ce résultat valide l'état local correspondant, pas automatiquement les commits ultérieurs.
+
+### F. Dimension Git / livraison
+
+- Tous les changements sur `refactor/architecture-maintainability`.
+- Un commit cohérent par lot ; pas de mélange extraction + évolution fonctionnelle.
+- Après chaque commit, noter les fichiers, dépendances, tests demandés et résultat communiqué.
+- Comparer périodiquement la branche à `main`.
+- Ne pas supprimer de branche, merger, rebaser ou pousser vers `main` sans autorisation.
+
+## 3. Inventaire et lots ordonnés
 
 ### Lot 0 – Cartographie et garde-fous
-- [x] Relever les fichiers volumineux et leurs responsabilités.
-- [x] Créer cette branche depuis `main`.
-- [ ] Confirmer localement l'état de référence des tests avant les extractions.
-- [ ] Cartographier les imports, dépendances et tests qui importent des symboles internes.
+- [x] Relever les fichiers volumineux et responsabilités initiales.
+- [x] Créer la branche depuis `main`.
+- [x] Créer ce plan directeur.
+- [ ] Cartographier les symboles importés directement par les tests et autres modules.
+- [ ] Tenir un inventaire des routes et signatures avant/après extraction.
 
-### Lot 1 – Services métier Manager
-- [x] Extraire le calcul de l'effectif rationnaire de `routers/manager.py` vers `services/manager_rationnaire.py`.
-- [x] Le routeur délègue désormais le calcul au service.
-- [ ] Exécuter les tests rationnaire et la suite complète.
-- [ ] Ajouter des tests unitaires directs du service si la couverture HTTP ne suffit pas.
+### Lot 1 – Service rationnaire Manager
+- [x] Extraire le calcul vers `services/manager_rationnaire.py`.
+- [x] Conserver la délégation depuis `routers/manager.py`.
+- [x] Suite complète communiquée : 103 tests OK.
 
-### Lot 2 – Découpage de app.py
-Ordre envisagé :
-1. Déplacer les constantes, fonctions de sécurité d'origine et helpers CSRF dans un module dédié sans changer leur logique.
-2. Isoler l'authentification et les dépendances de session.
-3. Déplacer les routes de pages.
-4. Extraire les routes Agent dans un routeur construit avec les dépendances injectées.
-5. Garder `create_app()` comme composition root : configuration, lifespan, middleware et inclusion des routeurs.
+### Lot 2 – Décomposition de `app.py`
+Ordre strict :
+1. [x] Extraire les helpers de sécurité HTTP dans `auth/http_security.py`.
+2. [x] Extraire les routes HTML dans `routers/pages.py`.
+3. [ ] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
+4. [ ] Extraire les dépendances d'authentification dans `auth/dependencies.py), uniquement après analyse des imports de tests et routeurs.
+5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences).
+6. [ ] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan.
+7. [ ] Relancer les 103 tests après chaque sous-lot.
 
 ### Lot 3 – Manager
-- Séparer les modèles HTTP.
-- Séparer les opérations de lecture du dashboard et les mutations planning.
-- Garder les contrôles d'accès centralisés dans `services/manager_access.py`.
-- Ne pas dupliquer les règles de scope ou les écritures d'audit.
+1. [ ] Séparer les modèles HTTP si leur réutilisation/cohésion le justifie.
+2. [ ] Séparer lectures dashboard et mutations planning.
+3. [ ] Distinguer services métier des requêtes SQL.
+4. [ ] Préserver `manager_access.py`, l'audit et les transactions.
+5. [ ] Tester les scopes et permissions avant/après.
 
 ### Lot 4 – Admin
-- Isoler le parsing, la validation et l'import CSV.
-- Séparer les opérations Admin par domaine si cela réduit réellement le couplage.
-- Préserver les limites de taille, les validations strictes et le comportement transactionnel.
+1. [ ] Cartographier les endpoints et dépendances CSV.
+2. [ ] Extraire parsing/normalisation/validation CSV.
+3. [ ] Isoler l'orchestration transactionnelle d'import.
+4. [ ] Garder limites, validations strictes, audit et atomicité.
+5. [ ] Tester import valide, invalide, volumineux et rollback.
 
 ### Lot 5 – Frontend
-- Cartographier les fonctions et dépendances de `admin-app.js`.
-- Extraire par domaine fonctionnel avec des modules explicites.
-- Vérifier les imports HTML, le cache-busting et les appels API.
-- Ne pas réécrire l'interface ni changer les interactions.
+1. [ ] Cartographier les fonctions, états, événements et appels API d'`admin-app.js`.
+2. [ ] Extraire par fonctionnalité, sans modifier le DOM contractuel.
+3. [ ] Vérifier ordre des scripts, imports, cache-busting et chemins.
+4. [ ] Auditer Agent et Manager sans recréer les modules déjà présents.
+5. [ ] Faire une recette navigateur ciblée.
 
 ### Lot 6 – Consolidation
-- Vérifier l'absence d'import circulaire.
-- Mettre à jour la documentation d'architecture.
-- Exécuter la suite complète, les tests HTTP et la recette manuelle ciblée.
-- Comparer les contrats API et les routes avant/après.
-- Préparer une PR vers `main`, sans merge automatique.
+- [ ] Contrôle des imports circulaires et dépendances interdites.
+- [ ] Vérification exhaustive des routes et contrats.
+- [ ] Suite complète de tests et recette manuelle.
+- [ ] Mise à jour des docs d'architecture, décisions et validation.
+- [ ] Préparer une PR ; aucune fusion automatique.
 
-## Validation
+## 4. Journal des lots et état courant
 
-Le dernier résultat de référence communiqué avant ce chantier était de **103 tests réussis**. Ce chiffre est un point de départ historique, pas une validation des commits de cette branche. Les tests doivent être exécutés localement après chaque lot et le résultat exact consigné ici.
+| Lot | Branche / résultat | Validation |
+|---|---|---|
+| Rationnaire | `services/manager_rationnaire.py` | 103 tests OK communiqués |
+| Pages | `routers/pages.py` | 103 tests OK communiqués |
+| Sécurité HTTP | `auth/http_security.py` | 103 tests OK communiqués après correction de structure |
+| Routes auth | Prochaine extraction | À faire |
 
-Aucun test n'est déclaré réussi par le seul fait que les fichiers aient été déplacés.
+### Anomalies préexistantes observées
+
+- `PositionCreateRequest` contient deux déclarations successives de `code_type` dans `main` comme dans la branche de refactoring. Python/Pydantic retient la dernière déclaration ; ne pas corriger dans un lot d'extraction. Créer un changement séparé si l'intention métier est clarifiée.
+- Une précédente tentative d'extraction a provoqué une indentation invalide dans `app.py`. Elle a été corrigée et la suite de 103 tests est repassée au vert. Pour éviter une répétition, toute extraction de route sera réalisée en un sous-lot limité avec contrôle des blocs complets.
+
+## 5. Protocole de chaque extraction
+
+Avant : lire le fichier entier, relever les symboles importés, endpoints, dépendances et tests concernés.  
+Pendant : déplacer sans réécrire, conserver les noms publics nécessaires, ne pas introduire de logique nouvelle.  
+Après : vérifier syntaxe/imports, comparer les routes et exécuter les tests ciblés puis la suite complète.  
+Clôture : documenter le commit et attendre le résultat local avant le lot suivant.
