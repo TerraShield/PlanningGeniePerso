@@ -50,6 +50,8 @@ function getAgentSectionCode(agent) {
   return "";
 }
 
+const adminUsers = setupAdminUsers({ adminState, escapeHtml, getAgentSectionCode, adminApiUrl, adminFetch, loadAdminData });
+
 function setCityFeedback(msg, isError = false) {
   const el = document.getElementById("admin-city-feedback");
   if (!el) return;
@@ -488,7 +490,6 @@ async function initAdminPage() {
   const sessionRoleEl = document.getElementById("admin-session-role");
 
   setupAdminTabsAndPreferences({ adminState, escapeHtml, setPrefsFeedback });
-  const adminUsers = setupAdminUsers({ adminState, escapeHtml, getAgentSectionCode, adminApiUrl, adminFetch, loadAdminData });
   adminUsers.bindUsersFilterAndPagination();
 
   const todayStr = new Date().toISOString().slice(0, 10);
