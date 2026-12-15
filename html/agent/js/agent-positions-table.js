@@ -5,7 +5,7 @@ export class PositionsTableView {
 
   parseSlotAndMotif(motifText) {
     const raw = String(motifText || "").trim();
-    const match = raw.match(/^\\[(\\d{2}:\\d{2})-(\\d{2}:\\d{2})\\]\\s*(.*)$/);
+    const match = raw.match(/^\[(\d{2}:\d{2})-(\d{2}:\d{2})\]\s*(.*)$/);
     if (!match) {
       return {
         slotLabel: "—",
