@@ -335,11 +335,20 @@ class AuthSessionContractTests(unittest.TestCase):
         self.assertEqual(login.status_code, 503)
 
     def test_login_simulation_is_unavailable_without_identity_provider(self):
-        application = create_app(
-            db_manager_override=DatabaseConnectionManager(self.db_path),
-            public_origin_override="https://127.0.0.1",
-        )
-        with patch.dict(os.environ, {"ALLOW_LOGIN_OVERRIDE": "true"}):
+        # Isolate this contract from developer-machine environment variables:
+        # APP_ENABLE_TEST_LOGIN must not implicitly install the dev provider.
+        with patch.dict(
+            os.environ,
+            {
+                "APP_ENV": "production",
+                "APP_ENABLE_TEST_LOGIN": "false",
+                "ALLOW_LOGIN_OVERRIDE": "true",
+            },
+        ):
+            application = create_app(
+                db_manager_override=DatabaseConnectionManager(self.db_path),
+                public_origin_override="https://127.0.0.1",
+            )
             with TestClient(
                 application,
                 base_url="https://127.0.0.1",
