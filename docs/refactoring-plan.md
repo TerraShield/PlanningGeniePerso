@@ -111,7 +111,7 @@ Ordre strict :
 2. [x] Extraire les routes HTML dans `routers/pages.py`.
 3. [x] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
 4. [ ] Extraire les dépendances d'authentification dans `auth/dependencies.py), uniquement après analyse des imports de tests et routeurs.
-5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences) — dashboard extrait, validation en attente.
+5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences) — dashboard et création des positions extraits, validation du lot positions en attente.
 6. [ ] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan.
 7. [ ] Relancer les 103 tests après chaque sous-lot.
 
