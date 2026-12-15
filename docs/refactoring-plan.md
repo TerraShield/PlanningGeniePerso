@@ -258,3 +258,15 @@ Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`
 - [x] Ajouter les méthodes API JavaScript de création, modification et annulation ; l'annulation transmet obligatoirement la version attendue.
 - [x] Ajouter un test HTTP vérifiant qu'une création autonome n'engendre aucune ligne dans `validations_suivi`.
 - [ ] Adapter le calendrier interactif et sa synchronisation avec le dashboard.
+
+
+**Étape B3b – calendrier interactif Agent : intégrée, recette locale à confirmer.**
+
+- [x] Reprendre le calendrier interactif de Benjamin dans notre module, sans mécanisme d'identité côté client.
+- [x] Permettre le clic sur une journée/demi-journée pour créer ou modifier une position.
+- [x] Transmettre la version courante lors des modifications et annulations.
+- [x] Actualiser le dashboard après chaque opération réussie.
+- [x] Afficher les demi-journées, lieux, motifs, légendes et badges d'absences exceptionnelles.
+- [x] Ne pas reprendre le champ `intitule` absent du modèle SQL ; le libellé du type reste l'intitulé affiché.
+- [x] Le serveur reste seul responsable de la validation des types et lieux ; la durée calculée côté navigateur n'est pas transmise.
+- [ ] Vérifier manuellement création, modification, annulation et affichage dans les tuiles du tableau de bord.
