@@ -182,3 +182,232 @@ class PositionService:
             "necessite_validation": necessite_val,
             "chevauchement_detecte": overlap_count > 0,
         }
+
+    @staticmethod
+    def _normalize_half_day(value: str, field_name: str) -> str:
+        normalized = str(value or "").strip().upper()
+        if normalized not in {"MATIN", "APRES_MIDI"}:
+            raise ValueError(f"{field_name} doit être MATIN ou APRES_MIDI.")
+        return normalized
+
+    def update_agent_position(
+        self,
+        *,
+        agent: dict,
+        id_position: int,
+        expected_version: int,
+        code_type: str,
+        date_debut: date,
+        date_fin: date,
+        demi_journee_debut: str,
+        demi_journee_fin: str,
+        motif: Optional[str],
+        emplacement: Optional[str] = None,
+    ) -> dict:
+        if date_fin < date_debut:
+            raise ValueError("La date de fin doit être supérieure ou égale à la date de début.")
+
+        start_half = self._normalize_half_day(demi_journee_debut, "La demi-journée de début")
+        end_half = self._normalize_half_day(demi_journee_fin, "La demi-journée de fin")
+        if date_debut == date_fin and start_half == "APRES_MIDI" and end_half == "MATIN":
+            raise ValueError("La demi-journée de fin doit être postérieure ou égale à celle du début.")
+
+        clean_motif = " ".join(str(motif or "").split())
+        if not clean_motif:
+            raise ValueError("Le motif est obligatoire.")
+        if len(clean_motif) > 500:
+            raise ValueError("Le motif ne peut pas dépasser 500 caractères.")
+
+        current = self.position_repo.find_owned(id_position, int(agent["id_agent"]))
+        if current is None:
+            raise LookupError("Position introuvable.")
+
+        status = str(current.get("statut_global") or "").strip().upper()
+        if status in {"ANNULE", "ANNULEE", "ANNULÉ", "ANNULÉE"}:
+            raise ValueError("Une position annulée ne peut plus être modifiée.")
+        if status not in {"EN_ATTENTE", "VALIDE", "VALIDEE", "VALIDÉ", "VALIDÉE", "REFUSE", "REFUSÉ", "REFUSEE", "REFUSÉE"}:
+            raise ValueError("Le statut actuel de cette position ne permet pas sa modification.")
+
+        tp = self.position_repo.get_active_type_by_code(code_type.strip())
+        if not tp:
+            raise LookupError("Type de position inconnu ou inactif.")
+
+        clean_place = " ".join(str(emplacement or "").split()) or None
+        if clean_place:
+            place_row = self.conn.execute(
+                """
+                SELECT libelle FROM lieux_autorises
+                WHERE COALESCE(actif, 1) = 1
+                  AND LOWER(TRIM(libelle)) = LOWER(?);
+                """,
+                (clean_place,),
+            ).fetchone()
+            if place_row is None:
+                raise ValueError("Lieu non autorisé.")
+            clean_place = place_row["libelle"]
+
+        new_status = "EN_ATTENTE" if bool(tp["necessite_validation"]) else "VALIDE"
+        new_step = 1 if new_status == "EN_ATTENTE" else 0
+        start = date_debut.isoformat()
+        end = date_fin.isoformat()
+
+        # Keep prior decisions as history; invalidate only steps still pending.
+        self.conn.execute(
+            """
+            UPDATE validations_suivi
+            SET statut_etape = 'A_REVOIR',
+                commentaire = CASE
+                    WHEN commentaire IS NULL OR TRIM(commentaire) = ''
+                    THEN 'Étape invalidée par une modification de la position.'
+                    ELSE commentaire || char(10) || 'Étape invalidée par une modification de la position.'
+                END,
+                date_decision = CURRENT_TIMESTAMP
+            WHERE id_position = ? AND statut_etape = 'EN_ATTENTE';
+            """,
+            (id_position,),
+        )
+
+        updated = self.position_repo.update_agent_position(
+            id_position=id_position,
+            expected_version=expected_version,
+            id_type_position=int(tp["id_type_position"]),
+            date_debut=start,
+            demi_journee_debut=start_half,
+            date_fin=end,
+            demi_journee_fin=end_half,
+            motif=clean_motif,
+            emplacement=clean_place,
+            statut_global=new_status,
+            etape_courante=new_step,
+            saisi_par=int(agent["id_agent"]),
+        )
+        if not updated:
+            raise ValueError("La position a été modifiée simultanément. Rechargez le planning.")
+
+        if new_status == "EN_ATTENTE":
+            self._create_validation_steps(
+                id_position=id_position,
+                requester=agent,
+                default_workflow_id=tp["id_workflow_defaut"],
+            )
+
+        overlap_count = self._record_overlaps(
+            id_agent=int(agent["id_agent"]),
+            id_position=id_position,
+            date_debut=start,
+            date_fin=end,
+        )
+
+        old_values = {
+            key: current.get(key)
+            for key in (
+                "id_type_position", "date_debut", "demi_journee_debut",
+                "date_fin", "demi_journee_fin", "motif", "emplacement",
+                "statut_global", "version",
+            )
+        }
+        new_values = {
+            "id_type_position": int(tp["id_type_position"]),
+            "code_type": tp["code_type"],
+            "date_debut": start,
+            "demi_journee_debut": start_half,
+            "date_fin": end,
+            "demi_journee_fin": end_half,
+            "motif": clean_motif,
+            "emplacement": clean_place,
+            "statut_global": new_status,
+            "version": int(current["version"]) + 1,
+        }
+        self.conn.execute(
+            """
+            INSERT INTO historique_audit (
+                id_auteur, type_action, cible_table, id_enregistrement_cible,
+                anciennes_valeurs, nouvelles_valeurs, details
+            ) VALUES (?, 'MODIF_PLANNING', 'positions_administratives', ?, ?, ?, ?);
+            """,
+            (
+                int(agent["id_agent"]),
+                id_position,
+                json.dumps(old_values, ensure_ascii=False),
+                json.dumps(new_values, ensure_ascii=False),
+                f"Modification de la position #{id_position} par son agent titulaire.",
+            ),
+        )
+
+        return {
+            "id_position": id_position,
+            "statut_global": new_status,
+            "version": int(current["version"]) + 1,
+            "necessite_validation": new_status == "EN_ATTENTE",
+            "chevauchement_detecte": overlap_count > 0,
+        }
+
+    def cancel_agent_position(
+        self, *, agent: dict, id_position: int, expected_version: int
+    ) -> dict:
+        current = self.position_repo.find_owned(id_position, int(agent["id_agent"]))
+        if current is None:
+            raise LookupError("Position introuvable.")
+
+        status = str(current.get("statut_global") or "").strip().upper()
+        if status in {"ANNULE", "ANNULEE", "ANNULÉ", "ANNULÉE"}:
+            raise ValueError("Cette position est déjà annulée.")
+        if status in {"REFUSE", "REFUSÉ", "REFUSEE", "REFUSÉE"}:
+            raise ValueError("Une position refusée ne peut pas être annulée.")
+        if status not in {"EN_ATTENTE", "VALIDE", "VALIDEE", "VALIDÉ", "VALIDÉE"}:
+            raise ValueError("Le statut actuel de cette position ne permet pas son annulation.")
+
+        updated = self.position_repo.cancel_agent_position(
+            id_position=id_position,
+            expected_version=expected_version,
+            saisi_par=int(agent["id_agent"]),
+        )
+        if not updated:
+            raise ValueError("La position a été modifiée simultanément. Rechargez le planning.")
+
+        self.conn.execute(
+            """
+            UPDATE validations_suivi
+            SET statut_etape = 'A_REVOIR',
+                commentaire = CASE
+                    WHEN commentaire IS NULL OR TRIM(commentaire) = ''
+                    THEN 'Étape invalidée par l’annulation de la position.'
+                    ELSE commentaire || char(10) || 'Étape invalidée par l’annulation de la position.'
+                END,
+                date_decision = CURRENT_TIMESTAMP
+            WHERE id_position = ? AND statut_etape = 'EN_ATTENTE';
+            """,
+            (id_position,),
+        )
+
+        old_values = {
+            key: current.get(key)
+            for key in (
+                "date_debut", "date_fin", "motif", "emplacement",
+                "statut_global", "version",
+            )
+        }
+        new_values = {
+            "statut_global": "ANNULE",
+            "version": int(current["version"]) + 1,
+        }
+        self.conn.execute(
+            """
+            INSERT INTO historique_audit (
+                id_auteur, type_action, cible_table, id_enregistrement_cible,
+                anciennes_valeurs, nouvelles_valeurs, details
+            ) VALUES (?, 'ANNULATION_POSITION', 'positions_administratives', ?, ?, ?, ?);
+            """,
+            (
+                int(agent["id_agent"]),
+                id_position,
+                json.dumps(old_values, ensure_ascii=False),
+                json.dumps(new_values, ensure_ascii=False),
+                f"Annulation de la position #{id_position} par son agent titulaire.",
+            ),
+        )
+        return {
+            "id_position": id_position,
+            "statut_global": "ANNULE",
+            "version": int(current["version"]) + 1,
+        }
