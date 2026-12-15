@@ -83,6 +83,7 @@ def build_agent_dashboard_router() -> APIRouter:
                 for r in cur.execute(
                     """
                     SELECT p.id_position,
+                           p.version,
                            p.id_agent,
                            p.id_type_position,
                            tp.code_type,
@@ -134,6 +135,7 @@ def build_agent_dashboard_router() -> APIRouter:
                 for r in cur.execute(
                     """
                     SELECT p.id_position,
+                           p.version,
                            p.id_type_position,
                            tp.code_type,
                            tp.libelle,
@@ -182,6 +184,7 @@ def build_agent_dashboard_router() -> APIRouter:
                 for r in cur.execute(
                     """
                     SELECT p.id_position,
+                           p.version,
                            p.id_agent,
                            p.id_type_position,
                            tp.code_type,
