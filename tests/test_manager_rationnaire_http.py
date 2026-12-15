@@ -186,7 +186,7 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
             page = client.get("/dashboard/manager")
             sidebar = client.get("/html/manager/partials/sidebar.html")
             app_script = client.get("/html/manager/js/manager-app.js?v=3")
-            views_script = client.get("/html/manager/js/manager-views.js?v=2")
+            views_script = client.get("/html/manager/js/manager-views.js?v=3")
 
         self.assertEqual(page.status_code, 200)
         center_start = page.text.index('<div id="mgr-center-tiles"')
