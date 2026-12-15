@@ -185,7 +185,7 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
             self.assertEqual(login.status_code, 200)
             page = client.get("/dashboard/manager")
             sidebar = client.get("/html/manager/partials/sidebar.html")
-            app_script = client.get("/html/manager/js/manager-app.js?v=2")
+            app_script = client.get("/html/manager/js/manager-app.js?v=3")
             views_script = client.get("/html/manager/js/manager-views.js?v=2")
 
         self.assertEqual(page.status_code, 200)
