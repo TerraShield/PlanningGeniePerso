@@ -263,7 +263,7 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
             decoded = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise HTTPException(status_code=400, detail="Le fichier CSV doit être encodé en UTF-8.")
-        sample = "\\n".join(decoded.splitlines()[:10])
+        sample = "\n".join(decoded.splitlines()[:10])
         delimiter = ";" if sample.count(";") >= sample.count(",") else ","
         reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
         if not reader.fieldnames:
