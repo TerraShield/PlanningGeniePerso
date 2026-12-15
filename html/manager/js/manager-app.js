@@ -381,6 +381,29 @@ async function init() {
     if (dateStart) dateStart.value = today;
     if (dateEnd) dateEnd.value = today;
     await loadSession();
+    for (const format of ["csv", "xlsx"]) {
+      document.getElementById(`btn-manager-spa-${format}`)?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        const status = document.getElementById("manager-spa-feedback");
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/manager/spa/export?format=${format}`, { credentials: "same-origin", cache: "no-store" });
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.detail || `Erreur HTTP ${response.status}`);
+          }
+          const url = URL.createObjectURL(await response.blob());
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `planning-spa.${format}`;
+          link.click();
+          URL.revokeObjectURL(url);
+          if (status) { status.textContent = "Export SPA téléchargé."; status.className = "text-[11px] min-h-[1rem] text-emerald-700"; }
+        } catch (error) {
+          if (status) { status.textContent = error.message; status.className = "text-[11px] min-h-[1rem] text-rose-700"; }
+        } finally { button.disabled = false; }
+      });
+    }
     bindEvents();
     await loadDashboard();
   } catch (error) {

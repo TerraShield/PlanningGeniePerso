@@ -1,4 +1,32 @@
 export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) {
+  function bindExportAgentsCsv() {
+    const button = document.getElementById("btn-export-csv");
+    if (!button) return;
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      const originalText = button.textContent;
+      button.textContent = "Export en cours...";
+      try {
+        const response = await adminFetch(adminApiUrl("/api/admin/agents/export-csv"));
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.detail || `Erreur export CSV (${response.status}).`);
+        }
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "agents-planninggenie.csv";
+        link.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        alert(`Erreur pendant l'export des agents : ${error.message}`);
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    });
+  }
+
   function bindImportAgentsCsv() {
     const btnImport = document.getElementById("btn-import-csv");
     if (!btnImport) return;
@@ -68,5 +96,5 @@ export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) 
     });
   }
 
-  return { bindImportAgentsCsv };
+  return { bindImportAgentsCsv, bindExportAgentsCsv };
 }

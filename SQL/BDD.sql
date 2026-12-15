@@ -33,7 +33,7 @@ INSERT OR IGNORE INTO grades (code_grade, libelle, categorie, ordre_hierarchique
     ('ADC', 'Adjudant-chef', 'SOUS_OFFICIER', 70), ('MAJ', 'Major', 'SOUS_OFFICIER', 80),
     ('ASP', 'Aspirant', 'OFFICIER', 90), ('SLT', 'Sous-lieutenant', 'OFFICIER', 100),
     ('LTN', 'Lieutenant', 'OFFICIER', 110), ('CNE', 'Capitaine', 'OFFICIER', 120),
-    ('CDT', 'Commandant', 'OFFICIER', 130), ('LCL', 'Lieutenant-colonel', 'OFFICIER', 140),
+    ('CBA', 'Chef de bataillon', 'OFFICIER', 125), ('CDT', 'Commandant', 'OFFICIER', 130), ('LCL', 'Lieutenant-colonel', 'OFFICIER', 140),
     ('COL', 'Colonel', 'OFFICIER', 150), ('GBR', 'Général de brigade', 'OFFICIER', 160),
     ('CIVIL', 'Personnel civil', 'CIVIL', 0);
 

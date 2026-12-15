@@ -317,3 +317,43 @@ Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-a
 - [x] Tests ciblés : 8 OK ; suite complète : 119 OK.
 
 Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`, `docs/CODEX_HANDOFF.md`.
+
+### Lot CSV, SPA et effectif rationnaire — en cours
+
+**Plan de travail :**
+
+1. [x] Examiner les classeurs SPA et effectif rationnaire, leurs onglets, cellules surlignées, formules et consignes.
+2. [x] Cartographier les contrôles d'import/export actuels et leurs autorisations.
+3. [x] Raccorder l'export CSV des agents au même contrat que l'import existant, avec accès Admin et test d'aller-retour.
+4. [x] Confirmer le contrat SPA : rapprochement exact nom/prénom, import atomique Admin, positions VALIDÉES/EN_ATTENTE non terminées, sans création ni désactivation d'agents.
+5. [ ] Implémenter les imports/exports CSV et XLSX du rationnaire selon les règles confirmées, avec tests.
+6. [ ] Exécuter les tests ciblés puis la suite complète après le lot rationnaire ; documenter les limites et le résultat.
+
+**Constats vérifiés :**
+
+- L'import CSV des agents existe et exige `login_windows`, `nom` et `prenom` ; le grade est optionnel. Le bouton d'export Admin était sans gestionnaire et son libellé indiquait à tort « Plannings ».
+- Le CSV agents exporté reprend désormais les champs importables et permet un aller-retour testé.
+- Décisions utilisateur : CSV et XLSX sont requis pour SPA et rationnaire ; les sorties XLSX conservent les modèles fournis. Le rationnaire couvre les deux semaines consécutives à partir du lundi suivant et applique la règle repas actuelle à chacun des 14 créneaux, avec une exclusion non-mangeant valable toute la journée.
+- Décisions utilisateur : le SPA exporté par Admin inclut tous les agents actifs ; celui du Manager se limite à son équipe ; les réservistes non identifiables sont omis. Les catégories par grade doivent rester facilement modifiables. Les en-têtes jaunes utilisent `DGF-CDT G7` et le code section/service du périmètre, avec date/semaine calculées.
+- Décision utilisateur : un champ CSV d'agent vide conserve la valeur existante ; une nouvelle ligne sans rôle crée un rôle AGENT, sans service ni responsable N+1.
+- Le CSV agent applique maintenant ces valeurs par défaut/conservation ; un test couvre le rôle par défaut et la conservation des champs optionnels.
+- Les deux fichiers fournis sont des classeurs `.xlsx`, pas des `.csv`. Le CSV ne peut conserver les couleurs jaunes, fusions, formules ni plusieurs onglets.
+- Le modèle effectif rationnaire a les feuilles S44 et S45, les colonnes Midi/Soir sur sept jours, des lignes agents et des totaux par repas. Le calcul actuel ne fournit que des totaux individuels du lundi au vendredi à midi.
+- Le SPA contient une liste militaire/civile et des colonnes de périodes d'absence. Ses consignes indiquent que seul le service RH modifie les catégories, grades et lignes. Il ne contient pas `login_windows`, le service applicatif ou le responsable N+1 requis pour créer un compte dans PlanningGénie.
+- Les cellules jaunes visibles sont des zones d'en-tête (division/date/semaine/organisation pour l'effectif ; titre SPA et catégorie OFF pour le SPA). Les consignes sont du texte intégré aux cellules ; aucun commentaire de cellule n'est présent.
+- Le cahier des charges confirme l'import des agents en CSV, l'export des plannings, le paramétrage Admin des règles de calcul rationnaire et la conservation de l'historique.
+
+**SPA — implémenté, tests ciblés passants (13 tests).**
+
+- [x] Ajouter les exports Admin tous agents actifs et Manager équipe directe en CSV et XLSX.
+- [x] Ajouter un import Admin CSV/XLSX atomique : rapprochement nom/prénom actif exact (insensible à la casse/accents), refus si absent/ambigu, aucune création/désactivation d'agent.
+- [x] Mettre à jour le grade et créer ou mettre à jour les positions CONGE, STAGE, MISSION, ABSENCE/ABS_EXCEP ; conserver le statut d'une position existante, créer une nouvelle position importée en VALIDE et écrire l'audit.
+- [x] Exporter uniquement les positions VALIDÉES et EN_ATTENTE non terminées ; laisser les catégories non mappées vides ; préserver le modèle et les consignes SPA.
+- [x] Paramétrer dans l'Admin la correspondance catégorie de grade vers OFF/S-OFF/EVAT/CIVIL.
+- [x] Nettoyer le modèle embarqué des valeurs d'exemple et métadonnées personnelles ; ajouter le grade CBA du modèle par migration.
+- [x] Tester import/export CSV et XLSX, aller-retour, agrandissement du tableau, périmètres, configuration Admin et rejet atomique d'un agent absent.
+
+**Décisions rationnaire déjà confirmées, implémentation encore à faire :** deux semaines à compter du lundi prochain, même règle de repas sur les 14 créneaux, exclusion non-mangeant valable toute la journée ; CSV combiné avec la semaine identifiée ; import limité aux agents existants et rejet atomique des valeurs Midi/Soir contradictoires. Les règles de comptage doivent être configurables dans l'Admin.
+
+
+**Validation finale du lot agents/SPA (15 décembre 2026) :** `python -m unittest discover -s tests -v` — 142 tests OK. Contrôle syntaxique `node --check` sur `admin-spa.js`, `admin-app.js`, `admin-csv-import.js` et `manager-app.js` — OK. Kit de données fictives et lanceur isolé versionnés sous `tests/fixtures/import_export_kit/`. Les imports/exports fichier du rationnaire restent hors de ce lot et non implémentés.

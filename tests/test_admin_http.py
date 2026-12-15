@@ -131,7 +131,7 @@ class AdminHttpTests(unittest.TestCase):
             self.login(client)
             response = client.post(
                 "/api/admin/agents/import-csv",
-                files={"file": ("agents.csv", "login_windows;nom;prenom;role;grade\nnew.agent;Nouveau;Test;AGENT;CPL\n", "text/csv")},
+                files={"file": ("agents.csv", "login_windows;nom;prenom;grade\nnew.agent;Nouveau;Test;CPL\n", "text/csv")},
                 headers=self.csrf(client),
             )
         self.assertEqual(response.status_code, 200, response.text)
@@ -143,6 +143,38 @@ class AdminHttpTests(unittest.TestCase):
             self.assertEqual(conn.execute(
                 "SELECT g.code_grade FROM agents a JOIN grades g ON g.id_grade=a.id_grade WHERE a.login_windows='new.agent'"
             ).fetchone()[0], "CPL")
+            self.assertEqual(conn.execute(
+                "SELECT r.code_role FROM agents a JOIN roles r ON r.id_role=a.id_role WHERE a.login_windows='new.agent'"
+            ).fetchone()[0], "AGENT")
+
+    def test_agent_csv_import_keeps_existing_values_when_optional_fields_are_blank(self):
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            service_id = conn.execute(
+                "INSERT INTO services(nom_service,code_section) VALUES('Service Test','ST')"
+            ).lastrowid
+            grade_id = conn.execute(
+                "SELECT id_grade FROM grades WHERE code_grade='CPL'"
+            ).fetchone()[0]
+            conn.execute(
+                "UPDATE agents SET id_service=?,id_grade=?,actif=0 WHERE id_agent=?",
+                (service_id, grade_id, self.agent_id),
+            )
+            conn.commit()
+
+        with self.client("admin.http") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/agents/import-csv",
+                files={"file": ("agents.csv", "login_windows;nom;prenom;role;service;grade;actif\nagent.http;Agent;Test;;;;\n", "text/csv")},
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            row = conn.execute(
+                "SELECT id_role,id_service,id_grade,actif FROM agents WHERE id_agent=?",
+                (self.agent_id,),
+            ).fetchone()
+            self.assertEqual(row, (self.agent_role, service_id, grade_id, 0))
 
     def test_admin_csv_import_rejects_unknown_service_without_partial_write(self):
         with self.client("admin.http") as client:
@@ -157,6 +189,29 @@ class AdminHttpTests(unittest.TestCase):
             self.assertEqual(conn.execute(
                 "SELECT COUNT(*) FROM agents WHERE login_windows='new.agent'"
             ).fetchone()[0], 0)
+
+    def test_agent_csv_export_round_trips_through_the_importer(self):
+        with self.client("admin.http") as client:
+            self.login(client)
+            exported = client.get("/api/admin/agents/export-csv")
+            self.assertEqual(exported.status_code, 200)
+            self.assertIn("attachment; filename=\"agents-planninggenie.csv\"", exported.headers["content-disposition"])
+            csv_text = exported.content.decode("utf-8-sig")
+            self.assertTrue(csv_text.startswith("login_windows;nom;prenom;matricule;email;grade;"))
+            imported = client.post(
+                "/api/admin/agents/import-csv",
+                files={"file": ("agents.csv", csv_text, "text/csv")},
+                headers=self.csrf(client),
+            )
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(imported.json()["created"], 0)
+        self.assertEqual(imported.json()["updated"], 2)
+
+    def test_agent_csv_export_requires_admin_permission(self):
+        with self.client("agent.http") as client:
+            self.login(client)
+            response = client.get("/api/admin/agents/export-csv")
+        self.assertEqual(response.status_code, 403)
 
     def test_admin_can_change_agent_role(self):
         with self.client("admin.http") as client:

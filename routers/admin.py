@@ -8,6 +8,7 @@ from routers.admin_common import (ForcePosition, PlaceCreate, PlaceUpdate, RoleU
 from routers.admin_places import build_admin_places_router
 from routers.admin_agents import build_admin_agents_router
 from routers.admin_positions import build_admin_positions_router
+from routers.spa_exchange import build_admin_spa_router
 
 from db.connection import DatabaseConnectionManager
 from services.admin_csv import apply_agent_import, parse_agent_csv, stage_agent_import
@@ -23,6 +24,9 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
         get_db_manager=get_db_manager, get_current_agent=get_current_agent
     ))
     router.include_router(build_admin_positions_router(
+        get_db_manager=get_db_manager, get_current_agent=get_current_agent
+    ))
+    router.include_router(build_admin_spa_router(
         get_db_manager=get_db_manager, get_current_agent=get_current_agent
     ))
 

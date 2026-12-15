@@ -3,14 +3,26 @@
 import sqlite3
 from typing import Callable
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from db.connection import DatabaseConnectionManager
 from routers.admin_common import RoleUpdate, _audit, _require_admin
+from services.admin_csv import build_agent_csv
 
 
 def build_admin_agents_router(*, get_db_manager: Callable, get_current_agent: Callable) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/api/admin/agents/export-csv")
+    def export_agents_csv(agent: dict = Depends(get_current_agent),
+                          db: DatabaseConnectionManager = Depends(get_db_manager)):
+        with db.connect() as conn:
+            _require_admin(conn, agent)
+            return Response(
+                content=build_agent_csv(conn),
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="agents-planninggenie.csv"'},
+            )
 
     @router.patch("/api/admin/agents/{id_agent}/role")
     def update_agent_role(id_agent: int, payload: RoleUpdate,

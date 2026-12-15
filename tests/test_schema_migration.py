@@ -91,7 +91,7 @@ class SchemaMigrationTests(unittest.TestCase):
             }
             self.assertEqual(
                 versions,
-                {MIGRATION_VERSION, "0002_add_meal_exclusions_and_places", "0003_seed_default_places", "0004_add_agent_grades"},
+                {MIGRATION_VERSION, "0002_add_meal_exclusions_and_places", "0003_seed_default_places", "0004_add_agent_grades", "0005_add_spa_grade_cba"},
             )
 
     def test_migration_is_idempotent(self):

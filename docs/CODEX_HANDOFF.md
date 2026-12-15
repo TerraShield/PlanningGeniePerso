@@ -40,7 +40,7 @@ Le travail doit rester incrémental, réversible, couvert par des tests et valid
 - Ne jamais prétendre avoir exécuté les tests sur le PC de l'utilisateur. Rapporter exactement les commandes et résultats réellement exécutés.
 - Après chaque lot : résumer fichiers/changements, expliquer les décisions, demander/attendre les tests locaux, puis seulement poursuivre après validation.
 - Mettre à jour docs/refactoring-plan.md à chaque lot.
-- Export/import a été reporté entièrement par l'utilisateur : ne pas commencer ce chantier avant demande explicite.
+- Le chantier import/export a été explicitement relancé par l'utilisateur. L'export CSV des agents et les imports/exports SPA CSV/XLSX sont implémentés ; les imports/exports fichiers du rationnaire restent à faire.
 
 ## 4. Architecture à préserver
 
@@ -233,6 +233,13 @@ Ne pas considérer un lot ultérieur validé simplement parce qu'un ancien total
 
 ## 11. Prochaines étapes
 
+### Import / export CSV et XLSX — état au 15 décembre 2026
+- Export/import CSV des agents : export Admin implémenté et aller-retour testé ; champs optionnels vides conservés pour les agents existants et rôle AGENT par défaut pour les nouveaux.
+- SPA CSV/XLSX : import atomique Admin, exports Admin et Manager, paramètres de mapping grade, migration CBA et modèle SPA assaini implémentés.
+- Suite complète après ces changements : 142 tests OK avec `python -m unittest discover -s tests -v`. Syntaxe des scripts JS modifiés vérifiée par `node --check`.
+- Kit de recette fictif versionné dans `tests/fixtures/import_export_kit/` ; il comprend une base SQLite isolée et des fichiers CSV/XLSX valides et invalides.
+- Import/export fichier du rationnaire non implémentés ; garder ce lot dans les prochaines étapes.
+
 M1, M2, M3, M4 et le tableau Secrétariat sont intégrés dans la branche locale. Les suites automatisées passent ; recette visuelle M4/Secrétariat non réalisée dans cet environnement.
 
 M4 applique la décision métier : annuler logiquement les positions actives chevauchantes, conserver les lignes et décisions de validation, passer les étapes en attente à A_REVOIR, puis créer les positions groupées. Une recette navigateur M4 reste à faire.
@@ -252,4 +259,4 @@ Le plan directeur docs/refactoring-plan.md reste la feuille de route opérationn
 
 ## 13. Prompt de démarrage conseillé pour Codex
 
-Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. La branche de travail contient M1–M4 et le tableau Secrétariat Benjamin adapté à la session serveur. Dernière suite complète : 126 tests OK. Contrôle les imports/contrats puis, si rien ne bloque, réalise le merge local autorisé vers `main` ; ne pousse pas sans demande explicite. Protège les fichiers non suivis et documente que la recette visuelle est bloquée dans l'environnement navigateur local.
+Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. La branche main contient M1–M4, le tableau Secrétariat adapté, l'export CSV agents et les imports/exports SPA CSV/XLSX. Le rationnaire fichier reste à implémenter. Dernière suite complète : 142 tests OK après le lot SPA/agents. Protège les modifications et fichiers non suivis ; ne pousse pas sans demande explicite.

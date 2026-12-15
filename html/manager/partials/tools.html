@@ -1,6 +1,15 @@
 <aside id="mgr-right-col" class="space-y-4">
   <h3 id="mgr-right-title" class="text-base font-bold text-slate-800">Outils de gestion</h3>
   <div id="mgr-right-tiles" class="space-y-4">
+    <section id="section-spa-export" data-tile-id="spa_export_tool" class="bg-white border border-marianne-border rounded p-4 space-y-3">
+      <h4 class="text-sm font-bold text-slate-800">Export SPA de l'équipe</h4>
+      <p class="text-xs text-slate-600">Exporter les agents actifs de votre équipe et leurs positions en cours ou à venir.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-manager-spa-csv" type="button" class="rounded border border-indigo-300 px-2 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-50">Télécharger CSV</button>
+        <button id="btn-manager-spa-xlsx" type="button" class="rounded bg-indigo-700 px-2 py-2 text-xs font-semibold text-white hover:bg-indigo-800">Télécharger XLSX</button>
+      </div>
+      <p id="manager-spa-feedback" role="status" class="text-[11px] min-h-[1rem]"></p>
+    </section>
     <section id="section-delegation" data-tile-id="delegation_tool" class="bg-white border border-marianne-border rounded p-4 space-y-3">
       <h4 class="text-sm font-bold text-slate-800">Suppléances</h4>
       <p class="text-xs text-slate-600">Créer, consulter et clôturer les délégations de validation et de planning.</p>

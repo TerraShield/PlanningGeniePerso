@@ -11,6 +11,35 @@ import unicodedata
 import sqlite3
 
 
+def build_agent_csv(conn: sqlite3.Connection) -> str:
+    """Serialize every agent in the same semicolon-delimited contract accepted by import."""
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        """SELECT a.login_windows, a.nom, a.prenom, a.matricule, a.email,
+                  g.code_grade AS grade, r.code_role, s.nom_service AS service,
+                  s.code_section,
+                  n1.login_windows AS responsable_n1, COALESCE(a.actif, 1) AS actif
+           FROM agents a
+           LEFT JOIN grades g ON g.id_grade = a.id_grade
+           LEFT JOIN roles r ON r.id_role = a.id_role
+           LEFT JOIN services s ON s.id_service = a.id_service
+           LEFT JOIN agents n1 ON n1.id_agent = a.id_responsable_n1
+           ORDER BY LOWER(a.nom), LOWER(a.prenom), a.id_agent"""
+    ).fetchall()
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, delimiter=";", lineterminator="\r\n")
+    writer.writerow((
+        "login_windows", "nom", "prenom", "matricule", "email", "grade",
+        "code_role", "service", "code_section", "responsable_n1", "actif",
+    ))
+    for row in rows:
+        writer.writerow([row[key] if row[key] is not None else "" for key in (
+            "login_windows", "nom", "prenom", "matricule", "email", "grade",
+            "code_role", "service", "code_section", "responsable_n1", "actif",
+        )])
+    return "\ufeff" + output.getvalue()
+
+
 def normalize_csv_value(value):
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(ch for ch in value if not unicodedata.combining(ch))
@@ -98,12 +127,12 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
         seen_logins.add(key)
 
         role_raw = row.get("code_role") or row.get("role") or row.get("profil") or row.get("id_role") or ""
-        role_id = roles.get(norm(role_raw)) if role_raw else default_role
-        if role_id is None:
+        role_id = roles.get(norm(role_raw)) if role_raw else None
+        if role_raw and role_id is None:
             errors.append(f"Ligne {line_no} : rôle inconnu ({role_raw}).")
             continue
 
-        service_raw = row.get("code_section") or row.get("section") or row.get("service") or row.get("id_service") or ""
+        service_raw = row.get("service") or row.get("code_section") or row.get("section") or row.get("id_service") or ""
         service_id = services.get(norm(service_raw)) if service_raw else None
         if service_raw and service_id is None:
             errors.append(f"Ligne {line_no} : service/section inconnu ({service_raw}).")
@@ -121,8 +150,11 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
             errors.append(f"Ligne {line_no} : grade inconnu ({grade_raw}).")
             continue
 
-        actif_raw = norm(row.get("actif") or "1")
-        actif = 0 if actif_raw in {"0", "false", "non", "inactif"} else 1
+        actif_value = row.get("actif", "")
+        actif_raw = norm(actif_value)
+        actif = None if not actif_value.strip() else (
+            0 if actif_raw in {"0", "false", "non", "inactif"} else 1
+        )
         staged.append({
             "login": login,
             "nom": nom,
@@ -134,6 +166,7 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
             "n1_id": n1_id,
             "actif": actif,
             "grade_id": grade_id,
+            "default_role_id": default_role,
         })
 
     return staged, errors
@@ -161,9 +194,15 @@ def apply_agent_import(
         if existing:
             conn.execute(
                 """UPDATE agents SET matricule=COALESCE(?,matricule), nom=?, prenom=?,
-                   email=COALESCE(?,email), id_grade=COALESCE(?,id_grade), id_role=?, id_service=?, id_responsable_n1=?,
-                   actif=? WHERE id_agent=?""",
-                (values[0], values[1], values[2], values[3], row["grade_id"], *values[4:], int(existing["id_agent"])),
+                   email=COALESCE(?,email), id_grade=COALESCE(?,id_grade),
+                   id_role=COALESCE(?,id_role), id_service=COALESCE(?,id_service),
+                   id_responsable_n1=COALESCE(?,id_responsable_n1),
+                   actif=COALESCE(?,actif) WHERE id_agent=?""",
+                (
+                    values[0], values[1], values[2], values[3], row["grade_id"],
+                    row["role_id"], row["service_id"], row["n1_id"], row["actif"],
+                    int(existing["id_agent"]),
+                ),
             )
             updated += 1
         else:
@@ -174,7 +213,8 @@ def apply_agent_import(
                    VALUES (?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
                 (
                     row["matricule"], row["login"], row["nom"], row["prenom"],
-                    row["email"], row["grade_id"], row["role_id"], row["service_id"], row["n1_id"], row["actif"],
+                    row["email"], row["grade_id"], row["role_id"] or row["default_role_id"],
+                    row["service_id"], row["n1_id"], row["actif"] if row["actif"] is not None else 1,
                 ),
             )
             created += 1
