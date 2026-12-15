@@ -116,11 +116,12 @@ Ordre strict :
 7. [x] Relancer les 103 tests après chaque sous-lot ; les lots 2.6, 2.7 et 2.8 ont été confirmés OK par l'utilisateur.
 
 ### Lot 3 – Manager
-1. [ ] Séparer les modèles HTTP si leur réutilisation/cohésion le justifie.
-2. [ ] Séparer lectures dashboard et mutations planning.
-3. [ ] Distinguer services métier des requêtes SQL.
-4. [ ] Préserver `manager_access.py`, l'audit et les transactions.
-5. [ ] Tester les scopes et permissions avant/après.
+1. [x] Cartographier les endpoints, modèles, dépendances, droits et tests.
+2. [x] Extraire les lectures dashboard et lieux dans `routers/manager_dashboard.py`, en conservant la factory publique `build_manager_router()`.
+3. [ ] Extraire les décisions de validation dans un routeur dédié.
+4. [ ] Extraire les mutations planning dans un routeur dédié, puis isoler les cas d'usage SQL/métier si justifié.
+5. [ ] Préserver `manager_access.py`, l'audit et les transactions.
+6. [ ] Tester les scopes et permissions avant/après.
 
 ### Lot 4 – Admin
 1. [ ] Cartographier les endpoints et dépendances CSV.
@@ -156,7 +157,8 @@ Ordre strict :
 | Création positions Agent | `routers/agent_positions.py` ; modèle réexporté depuis `app.py` | 103 tests OK communiqués |
 | Repas Agent | `routers/agent_meals.py` ; lecture et déclaration/retrait non-mangeant, modèle réexporté | 103 tests OK communiqués |
 | Préférences Agent | `routers/agent_preferences.py` ; PATCH/DELETE couleurs, modèle réexporté | 103 tests OK communiqués |
-| Nettoyage composition root | `app.py` réduit à 225 lignes ; imports inutilisés et routeur vide supprimés | Tests locaux à exécuter |
+| Nettoyage composition root | `app.py` réduit à 225 lignes ; imports inutilisés et routeur vide supprimés | 103 tests OK communiqués |
+| Manager – lectures | `routers/manager_dashboard.py` ; dashboard + lieux extraits, `build_manager_router()` conserve l'assemblage public | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
