@@ -212,6 +212,11 @@ class PositionService:
         tp = self.position_repo.get_active_type_by_code(str(code_type or "").strip())
         if not tp:
             raise LookupError("Type de position inconnu ou inactif.")
+        type_marker = f"{tp.get('code_type', '')} {tp.get('categorie', '')}".upper()
+        if "EXCEP" in type_marker:
+            raise ValueError(
+                "Les absences exceptionnelles doivent être saisies dans l'onglet Mes demandes."
+            )
 
         clean_place = " ".join(str(emplacement or "").split()) or None
         if clean_place:
