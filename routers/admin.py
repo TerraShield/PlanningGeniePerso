@@ -1,6 +1,7 @@
 """Administration API adapted to the application's session and database architecture."""
 import json
 import sqlite3
+from datetime import date
 from typing import Callable, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
