@@ -2,13 +2,21 @@
 
 import sqlite3
 from datetime import date, timedelta
-from typing import Callable
+from typing import Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from db.connection import DatabaseConnectionManager
 from services.manager_rationnaire import _build_rationnaire_forecast
-from services.manager_access import ManagerAccessError, resolve_manager_access
+from services.manager_access import (
+    ManagerAccessError,
+    require_manager_permission,
+    resolve_manager_access,
+)
+
+
+def _raise_http_access_error(exc: ManagerAccessError) -> None:
+    raise HTTPException(status_code=exc.status_code, detail=exc.detail)
 
 
 def build_manager_dashboard_router(
