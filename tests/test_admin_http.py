@@ -69,6 +69,15 @@ class AdminHttpTests(unittest.TestCase):
     def csrf(client):
         return {"X-CSRF-Token": client.cookies.get("planning_genie_csrf")}
 
+    def test_admin_page_and_script_are_served(self):
+        with self.client("admin.http") as client:
+            page = client.get("/admin")
+            script = client.get("/html/admin/js/admin-app.js")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("admin-app.js", page.text)
+        self.assertEqual(script.status_code, 200)
+        self.assertNotIn("as_login", script.text)
+
     def test_admin_dashboard_requires_admin_permission(self):
         with self.client("agent.http") as client:
             self.login(client)
