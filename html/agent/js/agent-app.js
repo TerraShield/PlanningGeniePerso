@@ -1,4 +1,4 @@
-import { AgentApiClient } from "./agent-api.js?v=9";
+import { AgentApiClient } from "./agent-api.js?v=10";
 import { MonthCalendarView } from "./agent-calendar.js?v=10";
 import { PositionFormController } from "./agent-form.js?v=6";
 import { PositionsTableView } from "./agent-positions-table.js?v=6";
@@ -186,6 +186,39 @@ function bindRepasControls() {
   });
 }
 
+async function updateManagerSwitchButton() {
+  const button = document.getElementById("btn-switch-manager");
+  if (!button) return;
+
+  // L'API Manager résout elle-même les droits et la suppléance depuis la session.
+  // Aucun identifiant transmis par le navigateur ne peut usurper un autre compte.
+  try {
+    const response = await fetch("/api/manager/dashboard", {
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      button.classList.add("hidden");
+      return;
+    }
+
+    const data = await response.json();
+    if (!data.permissions?.validation && !data.permissions?.planning) {
+      button.classList.add("hidden");
+      return;
+    }
+
+    const delegation = data.suppleance_en_cours;
+    button.textContent = delegation
+      ? "Espace Manager (Suppléance)"
+      : "Espace Manager";
+    button.href = "/manager";
+    button.classList.remove("hidden");
+  } catch {
+    button.classList.add("hidden");
+  }
+}
+
 function bindColorSettings(data) {
   calendarView.renderColorSettings(
     "settings-colors-list",
@@ -277,6 +310,7 @@ async function loadDashboard() {
     "Aucun";
 
   setText("agent-identity", `${fullName} (${u.login_windows}) — ${roleLabel}`);
+  await updateManagerSwitchButton();
 
   // Tile Affectation & Identité
   setText("tile-nom-complet", fullName);
