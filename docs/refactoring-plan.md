@@ -150,7 +150,8 @@ Ordre strict :
 | Rationnaire | `services/manager_rationnaire.py` | 103 tests OK communiqués |
 | Pages | `routers/pages.py` | 103 tests OK communiqués |
 | Sécurité HTTP | `auth/http_security.py` | 103 tests OK communiqués après correction de structure |
-| Routes auth | `routers/auth.py` via `build_auth_router(...)` ; quatre endpoints déplacés, dépendances injectées depuis `create_app()` | Tests locaux à exécuter |
+| Routes auth | `routers/auth.py` via `build_auth_router(...)` ; quatre endpoints déplacés, dépendances injectées depuis `create_app()` | 103 tests OK communiqués |
+| Dépendances auth | `auth/dependencies.py` ; `app.py` réimporte les fonctions pour préserver les imports historiques des tests | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
