@@ -229,3 +229,19 @@ Clôture : documenter le commit et attendre le résultat local avant le lot suiv
 Fichiers concernés : `repositories/position_repository.py`, `services/position_service.py`, `tests/test_position_transactions.py`.
 
 **Périmètre non encore réalisé :** endpoints HTTP Agent, adaptation du calendrier JavaScript/HTML, notifications et recette navigateur. Aucun changement de schéma SQL.
+
+
+**Étape B2 – endpoints HTTP Agent : implémentée, tests locaux à confirmer.**
+
+- [x] Ajouter `PATCH /api/agent/planning/position/{id_position}` avec version obligatoire et validation du payload.
+- [x] Ajouter `DELETE /api/agent/planning/position/{id_position}?version=...` pour l'annulation logique.
+- [x] Utiliser exclusivement l'agent issu de la session serveur ; aucune identité transmise par le navigateur.
+- [x] Exécuter les mutations dans `connect(immediate=True)` et laisser le middleware existant appliquer Origin/CSRF.
+- [x] Retourner 404 si la position n'appartient pas à l'agent, 400 pour les règles métier et 409 en cas de concurrence.
+- [x] Exposer `version` dans les données de planning Agent pour permettre le contrôle optimiste côté client.
+- [x] Ajouter des tests HTTP couvrant modification, annulation, CSRF et propriété.
+- [ ] Exécuter les tests ciblés puis la suite complète ; résultat à communiquer par l'utilisateur.
+
+Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`, `tests/test_agent_positions_http.py`.
+
+**Périmètre non encore réalisé :** adaptation du calendrier JavaScript/HTML et recette navigateur. Le frontend ne doit pas encore appeler ces routes avant intégration du lot B3.
