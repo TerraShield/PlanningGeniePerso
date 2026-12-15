@@ -181,9 +181,9 @@ Tests utilisateur confirmés à 110 OK, puis lots suivants ont fait monter le to
 - Modification rapide Benjamin jugée risquée : suppression complète de positions validées sur la période, raccourcissement de chevauchements puis création de nouvelles positions validées, avec perte possible de l'historique individuel. Ne pas l'intégrer sans redéfinir le comportement métier et les règles de conservation.
 
 ### Plan Manager
-- M1 KPI agents présents aujourd'hui.
-- M2 enrichir l'édition interactive du planning.
-- M3 suppléances : déjà couvertes par notre version, audit/conservation.
+- M1 KPI agents présents aujourd'hui : implémenté, recette visuelle confirmée.
+- M2 édition interactive : création depuis case vide et annulation logique implémentées, tests et recette confirmés.
+- M3 suppléances : audit de conservation terminé ; comportement existant conservé et tests de clôture/historique ajoutés.
 - M4 modification rapide planning : à recadrer pour éviter suppression silencieuse/perte d'historique.
 - M5 harmonisation écrans Manager.
 
@@ -200,8 +200,8 @@ Implémenté sur refactor/architecture-maintainability.
 - Tests HTTP couvrent positions multiples, présent/stage/mission, refusé/annulé, périmètre d'équipe et suppléance.
 - Fichiers : routers/manager_dashboard.py, html/manager/partials/kpis.html, html/manager/js/manager-views.js, html/manager/js/manager-app.js, html/manager/manager.html, tests/test_manager_rationnaire_http.py, docs/refactoring-plan.md.
 - Commits notables : c2f6876f641bc68bdc8c7f6bdf8e0e612c809443, 1cd03a7e7bd84447cce0b5260366832ce946e4c0, 3b8a8ffd32ff58d4ada6eae7d59464f37efc2fdd, 37cae6860934af3bc16335d6c8f03f574e680d03, 2d4411d73ec3d8efdccaa2d9aff510e50dbd6032, c855568998e86b898e5e9be3ec24699f4a58825b, b1aca432c88d047c7ec460079ee797631925b328 plus commits de tests.
-- L'utilisateur vient de communiquer : Ran 113 tests ... OK. Les 113 tests sont donc actuellement confirmés OK après M1.
-- Vérification visuelle navigateur du KPI M1 reste à faire/à confirmer : ratio affiché correctement, cohérence du nombre et comportement en suppléance.
+- Suite complète après M1 communiquée par l'utilisateur : 113 tests OK.
+- Recette visuelle M1 confirmée par l'utilisateur : ratio et carte corrects.
 
 ## 9. État de validation tests connu
 
@@ -210,32 +210,21 @@ Les tests sont exécutés localement par l'utilisateur (et à l'avenir potentiel
 - 106 tests OK lors de B1.
 - 110 tests OK après B2.
 - 112 tests OK après calendrier Agent.
-- 113 tests OK après M1 Manager — résultat le plus récent, confirmé le 15 décembre 2026.
+- 113 tests OK après M1 Manager, puis 118 après M2.
+- 119 tests OK après l'audit M3 et l'ajout des tests HTTP de conservation des suppléances ; résultat exécuté par Codex dans le terminal du dépôt.
 
 Commande habituelle :
 python -m unittest discover -s tests -v
 
 Ne pas considérer un lot ultérieur validé simplement parce qu'un ancien total de tests était vert. Relancer après chaque modification.
 
-## 10. Prochaine étape recommandée
+## 10. Prochaines étapes
 
-Terminer la recette visuelle M1, si pas encore faite :
-1. Ouvrir dashboard Manager.
-2. Vérifier la carte « Agents présents aujourd'hui » et son ratio présents / effectif.
-3. Comparer avec les positions du jour.
-4. Vérifier le périmètre et le résultat en suppléance.
+M1, M2 et M3 sont terminés et validés sur la branche locale.
 
-Puis démarrer M2 — édition interactive du planning Manager :
-1. Lire les fichiers actuels de la branche refactor et les fichiers HTML/JS pertinents de Benjamin; ne pas se fier à un ancien diff seul.
-2. Cartographier précisément comportements, événements, payloads, endpoints et données affichées.
-3. Comparer aux services/routeurs actuels et aux tests.
-4. Définir les règles métier manquantes avant codage.
-5. Réutiliser notre session serveur, CSRF/Origin, dépendances Manager, contrôle du périmètre d'équipe, validations des lieux, transaction immediate=True, version optimiste et audit.
-6. Ajouter tests service/HTTP/UI pertinents.
-7. Documenter le lot dans docs/refactoring-plan.md.
-8. Laisser l'utilisateur exécuter la suite complète et faire la recette navigateur.
+Prochaine étape : cadrer M4 (modification rapide collective) avant toute implémentation. Proposer un flux qui annule logiquement les positions impactées et conserve les étapes de validation et l'audit ; faire confirmer les règles de sélection et de conflit avant le code.
 
-Ne pas démarrer M4 (modification rapide collective) avant cadrage spécifique : l'implémentation Benjamin supprime/remplace des positions validées et risque de détruire l'historique.
+Ensuite, terminer M5 (harmonisation des écrans Manager) et la consolidation architecture/contrats. Pour chaque lot, relire les fichiers actuels, ajouter les tests pertinents, documenter le résultat, exécuter la suite complète et faire la recette navigateur lorsque l'UI change.
 
 ## 11. Liens utiles
 
@@ -248,4 +237,4 @@ Le plan directeur docs/refactoring-plan.md reste la feuille de route opérationn
 
 ## 12. Prompt de démarrage conseillé pour Codex
 
-Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. Commence par un audit en lecture seule du dépôt local : branche, état Git, derniers commits, arborescence et cohérence avec la branche distante. Ne modifie rien pendant cet audit. Respecte strictement les garde-fous du document : travail sur refactor/architecture-maintainability, aucune action destructive, aucun merge/rebase/push vers main sans autorisation, préservation de tous les changements locaux et fichiers non suivis. Le dernier résultat de tests communiqué est 113 tests OK après le lot M1; la recette visuelle M1 reste à confirmer. Prochaine étape prévue : M2, audit de l'édition interactive du planning Manager, sans reprendre le backend Benjamin ni son mécanisme d'identité navigateur. Présente ton état des lieux et tes propositions avant toute modification.
+Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. Commence par un audit en lecture seule : vérifie la branche, l'état Git, les derniers commits, l'arborescence et la cohérence avec la branche distante. N'effectue pas de pull sans examiner les changements locaux ; ne fusionne/rebase/pousse pas vers main sans autorisation explicite. Protège les fichiers non suivis. Après M1, le total était 113 tests ; M2 ajoute cinq tests et le total local était 118. Le dernier total après M3 est 119 tests OK. M1, M2 et M3 sont validés ; prochaine étape : cadrer M4, puis M5 et la consolidation. En cas d'ambiguïté métier, demande une décision avant de coder.

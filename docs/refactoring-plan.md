@@ -290,7 +290,7 @@ Fichiers concernés : `routers/manager_dashboard.py`, `html/manager/partials/kpi
 
 ### Intégration des nouveautés Manager – Lot M2
 
-**Création depuis la grille et annulation avec conservation de l'historique : implémentées, validation locale à faire.**
+**Création depuis la grille et annulation avec conservation de l'historique : implémentées et validées.**
 
 - [x] Un clic sur une case vide de la grille ouvre le formulaire de création pour l'agent et le jour sélectionnés.
 - [x] La création Manager est limitée aux types `PRESENT`, `MISSION` et `STAGE`, comme l'outil groupé existant ; elle crée une position directement `VALIDE` et ne démarre pas un workflow de validation.
@@ -303,3 +303,15 @@ Fichiers concernés : `routers/manager_dashboard.py`, `html/manager/partials/kpi
 - [x] Recette navigateur confirmée par l'utilisateur : création depuis une case vide, modification et annulation avec historique conservé.
 
 Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-app.js`, `html/manager/js/manager-views.js`, `html/manager/partials/modals.html`, `html/manager/partials/planning.html`, `tests/test_manager_authorization_http.py`.
+
+### Lot M3 — audit des suppléances
+
+**Audit de conservation terminé ; comportement existant conservé.**
+
+- [x] Confirmer que les droits validation/planning sont séparés et contrôlés côté serveur.
+- [x] Confirmer que les suppléances actives incompatibles se chevauchant sont refusées dans une transaction immédiate.
+- [x] Confirmer que la clôture met `actif = 0`, conserve la ligne et écrit l'audit.
+- [x] Ajouter des tests HTTP couvrant la clôture, la conservation de la ligne et des deux événements d'audit, le refus d'une double clôture et le refus de clôture par un suppléant.
+- [x] Tests ciblés : 8 OK ; suite complète : 119 OK.
+
+Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`, `docs/CODEX_HANDOFF.md`.

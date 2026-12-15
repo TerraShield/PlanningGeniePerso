@@ -91,6 +91,37 @@ class ManagerDelegationHttpTests(unittest.TestCase):
         self.assertEqual(row["deleguer_validation"], 1)
         self.assertEqual(row["deleguer_planning"], 0)
 
+    def test_manager_can_close_delegation_and_history_is_preserved(self):
+        with self.client("deleg.manager") as client:
+            self.login(client)
+            created = client.post("/api/manager/delegations", json=self.payload(),
+                                  headers=self.headers(client))
+            self.assertEqual(created.status_code, 201, created.text)
+            delegation_id = created.json()["id_suppleance"]
+            cancelled = client.delete(
+                f"/api/manager/delegations/{delegation_id}",
+                headers=self.headers(client),
+            )
+            listed = client.get("/api/manager/delegations")
+            repeated = client.delete(
+                f"/api/manager/delegations/{delegation_id}",
+                headers=self.headers(client),
+            )
+
+        self.assertEqual(cancelled.status_code, 200, cancelled.text)
+        self.assertTrue(cancelled.json()["cancelled"])
+        self.assertEqual(repeated.status_code, 409)
+        self.assertEqual(len(listed.json()["delegations"]), 1)
+        row = listed.json()["delegations"][0]
+        self.assertEqual(row["id_suppleance"], delegation_id)
+        self.assertEqual(row["actif"], 0)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            actions = conn.execute(
+                "SELECT type_action FROM historique_audit WHERE id_enregistrement_cible = ? ORDER BY id_historique;",
+                (delegation_id,),
+            ).fetchall()
+        self.assertEqual([action[0] for action in actions], ["CREATION_SUPPLEANCE", "ANNULATION_SUPPLEANCE"])
+
     def test_no_rights_is_rejected(self):
         with self.client("deleg.manager") as client:
             self.login(client)
@@ -122,16 +153,28 @@ class ManagerDelegationHttpTests(unittest.TestCase):
 
     def test_suppléant_cannot_create_or_cancel_delegations(self):
         with closing(sqlite3.connect(self.db_path)) as conn:
-            conn.execute(
+            delegation_id = conn.execute(
                 """INSERT INTO suppleances(id_titulaire,id_suppleant,date_debut,date_fin,
                    deleguer_validation,deleguer_planning,actif) VALUES(?,?,?,?,1,0,1)""",
                 (self.manager, self.substitute, self.today.isoformat(), self.end.isoformat()))
+            delegation_id = delegation_id.lastrowid
             conn.commit()
         with self.client("deleg.sub") as client:
             self.login(client)
             response = client.post("/api/manager/delegations", json=self.payload(id_suppleant=self.substitute2),
                                     headers=self.headers(client))
+            cancelled = client.delete(
+                f"/api/manager/delegations/{delegation_id}",
+                headers=self.headers(client),
+            )
         self.assertEqual(response.status_code, 403)
+        self.assertEqual(cancelled.status_code, 403)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            active = conn.execute(
+                "SELECT actif FROM suppleances WHERE id_suppleance = ?;",
+                (delegation_id,),
+            ).fetchone()[0]
+        self.assertEqual(active, 1)
 
 
     def test_manager_workspace_and_delegation_candidates_are_available(self):
