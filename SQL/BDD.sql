@@ -18,6 +18,25 @@ CREATE TABLE IF NOT EXISTS services (
     FOREIGN KEY (id_service_parent) REFERENCES services(id_service) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS grades (
+    id_grade INTEGER PRIMARY KEY AUTOINCREMENT,
+    code_grade TEXT NOT NULL UNIQUE,
+    libelle TEXT NOT NULL,
+    categorie TEXT NOT NULL,
+    ordre_hierarchique INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT OR IGNORE INTO grades (code_grade, libelle, categorie, ordre_hierarchique) VALUES
+    ('SAP', 'Sapeur', 'MDR', 10), ('CPL', 'Caporal', 'MDR', 20),
+    ('CCH', 'Caporal-chef', 'MDR', 30), ('SGT', 'Sergent', 'SOUS_OFFICIER', 40),
+    ('SCH', 'Sergent-chef', 'SOUS_OFFICIER', 50), ('ADJ', 'Adjudant', 'SOUS_OFFICIER', 60),
+    ('ADC', 'Adjudant-chef', 'SOUS_OFFICIER', 70), ('MAJ', 'Major', 'SOUS_OFFICIER', 80),
+    ('ASP', 'Aspirant', 'OFFICIER', 90), ('SLT', 'Sous-lieutenant', 'OFFICIER', 100),
+    ('LTN', 'Lieutenant', 'OFFICIER', 110), ('CNE', 'Capitaine', 'OFFICIER', 120),
+    ('CDT', 'Commandant', 'OFFICIER', 130), ('LCL', 'Lieutenant-colonel', 'OFFICIER', 140),
+    ('COL', 'Colonel', 'OFFICIER', 150), ('GBR', 'Général de brigade', 'OFFICIER', 160),
+    ('CIVIL', 'Personnel civil', 'CIVIL', 0);
+
 -- 2. GESTION DES AGENTS & HIÉRARCHIE (Import manuel annuel des effectifs, sans SI)
 CREATE TABLE IF NOT EXISTS agents (
     id_agent INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -26,6 +45,7 @@ CREATE TABLE IF NOT EXISTS agents (
     nom TEXT NOT NULL,
     prenom TEXT NOT NULL,
     email TEXT, -- Notifications Outlook
+    id_grade INTEGER REFERENCES grades(id_grade) ON DELETE SET NULL,
     id_role INTEGER NOT NULL,
     id_service INTEGER,
     id_responsable_n1 INTEGER, -- Pointe vers le N+1 (le N+2 est le N+1 du N+1)
@@ -173,6 +193,7 @@ CREATE TABLE IF NOT EXISTS historique_audit (
 -- INDEX POUR OPTIMISER LES REQUÊTES DE PLANNING ET DE CALCUL RATIONNAIRES
 CREATE INDEX IF NOT EXISTS idx_agents_login ON agents(login_windows);
 CREATE INDEX IF NOT EXISTS idx_agents_n1 ON agents(id_responsable_n1);
+CREATE INDEX IF NOT EXISTS idx_agents_grade ON agents(id_grade);
 CREATE INDEX IF NOT EXISTS idx_positions_dates ON positions_administratives(date_debut, date_fin, statut_global);
 CREATE INDEX IF NOT EXISTS idx_positions_agent ON positions_administratives(id_agent);
 

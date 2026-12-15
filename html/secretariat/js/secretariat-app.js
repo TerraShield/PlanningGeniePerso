@@ -184,7 +184,7 @@
               .join("")
           : `<span style="font-size:12px;color:#94a3b8;">Aucune position sur le mois</span>`;
 
-        const fullName = `${ag.prenom || ""} ${ag.nom || ""}`.trim();
+        const fullName = `${ag.libelle_grade ? `${ag.libelle_grade} ` : ""}${ag.prenom || ""} ${ag.nom || ""}`.trim();
         const codeTag = ag.matricule || ag.login_windows || "";
 
         return `

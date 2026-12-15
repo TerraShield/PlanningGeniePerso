@@ -8,11 +8,14 @@ def build_admin_dashboard(conn: sqlite3.Connection) -> dict:
     """Build the existing Admin dashboard payload using the caller's connection."""
     agents = [dict(r) for r in conn.execute(
         """SELECT a.id_agent, a.matricule, a.login_windows, a.nom, a.prenom,
+                  a.id_grade, g.code_grade, g.libelle AS libelle_grade,
+                  g.categorie AS categorie_grade, g.ordre_hierarchique AS ordre_grade,
                   a.email, COALESCE(a.actif, 1) AS actif, a.id_role, a.id_service, a.id_responsable_n1,
                   COALESCE(r.code_role, 'AGENT') AS code_role, COALESCE(r.libelle, 'Agent') AS libelle_role, s.nom_service,
                   s.code_section, n1.nom AS n1_nom, n1.prenom AS n1_prenom,
                   (n1.nom || ' ' || n1.prenom) AS superieur_n1
-           FROM agents a LEFT JOIN roles r ON r.id_role=a.id_role
+           FROM agents a LEFT JOIN grades g ON g.id_grade=a.id_grade
+           LEFT JOIN roles r ON r.id_role=a.id_role
            LEFT JOIN services s ON s.id_service=a.id_service
            LEFT JOIN agents n1 ON n1.id_agent=a.id_responsable_n1
            ORDER BY a.nom, a.prenom"""

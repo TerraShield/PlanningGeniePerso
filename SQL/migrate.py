@@ -40,6 +40,9 @@ _MIGRATION_COLUMNS = {
     "0002_add_meal_exclusions_and_places": {
         "positions_administratives": ("emplacement", "TEXT"),
     },
+    "0004_add_agent_grades": {
+        "agents": ("id_grade", "INTEGER REFERENCES grades(id_grade) ON DELETE SET NULL"),
+    },
 }
 
 
@@ -64,6 +67,16 @@ def _table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
 
 
 def _ensure_migration_columns(conn: sqlite3.Connection, version: str) -> None:
+    if version == "0004_add_agent_grades":
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS grades (
+                id_grade INTEGER PRIMARY KEY AUTOINCREMENT,
+                code_grade TEXT NOT NULL UNIQUE,
+                libelle TEXT NOT NULL,
+                categorie TEXT NOT NULL,
+                ordre_hierarchique INTEGER NOT NULL DEFAULT 0
+            );"""
+        )
     for table_name, (column_name, column_definition) in _MIGRATION_COLUMNS.get(version, {}).items():
         if table_name not in {
             row["name"]
@@ -144,6 +157,8 @@ def run_migrations(db_path: Path) -> bool:
             _ensure_migration_columns(conn, version)
             migration_sql = migration_file.read_text(encoding="utf-8")
             for statement in _iter_sql_statements(migration_sql):
+                if "types_positions" in statement.lower() and "types_positions" not in existing_tables:
+                    continue
                 conn.execute(statement)
 
             violations = conn.execute("PRAGMA foreign_key_check;").fetchall()

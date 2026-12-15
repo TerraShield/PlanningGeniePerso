@@ -73,6 +73,9 @@ def build_secretariat_dashboard(
     services = [dict(row) for row in conn.execute(
         "SELECT id_service, nom_service, code_section FROM services ORDER BY nom_service, code_section;"
     ).fetchall()]
+    grades = [dict(row) for row in conn.execute(
+        "SELECT id_grade, code_grade, libelle, categorie, ordre_hierarchique FROM grades ORDER BY ordre_hierarchique DESC, libelle;"
+    ).fetchall()]
     types_positions = [dict(row) for row in conn.execute(
         """
         SELECT id_type_position, code_type, libelle, categorie, couleur_hex,
@@ -91,10 +94,13 @@ def build_secretariat_dashboard(
         SELECT a.id_agent, a.matricule, a.login_windows, a.nom, a.prenom,
                a.id_service, a.id_responsable_n1, COALESCE(a.actif, 1) AS actif,
                s.nom_service, s.code_section,
+               a.id_grade, g.code_grade, g.libelle AS libelle_grade,
+               g.categorie AS categorie_grade, g.ordre_hierarchique AS ordre_grade,
                COALESCE(r.code_role, 'AGENT') AS code_role,
                COALESCE(r.libelle, 'Agent') AS libelle_role,
                (n1.prenom || ' ' || n1.nom) AS responsable_n1_nom
         FROM agents a
+        LEFT JOIN grades g ON a.id_grade = g.id_grade
         LEFT JOIN services s ON a.id_service = s.id_service
         LEFT JOIN roles r ON a.id_role = r.id_role
         LEFT JOIN agents n1 ON a.id_responsable_n1 = n1.id_agent
@@ -109,10 +115,11 @@ def build_secretariat_dashboard(
         agent_sql += """
             AND (a.nom LIKE ? OR a.prenom LIKE ? OR COALESCE(a.matricule, '') LIKE ?
                  OR a.login_windows LIKE ? OR COALESCE(s.nom_service, '') LIKE ?
-                 OR COALESCE(s.code_section, '') LIKE ?)
+                 OR COALESCE(s.code_section, '') LIKE ? OR COALESCE(g.code_grade, '') LIKE ?
+                 OR COALESCE(g.libelle, '') LIKE ?)
         """
-        params.extend([like] * 6)
-    agent_sql += " ORDER BY COALESCE(s.nom_service, ''), a.nom, a.prenom;"
+        params.extend([like] * 8)
+    agent_sql += " ORDER BY COALESCE(s.nom_service, ''), COALESCE(g.ordre_hierarchique, -1) DESC, a.nom, a.prenom;"
     agents = conn.execute(agent_sql, tuple(params)).fetchall()
     agent_ids = [int(row["id_agent"]) for row in agents]
 
@@ -127,10 +134,12 @@ def build_secretariat_dashboard(
                    p.date_debut, p.demi_journee_debut, p.date_fin, p.demi_journee_fin,
                    p.emplacement, p.motif, p.statut_global,
                    a.nom AS agent_nom, a.prenom AS agent_prenom, a.matricule AS agent_matricule,
+                   g.code_grade AS agent_code_grade, g.libelle AS agent_grade,
                    s.nom_service, s.code_section
             FROM positions_administratives p
             JOIN types_positions tp ON p.id_type_position = tp.id_type_position
             JOIN agents a ON p.id_agent = a.id_agent
+            LEFT JOIN grades g ON a.id_grade = g.id_grade
             LEFT JOIN services s ON a.id_service = s.id_service
             WHERE p.id_agent IN ({placeholders})
               AND p.date_debut <= ? AND p.date_fin >= ?
@@ -201,7 +210,8 @@ def build_secretariat_dashboard(
                     anomalies.append({
                         "type": "CHEVAUCHEMENT",
                         "id_agent": person_id,
-                        "agent": f"{first['agent_prenom'] or ''} {first['agent_nom'] or ''}".strip(),
+                        "agent": f"{(first['agent_grade'] + ' ') if first['agent_grade'] else ''}{first['agent_prenom'] or ''} {first['agent_nom'] or ''}".strip(),
+                        "grade": first["agent_grade"],
                         "service": first["nom_service"] or first["code_section"] or "Non affecté",
                         "detail": (
                             f"Conflit entre {first['type_libelle'] or first['code_type']} "
@@ -222,6 +232,7 @@ def build_secretariat_dashboard(
             )
         },
         "services": services,
+        "grades": grades,
         "types_positions": types_positions,
         "agents": [dict(row) for row in agents],
         "positions": [dict(row) for row in month_positions],

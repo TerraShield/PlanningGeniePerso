@@ -115,6 +115,13 @@ def _profile_payload(agent: dict) -> dict:
             "nom": agent["nom"],
             "prenom": agent["prenom"],
             "email": agent["email"],
+            "id_grade": agent.get("id_grade"),
+            "grade": {
+                "code_grade": agent.get("code_grade"),
+                "libelle": agent.get("libelle_grade"),
+                "categorie": agent.get("categorie_grade"),
+                "ordre_hierarchique": agent.get("ordre_grade"),
+            } if agent.get("id_grade") else None,
             "service": {
                 "id_service": agent["id_service"],
                 "nom_service": agent["nom_service"],

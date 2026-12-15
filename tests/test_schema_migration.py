@@ -43,6 +43,14 @@ class SchemaMigrationTests(unittest.TestCase):
             }
             self.assertIn("version", columns)
             self.assertIn("emplacement", columns)
+            agent_columns = {
+                row[1] for row in conn.execute("PRAGMA table_info(agents);")
+            }
+            self.assertIn("id_grade", agent_columns)
+            self.assertEqual(
+                conn.execute("SELECT libelle FROM grades WHERE code_grade='CPL';").fetchone()[0],
+                "Caporal",
+            )
             conn.execute(
                 "INSERT INTO positions_administratives (id_position) VALUES (7);"
             )
@@ -83,7 +91,7 @@ class SchemaMigrationTests(unittest.TestCase):
             }
             self.assertEqual(
                 versions,
-                {MIGRATION_VERSION, "0002_add_meal_exclusions_and_places", "0003_seed_default_places"},
+                {MIGRATION_VERSION, "0002_add_meal_exclusions_and_places", "0003_seed_default_places", "0004_add_agent_grades"},
             )
 
     def test_migration_is_idempotent(self):

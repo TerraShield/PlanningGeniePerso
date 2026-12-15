@@ -56,6 +56,12 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
             roles[norm(value)] = int(row["id_role"])
     default_role = roles.get("agent")
 
+    grades = {}
+    for row in conn.execute("SELECT id_grade, code_grade, libelle FROM grades"):
+        for value in (row["code_grade"], row["libelle"], str(row["id_grade"])):
+            if value:
+                grades[norm(value)] = int(row["id_grade"])
+
     services = {}
     for row in conn.execute("SELECT id_service, nom_service, code_section FROM services"):
         for value in (row["nom_service"], row["code_section"], str(row["id_service"])):
@@ -109,6 +115,12 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
             errors.append(f"Ligne {line_no} : responsable N+1 introuvable ({n1_raw}).")
             continue
 
+        grade_raw = row.get("code_grade") or row.get("grade") or row.get("libelle_grade") or row.get("id_grade") or ""
+        grade_id = grades.get(norm(grade_raw)) if grade_raw else None
+        if grade_raw and grade_id is None:
+            errors.append(f"Ligne {line_no} : grade inconnu ({grade_raw}).")
+            continue
+
         actif_raw = norm(row.get("actif") or "1")
         actif = 0 if actif_raw in {"0", "false", "non", "inactif"} else 1
         staged.append({
@@ -121,6 +133,7 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
             "service_id": service_id,
             "n1_id": n1_id,
             "actif": actif,
+            "grade_id": grade_id,
         })
 
     return staged, errors
@@ -148,20 +161,20 @@ def apply_agent_import(
         if existing:
             conn.execute(
                 """UPDATE agents SET matricule=COALESCE(?,matricule), nom=?, prenom=?,
-                   email=COALESCE(?,email), id_role=?, id_service=?, id_responsable_n1=?,
+                   email=COALESCE(?,email), id_grade=COALESCE(?,id_grade), id_role=?, id_service=?, id_responsable_n1=?,
                    actif=? WHERE id_agent=?""",
-                (*values, int(existing["id_agent"])),
+                (values[0], values[1], values[2], values[3], row["grade_id"], *values[4:], int(existing["id_agent"])),
             )
             updated += 1
         else:
             conn.execute(
                 """INSERT INTO agents
-                   (matricule,login_windows,nom,prenom,email,id_role,id_service,
+                    (matricule,login_windows,nom,prenom,email,id_grade,id_role,id_service,
                     id_responsable_n1,actif,date_import)
-                   VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
+                   VALUES (?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
                 (
                     row["matricule"], row["login"], row["nom"], row["prenom"],
-                    row["email"], row["role_id"], row["service_id"], row["n1_id"], row["actif"],
+                    row["email"], row["grade_id"], row["role_id"], row["service_id"], row["n1_id"], row["actif"],
                 ),
             )
             created += 1

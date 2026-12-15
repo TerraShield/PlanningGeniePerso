@@ -12,6 +12,8 @@ class AgentRepository:
         row = self.conn.execute(
             """
             SELECT a.*,
+                   g.code_grade, g.libelle AS libelle_grade,
+                   g.categorie AS categorie_grade, g.ordre_hierarchique AS ordre_grade,
                    s.nom_service,
                    s.code_section,
                    r.id_role,
@@ -23,6 +25,7 @@ class AgentRepository:
                    n1.nom    AS n1_nom,
                    n1.prenom AS n1_prenom
             FROM agents a
+                     LEFT JOIN grades g ON a.id_grade = g.id_grade
                      LEFT JOIN services s ON a.id_service = s.id_service
                      LEFT JOIN roles r ON a.id_role = r.id_role
                      LEFT JOIN agents n1 ON a.id_responsable_n1 = n1.id_agent
@@ -53,6 +56,8 @@ class AgentRepository:
         row = self.conn.execute(
             """
             SELECT a.*,
+                   g.code_grade, g.libelle AS libelle_grade,
+                   g.categorie AS categorie_grade, g.ordre_hierarchique AS ordre_grade,
                    s.nom_service,
                    s.code_section,
                    r.id_role,
@@ -64,6 +69,7 @@ class AgentRepository:
                    n1.nom AS n1_nom,
                    n1.prenom AS n1_prenom
             FROM agents a
+            LEFT JOIN grades g ON a.id_grade = g.id_grade
             LEFT JOIN services s ON a.id_service = s.id_service
             LEFT JOIN roles r ON a.id_role = r.id_role
             LEFT JOIN agents n1 ON a.id_responsable_n1 = n1.id_agent

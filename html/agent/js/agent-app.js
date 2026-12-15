@@ -334,6 +334,7 @@ async function loadDashboard() {
   setText("info-service", serviceName);
   setText("info-code-section", codeSection);
   setText("info-role", roleLabel);
+  setText("info-grade", u.grade?.libelle || u.libelle_grade || "—");
   setText("info-responsable-n1", responsableN1Nom);
 
   renderTileDemandesList(data.positions);

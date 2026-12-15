@@ -131,7 +131,7 @@ class AdminHttpTests(unittest.TestCase):
             self.login(client)
             response = client.post(
                 "/api/admin/agents/import-csv",
-                files={"file": ("agents.csv", "login_windows;nom;prenom;role\nnew.agent;Nouveau;Test;AGENT\n", "text/csv")},
+                files={"file": ("agents.csv", "login_windows;nom;prenom;role;grade\nnew.agent;Nouveau;Test;AGENT;CPL\n", "text/csv")},
                 headers=self.csrf(client),
             )
         self.assertEqual(response.status_code, 200, response.text)
@@ -140,6 +140,9 @@ class AdminHttpTests(unittest.TestCase):
             self.assertEqual(conn.execute(
                 "SELECT COUNT(*) FROM agents WHERE login_windows='new.agent'"
             ).fetchone()[0], 1)
+            self.assertEqual(conn.execute(
+                "SELECT g.code_grade FROM agents a JOIN grades g ON g.id_grade=a.id_grade WHERE a.login_windows='new.agent'"
+            ).fetchone()[0], "CPL")
 
     def test_admin_csv_import_rejects_unknown_service_without_partial_write(self):
         with self.client("admin.http") as client:
