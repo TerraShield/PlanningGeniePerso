@@ -54,6 +54,20 @@
         <span id="agent-identity" class="font-medium bg-slate-100 border border-marianne-border px-3 py-1.5 rounded">
           Chargement...
         </span>
+        <a
+          id="btn-switch-manager"
+          href="/manager"
+          class="hidden px-3 py-1.5 rounded bg-marianne-blue text-white hover:bg-marianne-blueHover font-medium transition"
+        >
+          Espace Manager
+        </a>
+        <button
+          id="btn-logout"
+          type="button"
+          class="px-3 py-1.5 rounded border border-marianne-border text-xs font-semibold text-marianne-text hover:bg-slate-100 disabled:opacity-60"
+        >
+          Déconnexion
+        </button>
       </div>
     </div>
     <div class="h-1 w-full bg-marianne-blue"></div>
@@ -76,6 +90,9 @@
       <button type="button" data-tab="demandes" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
         Mes Demandes D'absences
       </button>
+      <button type="button" data-tab="repas" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
+        Restauration / Repas
+      </button>
       <button type="button" data-tab="parametres" class="tab-btn w-full text-left px-3.5 py-2.5 rounded text-sm font-medium transition">
         Paramètres
       </button>
@@ -84,5 +101,5 @@
     <main id="agent-tabs-container" class="md:col-span-9 space-y-6"></main>
   </div>
 
-<script type="module" src="/html/agent/js/agent-app.js?v=7"></script></body>
+<script type="module" src="/html/agent/js/agent-app.js?v=13"></script></body>
 </html>

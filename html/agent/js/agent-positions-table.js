@@ -33,18 +33,39 @@ export class PositionsTableView {
     const tbody = document.getElementById(this.tbodyId);
     if (!tbody) return;
 
-    tbody.innerHTML = "";
+    tbody.replaceChildren();
     for (const pos of positions || []) {
       const { slotLabel, durationLabel, cleanMotif } = this.parseSlotAndMotif(pos.motif);
       const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td class="py-2 px-3 font-medium">${pos.type_libelle}</td>
-        <td class="py-2 px-3 font-mono text-xs">${pos.date_debut}</td>
-        <td class="py-2 px-3 font-mono text-xs">${slotLabel}</td>
-        <td class="py-2 px-3 font-mono text-xs font-semibold">${durationLabel}</td>
-        <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100">${pos.statut_global}</span></td>
-        <td class="py-2 px-3 text-marianne-muted">${cleanMotif}</td>
-      `;
+
+      const typeCell = document.createElement("td");
+      typeCell.className = "py-2 px-3 font-medium";
+      typeCell.textContent = String(pos.type_libelle ?? "—");
+
+      const dateCell = document.createElement("td");
+      dateCell.className = "py-2 px-3 font-mono text-xs";
+      dateCell.textContent = String(pos.date_debut ?? "—");
+
+      const slotCell = document.createElement("td");
+      slotCell.className = "py-2 px-3 font-mono text-xs";
+      slotCell.textContent = slotLabel;
+
+      const durationCell = document.createElement("td");
+      durationCell.className = "py-2 px-3 font-mono text-xs font-semibold";
+      durationCell.textContent = durationLabel;
+
+      const statusCell = document.createElement("td");
+      statusCell.className = "py-2 px-3";
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "px-2 py-0.5 rounded text-xs font-semibold bg-slate-100";
+      statusBadge.textContent = String(pos.statut_global ?? "—");
+      statusCell.appendChild(statusBadge);
+
+      const motifCell = document.createElement("td");
+      motifCell.className = "py-2 px-3 text-marianne-muted";
+      motifCell.textContent = cleanMotif;
+
+      tr.append(typeCell, dateCell, slotCell, durationCell, statusCell, motifCell);
       tbody.appendChild(tr);
     }
   }

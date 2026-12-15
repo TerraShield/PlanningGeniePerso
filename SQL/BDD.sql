@@ -1,7 +1,7 @@
 PRAGMA foreign_keys = ON;
 
 -- 1. GESTION DES RÔLES ET SERVICES
-CREATE TABLE roles (
+CREATE TABLE IF NOT EXISTS roles (
     id_role INTEGER PRIMARY KEY AUTOINCREMENT,
     code_role TEXT NOT NULL UNIQUE, -- 'AGENT', 'MANAGER', 'SECRETARIAT', 'ADMIN'
     libelle TEXT NOT NULL,
@@ -10,7 +10,7 @@ CREATE TABLE roles (
     acces_admin BOOLEAN DEFAULT 0
 );
 
-CREATE TABLE services (
+CREATE TABLE IF NOT EXISTS services (
     id_service INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_service TEXT NOT NULL UNIQUE,
     code_section TEXT,
@@ -19,7 +19,7 @@ CREATE TABLE services (
 );
 
 -- 2. GESTION DES AGENTS & HIÉRARCHIE (Import manuel annuel des effectifs, sans SI)
-CREATE TABLE agents (
+CREATE TABLE IF NOT EXISTS agents (
     id_agent INTEGER PRIMARY KEY AUTOINCREMENT,
     matricule TEXT UNIQUE,
     login_windows TEXT NOT NULL UNIQUE, -- Identification session Windows
@@ -37,7 +37,7 @@ CREATE TABLE agents (
 );
 
 -- 3. GESTION DES SUPPLÉANCES (Délégation de droits en cas d'absence du N+1)
-CREATE TABLE suppleances (
+CREATE TABLE IF NOT EXISTS suppleances (
     id_suppleance INTEGER PRIMARY KEY AUTOINCREMENT,
     id_titulaire INTEGER NOT NULL, -- Responsable qui s'absente
     id_suppleant INTEGER NOT NULL, -- Personne qui récupère les droits
@@ -52,14 +52,14 @@ CREATE TABLE suppleances (
 );
 
 -- 4. WORKFLOWS GÉNÉRIQUES ET PARAMÉTRABLES
-CREATE TABLE workflows (
+CREATE TABLE IF NOT EXISTS workflows (
     id_workflow INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_workflow TEXT NOT NULL, -- Ex: 'Circuit Standard N+1 -> N+2'
     description TEXT,
     actif BOOLEAN DEFAULT 1
 );
 
-CREATE TABLE workflow_etapes (
+CREATE TABLE IF NOT EXISTS workflow_etapes (
     id_etape INTEGER PRIMARY KEY AUTOINCREMENT,
     id_workflow INTEGER NOT NULL,
     ordre_etape INTEGER NOT NULL, -- 1 (N+1), 2 (N+2), etc.
@@ -71,7 +71,7 @@ CREATE TABLE workflow_etapes (
 );
 
 -- 5. TYPES DE POSITIONS / MISSIONS & RÈGLES DE RESTAURATION COLLECTIVE
-CREATE TABLE types_positions (
+CREATE TABLE IF NOT EXISTS types_positions (
     id_type_position INTEGER PRIMARY KEY AUTOINCREMENT,
     code_type TEXT NOT NULL UNIQUE, -- 'MISSION', 'STAGE', 'ABS_EXCEP', 'PRESENT'
     libelle TEXT NOT NULL,
@@ -84,8 +84,18 @@ CREATE TABLE types_positions (
     FOREIGN KEY (id_workflow_defaut) REFERENCES workflows(id_workflow) ON DELETE SET NULL
 );
 
+-- Préférences personnelles des couleurs de planning (surcharge des couleurs par défaut)
+CREATE TABLE IF NOT EXISTS preferences_couleurs_agent (
+    id_agent INTEGER NOT NULL,
+    id_type_position INTEGER NOT NULL,
+    couleur_hex TEXT NOT NULL,
+    PRIMARY KEY (id_agent, id_type_position),
+    FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
+    FOREIGN KEY (id_type_position) REFERENCES types_positions(id_type_position) ON DELETE CASCADE
+);
+
 -- 6. POSITIONS ADMINISTRATIVES, MISSIONS & DEMANDES
-CREATE TABLE positions_administratives (
+CREATE TABLE IF NOT EXISTS positions_administratives (
     id_position INTEGER PRIMARY KEY AUTOINCREMENT,
     id_agent INTEGER NOT NULL,
     id_type_position INTEGER NOT NULL,
@@ -94,11 +104,13 @@ CREATE TABLE positions_administratives (
     date_fin DATE NOT NULL,
     demi_journee_fin TEXT DEFAULT 'APRES_MIDI',
     motif TEXT,
+    emplacement TEXT,
     statut_global TEXT NOT NULL DEFAULT 'VALIDE', -- 'EN_ATTENTE', 'VALIDE', 'REFUSE', 'ANNULE', 'A_REVOIR'
     etape_courante INTEGER DEFAULT 1, -- Niveau actuel dans le workflow si EN_ATTENTE
     saisi_par INTEGER NOT NULL, -- Permet de savoir si un N+1 ou Admin a modifié le planning
     date_saisie DATETIME DEFAULT CURRENT_TIMESTAMP,
     date_derniere_modif DATETIME DEFAULT CURRENT_TIMESTAMP,
+    version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
     FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
     FOREIGN KEY (id_type_position) REFERENCES types_positions(id_type_position),
     FOREIGN KEY (saisi_par) REFERENCES agents(id_agent),
@@ -106,7 +118,7 @@ CREATE TABLE positions_administratives (
 );
 
 -- 7. SUIVI DES ÉTAPES DE VALIDATION (Traçabilité N+1 / N+2 & Notifications Outlook)
-CREATE TABLE validations_suivi (
+CREATE TABLE IF NOT EXISTS validations_suivi (
     id_validation INTEGER PRIMARY KEY AUTOINCREMENT,
     id_position INTEGER NOT NULL,
     ordre_etape INTEGER NOT NULL, -- 1 pour N+1, 2 pour N+2
@@ -122,7 +134,7 @@ CREATE TABLE validations_suivi (
 );
 
 -- 8. DÉTECTION AUTOMATIQUE D'ANOMALIES (Saisies, plannings & imports Excel)
-CREATE TABLE anomalies (
+CREATE TABLE IF NOT EXISTS anomalies (
     id_anomalie INTEGER PRIMARY KEY AUTOINCREMENT,
     id_agent INTEGER NOT NULL,
     id_position_1 INTEGER,
@@ -137,7 +149,7 @@ CREATE TABLE anomalies (
 );
 
 -- 9. PARAMÉTRAGE DES CONTRAINTES, CHEMINS D'ÉCHANGE ET RÈGLES MÉTIER
-CREATE TABLE parametres_application (
+CREATE TABLE IF NOT EXISTS parametres_application (
     cle_parametre TEXT PRIMARY KEY,
     valeur_parametre TEXT NOT NULL,
     type_donnee TEXT NOT NULL, -- 'INT', 'BOOL', 'STRING', 'FLOAT'
@@ -145,7 +157,7 @@ CREATE TABLE parametres_application (
 );
 
 -- 10. HISTORISATION GLOBALE (Journal d'audit)
-CREATE TABLE historique_audit (
+CREATE TABLE IF NOT EXISTS historique_audit (
     id_historique INTEGER PRIMARY KEY AUTOINCREMENT,
     date_action DATETIME DEFAULT CURRENT_TIMESTAMP,
     id_auteur INTEGER, -- L'utilisateur ayant fait l'action
@@ -159,7 +171,71 @@ CREATE TABLE historique_audit (
 );
 
 -- INDEX POUR OPTIMISER LES REQUÊTES DE PLANNING ET DE CALCUL RATIONNAIRES
-CREATE INDEX idx_agents_login ON agents(login_windows);
-CREATE INDEX idx_agents_n1 ON agents(id_responsable_n1);
-CREATE INDEX idx_positions_dates ON positions_administratives(date_debut, date_fin, statut_global);
-CREATE INDEX idx_positions_agent ON positions_administratives(id_agent);
+CREATE INDEX IF NOT EXISTS idx_agents_login ON agents(login_windows);
+CREATE INDEX IF NOT EXISTS idx_agents_n1 ON agents(id_responsable_n1);
+CREATE INDEX IF NOT EXISTS idx_positions_dates ON positions_administratives(date_debut, date_fin, statut_global);
+CREATE INDEX IF NOT EXISTS idx_positions_agent ON positions_administratives(id_agent);
+
+-- 11. SESSIONS DE NAVIGATEUR ET VERROUS MÉTIER
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    session_id_hash TEXT PRIMARY KEY NOT NULL CHECK (length(session_id_hash) = 64),
+    id_agent INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
+    UNIQUE (session_id_hash, id_agent)
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_agent
+    ON auth_sessions(id_agent);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiration
+    ON auth_sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS active_edit_locks (
+    id_lock INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_agent INTEGER NOT NULL UNIQUE,
+    id_position INTEGER NOT NULL UNIQUE,
+    session_id_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TEXT NOT NULL,
+    last_renewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
+    FOREIGN KEY (id_position) REFERENCES positions_administratives(id_position) ON DELETE CASCADE,
+    FOREIGN KEY (session_id_hash, id_agent)
+        REFERENCES auth_sessions(session_id_hash, id_agent) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_active_edit_locks_expiration
+    ON active_edit_locks(expires_at);
+
+-- 12. LIEUX AUTORISÉS ET EXCLUSIONS DE RESTAURATION COLLECTIVE
+CREATE TABLE IF NOT EXISTS lieux_autorises (
+    id_lieu INTEGER PRIMARY KEY AUTOINCREMENT,
+    libelle TEXT NOT NULL UNIQUE CHECK (length(trim(libelle)) > 0),
+    actif INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1))
+);
+
+INSERT OR IGNORE INTO lieux_autorises (libelle, actif) VALUES
+    ('Angers (49000)', 1),
+    ('Tours (37000)', 1),
+    ('Le Mans (72000)', 1),
+    ('Nantes (44000)', 1),
+    ('Saumur (49400)', 1);
+
+CREATE INDEX IF NOT EXISTS idx_lieux_autorises_actif
+    ON lieux_autorises(actif);
+
+CREATE TABLE IF NOT EXISTS repas_exclusions (
+    id_exclusion INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_agent INTEGER NOT NULL,
+    date_jour TEXT NOT NULL CHECK (date(date_jour) IS NOT NULL),
+    motif TEXT CHECK (motif IS NULL OR length(motif) <= 250),
+    date_maj TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_agent, date_jour),
+    FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_repas_exclusions_date
+    ON repas_exclusions(date_jour, id_agent);

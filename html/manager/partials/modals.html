@@ -1,0 +1,60 @@
+<!-- Menu contextuel flottant du planning d'équipe interactif -->
+<div
+  id="planning-context-menu"
+  class="fixed z-50 hidden w-52 bg-white border border-slate-300 rounded shadow-lg py-1 text-xs"
+>
+  <button id="ctx-edit-position" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
+    <span>✏️</span><span>Modifier la position</span>
+  </button>
+  <button id="ctx-delete-absence" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 text-rose-700 flex items-center gap-2 cursor-pointer">
+    <span>✖</span><span>Supprimer la position</span>
+  </button>
+  <button id="ctx-transfer-mgmt" type="button" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center gap-2 cursor-pointer">
+    <span>↪</span><span>Transférer la gestion</span>
+  </button>
+</div>
+
+<!-- Modale Modifier la position / Transférer la gestion -->
+<div id="mgr-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
+  <div class="bg-white border border-marianne-border rounded shadow-xl w-full max-w-md p-4 space-y-3 text-xs">
+    <h4 id="mgr-modal-title" class="text-sm font-bold text-slate-800 border-b border-marianne-border pb-2">Modifier la position</h4>
+
+    <div id="mgr-field-type" class="space-y-1">
+      <label class="block font-medium text-slate-700">Type de position</label>
+      <select id="mgr-modal-type" class="w-full rounded border border-marianne-border px-2.5 py-1.5"></select>
+    </div>
+
+    <div id="mgr-field-agent" class="space-y-1 hidden">
+      <label class="block font-medium text-slate-700">Transférer à l'agent</label>
+      <select id="mgr-modal-agent" class="w-full rounded border border-marianne-border px-2.5 py-1.5"></select>
+    </div>
+
+    <div id="mgr-field-dates" class="grid grid-cols-2 gap-2">
+      <div class="space-y-1">
+        <label class="block font-medium text-slate-700">Date début</label>
+        <input id="mgr-modal-start" type="date" class="w-full rounded border border-marianne-border px-2 py-1" />
+      </div>
+      <div class="space-y-1">
+        <label class="block font-medium text-slate-700">Date fin</label>
+        <input id="mgr-modal-end" type="date" class="w-full rounded border border-marianne-border px-2 py-1" />
+      </div>
+    </div>
+
+    <div id="mgr-field-location" class="space-y-1">
+      <label for="mgr-modal-location" class="block font-medium text-slate-700">Lieu (mission / stage)</label>
+      <select id="mgr-modal-location" class="w-full rounded border border-marianne-border px-2.5 py-1.5">
+        <option value="">Aucun lieu</option>
+      </select>
+    </div>
+
+    <div class="space-y-1">
+      <label class="block font-medium text-slate-700">Motif / note</label>
+      <input id="mgr-modal-motif" type="text" class="w-full rounded border border-marianne-border px-2.5 py-1.5" />
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2 border-t border-marianne-border">
+      <button id="mgr-modal-cancel" type="button" class="px-3 py-1.5 rounded border border-marianne-border hover:bg-slate-100 cursor-pointer">Annuler</button>
+      <button id="mgr-modal-save" type="button" class="px-3 py-1.5 rounded bg-[#1e3a6e] text-white hover:bg-[#152a52] font-semibold cursor-pointer">Enregistrer</button>
+    </div>
+  </div>
+</div>

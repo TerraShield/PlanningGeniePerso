@@ -1,4 +1,8 @@
 export class MonthCalendarView {
+  constructor(apiClient) {
+    this.apiClient = apiClient;
+  }
+
   isHiddenType(tp) {
     const raw = `${tp?.code_type || ""} ${tp?.categorie || ""} ${tp?.libelle || ""}`
       .toUpperCase()
@@ -260,6 +264,7 @@ export class MonthCalendarView {
     const bInput = modal.querySelector("#input-rgb-b");
     const hexInput = modal.querySelector("#input-color-hex");
     const okBtn = modal.querySelector("#btn-color-ok");
+    const resetBtn = modal.querySelector("#btn-color-reset");
     const cancelBtn = modal.querySelector("#btn-color-cancel");
     const closeBtn = modal.querySelector("#btn-color-modal-close");
 
@@ -347,7 +352,8 @@ export class MonthCalendarView {
     let activeType = null;
     let activeSwatchEl = null;
     let activeSquareEl = null;
-    let state = { h: 0, s: 0, v: 0, hex: "#000000" };
+    const state = modal._colorPickerState || { h: 0, s: 0, v: 0, hex: "#000000" };
+    modal._colorPickerState = state;
 
     const syncUiFromState = (updateInputs = true) => {
       const rgb = hsv255ToRgb(state);
@@ -392,7 +398,7 @@ export class MonthCalendarView {
         ? (clean.startsWith("#") ? clean : `#${clean}`).toUpperCase()
         : "#000000";
       const rgb = hexToRgb(normalized);
-      state = { ...rgbToHsv255(rgb), hex: normalized };
+      Object.assign(state, rgbToHsv255(rgb), { hex: normalized });
       syncUiFromState(true);
     };
 
@@ -433,6 +439,7 @@ export class MonthCalendarView {
         modalTitle.textContent = `Couleur — ${tp.libelle || tp.code_type}`;
       }
       renderPaletteGrids();
+      resetBtn?.classList.toggle("hidden", !tp.couleur_personnalisee);
       setFromHex((tp.couleur_hex || "#2563EB").toUpperCase());
       modal.classList.remove("hidden");
       modal.classList.add("flex");
@@ -491,7 +498,7 @@ export class MonthCalendarView {
             g: clamp(Number(gInput.value) || 0, 0, 255),
             b: clamp(Number(bInput.value) || 0, 0, 255),
           };
-          state = { ...rgbToHsv255(rgb), hex: rgbToHex(rgb) };
+          Object.assign(state, rgbToHsv255(rgb), { hex: rgbToHex(rgb) });
           syncUiFromState(false);
           hInput.value = String(state.h);
           sInput.value = String(state.s);
@@ -537,23 +544,9 @@ export class MonthCalendarView {
       okBtn.onclick = async () => {
         if (!activeType) return;
 
-        const storedSession = JSON.parse(sessionStorage.getItem("planning_genie_session") || "null");
-        const overrideLogin =
-          storedSession?.auth_mode === "override_dev"
-            ? storedSession.user?.login_windows || storedSession.as_login || null
-            : null;
-
-        const url = overrideLogin
-          ? `/api/agent/settings/colors?as_login=${encodeURIComponent(overrideLogin)}`
-          : "/api/agent/settings/colors";
-
-        const resp = await fetch(url, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id_type_position: activeType.id_type_position,
-            couleur_hex: state.hex,
-          }),
+        const resp = await this.apiClient.updateColor({
+          id_type_position: activeType.id_type_position,
+          couleur_hex: state.hex,
         });
 
         if (!resp.ok) {
@@ -563,15 +556,47 @@ export class MonthCalendarView {
           return;
         }
 
+        const result = await resp.json();
         const savedType = activeType;
-        savedType.couleur_hex = state.hex;
-        if (activeSquareEl) activeSquareEl.style.backgroundColor = state.hex;
-        if (activeSwatchEl) activeSwatchEl.style.backgroundColor = state.hex;
+        const savedColor = result.couleur_hex || state.hex;
+        savedType.couleur_hex = savedColor;
+        savedType.couleur_personnalisee = true;
+        if (activeSquareEl) activeSquareEl.style.backgroundColor = savedColor;
+        if (activeSwatchEl) activeSwatchEl.style.backgroundColor = savedColor;
 
         closeModal();
 
         if (typeof onColorUpdated === "function") {
-          onColorUpdated(savedType.id_type_position, savedType.code_type, state.hex);
+          onColorUpdated(savedType.id_type_position, savedType.code_type, savedColor, true);
+        }
+      };
+    }
+
+    if (resetBtn) {
+      resetBtn.onclick = async () => {
+        if (!activeType) return;
+
+        const resp = await this.apiClient.resetColor(activeType.id_type_position);
+
+        if (!resp.ok) {
+          const errText = await resp.text();
+          console.error("Erreur réinitialisation couleur:", resp.status, errText);
+          if (feedbackEl) feedbackEl.textContent = `Erreur (${resp.status}) : ${errText}`;
+          return;
+        }
+
+        const result = await resp.json();
+        const savedType = activeType;
+        const defaultColor = result.couleur_hex;
+        savedType.couleur_hex = defaultColor;
+        savedType.couleur_personnalisee = false;
+        if (activeSquareEl) activeSquareEl.style.backgroundColor = defaultColor;
+        if (activeSwatchEl) activeSwatchEl.style.backgroundColor = defaultColor;
+
+        closeModal();
+
+        if (typeof onColorUpdated === "function") {
+          onColorUpdated(savedType.id_type_position, savedType.code_type, defaultColor, false);
         }
       };
     }
