@@ -95,6 +95,7 @@ def build_agent_dashboard_router() -> APIRouter:
                            p.date_fin,
                            p.demi_journee_fin,
                            p.motif,
+                           p.emplacement,
                            p.statut_global,
                            p.etape_courante,
                            p.date_saisie
@@ -142,9 +143,12 @@ def build_agent_dashboard_router() -> APIRouter:
                            tp.categorie,
                            COALESCE(pca.couleur_hex, tp.couleur_hex) AS couleur_hex,
                            p.date_debut,
+                           p.demi_journee_debut,
                            p.date_fin,
+                           p.demi_journee_fin,
                            p.statut_global,
-                           p.motif
+                           p.motif,
+                           p.emplacement
                     FROM positions_administratives p
                     JOIN types_positions tp ON p.id_type_position = tp.id_type_position
                     LEFT JOIN preferences_couleurs_agent pca
