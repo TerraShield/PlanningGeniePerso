@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panneau d'Administration et de Paramétrage — Gestion des Positions Administratives</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            marianne: {
+              navy: "#000091",
+              blue: "#1e3a6e",
+              red: "#e1000f",
+              bg: "#f4f6f9",
+              border: "#d4dce8",
+            },
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-marianne-bg text-slate-800 antialiased">
+  <!-- En-tête institutionnel -->
+  <header class="bg-white border-b border-marianne-border">
+    <div class="max-w-[1600px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="leading-tight select-none">
+          <div class="font-extrabold text-[11px] tracking-tight text-slate-900 uppercase">
+            République<br />Française
+          </div>
+          <div class="w-7 h-[2px] bg-marianne-red my-1"></div>
+          <div class="text-[8px] leading-[1.15] text-slate-600 font-medium">
+            Liberté<br />Égalité<br />Fraternité
+          </div>
+        </div>
+
+        <div class="h-9 w-[1px] bg-slate-200"></div>
+
+        <div>
+          <p class="text-[10px] font-bold tracking-wider uppercase text-slate-500">
+            Ministère des Armées • École du Génie
+          </p>
+          <h1 class="text-lg sm:text-xl font-bold text-marianne-blue leading-snug">
+            Gestion des Positions Administratives du Personnel
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="text-right">
+          <p id="admin-session-login" class="text-xs font-bold text-marianne-blue">
+            Session Windows : ADMIN_TARTENSON
+          </p>
+          <p id="admin-session-role" class="text-[11px] text-slate-500">
+            Profil : Administrateur Système
+          </p>
+        </div>
+        <span
+          id="admin-status-badge"
+          class="px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+        >
+          Chargement...
+        </span>
+      </div>
+    </div>
+
+    <!-- Fil d'Ariane + Bandeau de titre bleu -->
+    <div class="bg-marianne-navy text-white">
+      <div class="max-w-[1600px] mx-auto px-5 py-2.5">
+        <p class="text-[11px] text-blue-200 mb-0.5">
+          Accueil &gt; Espace Administration &gt; Paramétrage Global
+        </p>
+        <h2 class="text-base sm:text-lg font-bold tracking-tight">
+          Panneau d'Administration et de Paramétrage
+        </h2>
+      </div>
+    </div>
+  </header>
+
+  <!-- Corps principal : Navigation gauche + Contenu -->
+  <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-[calc(100vh-132px)]">
+    <!-- Sidebar NAVIGATION -->
+    <aside class="w-full lg:w-56 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-marianne-border p-3">
+      <p class="px-3 py-1.5 text-[10px] font-bold tracking-wider uppercase text-slate-400">
+        Navigation
+      </p>
+      <nav id="admin-nav" class="mt-1 space-y-1 text-xs">
+        <button
+          type="button"
+          data-target="sec-overview"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-semibold bg-marianne-blue text-white cursor-pointer"
+        >
+          Vue d'ensemble Admin
+        </button>
+        <button
+          type="button"
+          data-target="sec-users"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Utilisateurs &amp; Rôles
+        </button>
+        <button
+          type="button"
+          data-target="sec-org"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Organigramme &amp; Workflows
+        </button>
+        <button
+          type="button"
+          data-target="sec-positions"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Positions &amp; Contraintes
+        </button>
+        <button
+          type="button"
+          data-target="sec-cities"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Villes &amp; Lieux Autorisés
+        </button>
+        <button
+          type="button"
+          data-target="sec-audit"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Historique &amp; Logs
+        </button>
+        <button
+          type="button"
+          data-target="sec-settings"
+          class="nav-btn w-full text-left px-3 py-2 rounded font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+        >
+          Paramètres d'affichage
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Zone centrale -->
+    <main class="flex-1 p-4 sm:p-5 space-y-5">
+      <!-- KPIs Globaux Admin (Vue d'ensemble) -->
+      <div id="admin-overview-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="bg-white rounded-lg border border-marianne-border shadow-xs p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Vue Globale des Effectifs</p>
+            <p id="admin-kpi-effectifs" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">Actifs</span>
+        </div>
+
+        <div class="bg-white rounded-lg border border-marianne-border shadow-xs p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">En Congés</p>
+            <p id="admin-kpi-conges" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">En cours</span>
+        </div>
+
+        <div class="bg-white rounded-lg border border-marianne-border shadow-xs p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">En Mission</p>
+            <p id="admin-kpi-mission" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">En cours</span>
+        </div>
+
+        <div class="bg-white rounded-lg border border-marianne-border shadow-xs p-3.5 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Absent Exceptionnel</p>
+            <p id="admin-kpi-absent-excep" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">En cours</span>
+        </div>
+      </div>
+
+      <!-- Grille principale (Vue d'ensemble affiche tout ce qui est coché ; un clic sur un onglet n'affiche que la section choisie) -->
+      <div id="admin-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <!-- 1. Utilisateurs, Rôles & Flux CSV -->
+        <section id="sec-users" class="admin-module bg-white rounded-lg border border-marianne-border shadow-xs p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-marianne-blue">
+              1. Utilisateurs, Rôles &amp; Flux CSV
+            </h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="admin-user-section-filter"
+                aria-label="Filtrer par code section"
+                class="rounded border border-marianne-border bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 cursor-pointer"
+              >
+                <option value="">Toutes les sections</option>
+              </select>
+              <button
+                type="button"
+                id="btn-import-csv"
+                class="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold cursor-pointer"
+              >
+                Importer Agents (CSV)
+              </button>
+              <button
+                type="button"
+                id="btn-export-csv"
+                class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold cursor-pointer"
+              >
+                Exporter Plannings (CSV)
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 pr-3 font-semibold">Session Windows</th>
+                  <th class="py-2 pr-3 font-semibold">Nom / Prénom</th>
+                  <th class="py-2 pr-3 font-semibold">Section</th>
+                  <th class="py-2 pr-3 font-semibold">Rôle Applicatif</th>
+                  <th class="py-2 pr-3 font-semibold">Supérieur N+1</th>
+                  <th class="py-2 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="6" class="py-4 text-center text-slate-400">Chargement...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination (10 utilisateurs par page) -->
+          <div id="admin-users-pagination" class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span id="admin-users-total-info" class="text-[11px] text-slate-500">0 agent(s)</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                id="admin-users-prev-page"
+                title="Page précédente"
+                class="w-7 h-7 rounded border border-marianne-border bg-white hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none font-bold text-slate-700 cursor-pointer"
+              >
+                &larr;
+              </button>
+              <span id="admin-users-page-indicator" class="font-mono font-semibold text-slate-800 min-w-[3.5rem] text-center">
+                1/1
+              </span>
+              <button
+                type="button"
+                id="admin-users-next-page"
+                title="Page suivante"
+                class="w-7 h-7 rounded border border-marianne-border bg-white hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none font-bold text-slate-700 cursor-pointer"
+              >
+                &rarr;
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Organisation Hiérarchique & Workflow (N+1 -> N+2) -->
+        <section id="sec-org" class="admin-module bg-white rounded-lg border border-marianne-border shadow-xs p-4 flex flex-col justify-between">
+          <div>
+            <div class="pb-3 mb-3 border-b border-slate-200">
+              <h3 class="text-sm font-bold text-marianne-blue">
+                2. Organisation Hiérarchique &amp; Workflow (N+1 &rarr; N+2)
+              </h3>
+            </div>
+
+            <p class="text-[11px] text-slate-500 mb-2">
+              Circuit de validation actif (Absences Exceptionnelles) :
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold mb-4">
+              <span class="px-2.5 py-1.5 rounded bg-sky-50 text-sky-800 border border-sky-200">
+                Agent
+              </span>
+              <span class="text-slate-400">&rarr;</span>
+              <span class="px-2.5 py-1.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">
+                Responsable N+1
+              </span>
+              <span class="text-slate-400">&rarr;</span>
+              <span class="px-2.5 py-1.5 rounded bg-violet-50 text-violet-800 border border-violet-200">
+                Autorité N+2
+              </span>
+              <span class="text-slate-400">&rarr;</span>
+              <span class="px-2.5 py-1.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                Notification Outlook
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end pt-2">
+            <div>
+              <label for="admin-workflow-levels" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                Niveaux de validation requis :
+              </label>
+              <select
+                id="admin-workflow-levels"
+                class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs text-slate-800"
+              >
+                <option value="2" selected>2 Niveaux (Agent &rarr; N+1 &rarr; N+2)</option>
+                <option value="1">1 Niveau (Agent &rarr; N+1)</option>
+                <option value="3">3 Niveaux (Agent &rarr; N+1 &rarr; N+2 &rarr; Direction)</option>
+              </select>
+            </div>
+
+            <div>
+              <span class="block text-[11px] font-semibold text-slate-600 mb-1">
+                Rattachement Hiérarchique :
+              </span>
+              <button
+                type="button"
+                id="btn-manage-services"
+                class="w-full py-1.5 px-3 rounded bg-marianne-blue hover:bg-blue-900 text-white text-xs font-semibold cursor-pointer"
+              >
+                Gérer l'arborescence des services
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Saisie/Consultation des Positions & Contraintes Métier -->
+        <section id="sec-positions" class="admin-module bg-white rounded-lg border border-marianne-border shadow-xs p-4">
+          <div class="pb-3 mb-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-marianne-blue">
+              3. Saisie/Consultation des Positions &amp; Contraintes Métier
+            </h3>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <form id="admin-force-position-form" class="space-y-2.5">
+              <p class="font-semibold text-slate-700">Forcer / Saisir une position :</p>
+
+              <select
+                id="admin-pos-agent"
+                class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs text-slate-800"
+              >
+                <option value="">Sélectionner un agent...</option>
+              </select>
+
+              <select
+                id="admin-pos-type"
+                class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs text-slate-800"
+              >
+                <option value="">Permission (Congé)</option>
+              </select>
+
+              <div class="grid grid-cols-2 gap-2">
+                <input
+                  id="admin-pos-start"
+                  type="date"
+                  class="rounded border border-marianne-border bg-white px-2 py-1.5 text-xs text-slate-800"
+                />
+                <input
+                  id="admin-pos-end"
+                  type="date"
+                  class="rounded border border-marianne-border bg-white px-2 py-1.5 text-xs text-slate-800"
+                />
+              </div>
+
+              <button
+                type="submit"
+                class="w-full py-1.5 px-3 rounded bg-marianne-blue hover:bg-blue-900 text-white text-xs font-semibold cursor-pointer"
+              >
+                Enregistrer la position
+              </button>
+              <p id="admin-pos-feedback" class="text-[11px] font-medium min-h-[1rem] text-emerald-700"></p>
+            </form>
+
+            <div class="space-y-2">
+              <p class="font-semibold text-slate-700">Contraintes Planning &amp; Restauration (S+1) :</p>
+
+              <label class="flex items-center gap-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="c-overlap"
+                  checked
+                  class="rounded border-slate-300 text-marianne-blue"
+                />
+                <span>Bloquer les chevauchements de positions</span>
+              </label>
+
+              <label class="flex items-center gap-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="c-stage"
+                  checked
+                  class="rounded border-slate-300 text-marianne-blue"
+                />
+                <span>Stage = Exclu des effectifs rationnaires (Repas)</span>
+              </label>
+
+              <label class="flex items-center gap-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="c-mission"
+                  checked
+                  class="rounded border-slate-300 text-marianne-blue"
+                />
+                <span>Mission = Exclu des effectifs rationnaires</span>
+              </label>
+
+              <label class="flex items-center gap-2 text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="c-quota"
+                  class="rounded border-slate-300 text-marianne-blue"
+                />
+                <span>Alerte quota d'absence équipe &gt; 30%</span>
+              </label>
+
+              <div class="pt-1">
+                <button
+                  type="button"
+                  id="btn-add-pos-type"
+                  class="w-full py-1.5 px-3 rounded border border-marianne-border bg-slate-50 hover:bg-slate-100 text-marianne-blue text-xs font-semibold cursor-pointer"
+                >
+                  + Ajouter un type de position
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Historique Global & Journal d'Audit -->
+        <section id="sec-audit" class="admin-module bg-white rounded-lg border border-marianne-border shadow-xs p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-marianne-blue">
+              4. Historique Global &amp; Journal d'Audit
+            </h3>
+            <input
+              id="admin-audit-filter"
+              type="text"
+              placeholder="Filtrer par agent, action..."
+              class="rounded border border-marianne-border bg-white px-2.5 py-1 text-xs text-slate-700 w-48"
+            />
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 pr-3 font-semibold">Horodatage</th>
+                  <th class="py-2 pr-3 font-semibold">Agent concerné</th>
+                  <th class="py-2 pr-3 font-semibold">Opération / Position</th>
+                  <th class="py-2 font-semibold">Décision &amp; Valideur</th>
+                </tr>
+              </thead>
+              <tbody id="admin-audit-tbody" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="4" class="py-4 text-center text-slate-400">Chargement...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Zone basse pleine largeur -->
+      <div id="admin-bottom-slot" class="space-y-5">
+
+
+
+        </section>
+
+        <!-- 5. Villes / Lieux Autorisés -->
+        <section id="sec-cities" class="admin-module bg-white rounded-lg border border-marianne-border shadow-xs p-4"></section>
+      </div>
+
+      <!-- 6. Paramètres d'affichage du Tableau de bord Admin -->
+      <section id="sec-settings" class="hidden bg-white rounded-lg border border-marianne-border shadow-xs p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">
+              Paramètres d'affichage du Tableau de bord Admin
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Choisissez les modules à afficher, leur zone d'emplacement et leur ordre d'apparition.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="admin-reset-prefs-btn"
+            class="px-3.5 py-2 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+          >
+            Réinitialiser par défaut
+          </button>
+        </div>
+
+        <!-- Bandeau d'information contextuel -->
+        <div id="admin-summary-banner" class="rounded border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-xs text-slate-700">
+          Agents enregistrés dans le périmètre : <strong id="admin-agents-count">0</strong>.
+        </div>
+
+        <!-- Lignes de configuration générées dynamiquement -->
+        <div id="admin-prefs-rows" class="divide-y divide-slate-200 border border-slate-200 rounded-md bg-white"></div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span id="admin-prefs-feedback" class="text-xs font-medium text-emerald-700"></span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modale : Éditer rôle -->
+  <div id="admin-role-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-lg border border-marianne-border shadow-xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <h4 class="text-sm font-bold text-marianne-blue">Éditer le rôle applicatif</h4>
+        <button type="button" id="admin-role-close" class="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <p class="text-slate-500">Utilisateur sélectionné</p>
+          <p id="admin-role-target-name" class="font-bold text-slate-800 text-sm">—</p>
+        </div>
+
+        <div>
+          <label for="admin-role-select" class="block font-semibold text-slate-700 mb-1">
+            Nouveau rôle
+          </label>
+          <select id="admin-role-select" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5">
+            <option value="AGENT">Agent</option>
+            <option value="MANAGER">Responsable N+1</option>
+            <option value="SECRETARIAT">Secrétariat</option>
+            <option value="ADMIN">Administrateur Système</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+        <button
+          type="button"
+          id="admin-role-cancel"
+          class="px-3 py-1.5 rounded border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+        >
+          Annuler
+        </button>
+        <button
+          type="button"
+          id="admin-role-save"
+          class="px-3 py-1.5 rounded bg-marianne-blue hover:bg-blue-900 text-white text-xs font-semibold cursor-pointer"
+        >
+          Enregistrer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/html/admin/js/admin-app.js"></script>
+</body>
+</html>
