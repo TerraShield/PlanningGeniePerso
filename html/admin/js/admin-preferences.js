@@ -278,4 +278,6 @@ export function setupAdminTabsAndPreferences({ adminState, escapeHtml, setPrefsF
     renderSettingsRows();
     renderCurrentView();
   }
+
+  setupAdminTabsAndPreferences();
 }
