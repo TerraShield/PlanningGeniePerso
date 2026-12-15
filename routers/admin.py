@@ -1,12 +1,10 @@
 """Administration API adapted to the application's session and database architecture."""
-import json
 import sqlite3
-from datetime import date
-from typing import Callable, Optional
+from typing import Callable
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
-from routers.admin_common import ForcePosition, RoleUpdate, _require_admin
+from routers.admin_common import (ForcePosition, PlaceCreate, PlaceUpdate, RoleUpdate, _audit, _require_admin)
 from routers.admin_places import build_admin_places_router
 
 from db.connection import DatabaseConnectionManager
