@@ -219,16 +219,15 @@ Clôture : documenter le commit et attendre le résultat local avant le lot suiv
 
 La modification d'une position existante par son agent titulaire est une opération directe, sans nouveau circuit de validation, indépendamment du type de position. Elle conserve le statut et l'étape courants, ne modifie pas les lignes de suivi de validation et ne crée aucune nouvelle étape. Les décisions déjà enregistrées restent intactes. L'annulation reste logique et invalide uniquement les étapes encore en attente, afin qu'aucune validation ne continue sur une position annulée.
 
-**Étape B1 – service métier et repository : implémentée, tests locaux à confirmer.**
+**Étape B1 – service métier et repository : implémentée.**
 
 - [x] Ajouter la lecture d'une position appartenant à un agent avec les données du type associé.
 - [x] Ajouter la mise à jour optimiste par `version`, sans exposer de modification d'identité Agent.
 - [x] Ajouter l'annulation logique (`ANNULE`) sans suppression physique.
-- [x] Lors d'une modification, conserver les décisions historiques, invalider les étapes encore en attente (`A_REVOIR`) et reconstruire le workflow si le nouveau type exige une validation.
-- [x] Une modification d'une position validée ou refusée qui nécessite validation la remet en `EN_ATTENTE`.
+- [x] Lors d'une modification par son titulaire, conserver le statut et l'étape courants, conserver intégralement l'historique de validation et ne créer aucune nouvelle étape.
 - [x] Ajouter l'audit des modifications et annulations.
 - [x] Ajouter des tests de service : modification immédiate d'une position validée sans relancer le workflow, annulation logique et rejet d'une version obsolète.
-- [ ] Exécuter les tests ciblés puis la suite complète ; résultat à communiquer par l'utilisateur.
+- [x] Tests locaux confirmés par l'utilisateur : 106 tests OK avant l'ajout des endpoints HTTP.
 
 Fichiers concernés : `repositories/position_repository.py`, `services/position_service.py`, `tests/test_position_transactions.py`.
 
