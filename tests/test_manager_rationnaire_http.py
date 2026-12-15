@@ -58,6 +58,7 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
 
             self.manager_id = add_agent("rationnaire.manager", manager_role)
             other_manager_id = add_agent("rationnaire.other.manager", manager_role)
+            self.delegate_id = add_agent("rationnaire.delegate", agent_role)
             agents = {
                 name: add_agent(f"rationnaire.{name}", agent_role, self.manager_id)
                 for name in ("present", "stage_base", "stage_outside", "mission", "excluded", "latest")
@@ -138,6 +139,45 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         self.assertTrue(all(row["effectif_total"] == 6 for row in forecast))
         self.assertEqual([row["repas_prevus"] for row in forecast], [2, 1, 0, 0, 0])
         self.assertEqual([row["taux_presence"] for row in forecast], [33, 17, 0, 0, 0])
+
+    def test_active_delegate_receives_only_the_titular_team_forecast(self):
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.execute(
+                """
+                INSERT INTO suppleances (
+                    id_titulaire, id_suppleant, date_debut, date_fin,
+                    deleguer_validation, deleguer_planning, actif
+                ) VALUES (?, ?, ?, ?, 0, 1, 1);
+                """,
+                (
+                    self.manager_id,
+                    self.delegate_id,
+                    (self.today - timedelta(days=1)).isoformat(),
+                    (self.today + timedelta(days=30)).isoformat(),
+                ),
+            )
+            conn.commit()
+
+        application = create_app(
+            db_manager_override=DatabaseConnectionManager(self.db_path),
+            identity_provider=FakeIdentityProvider("rationnaire.delegate"),
+            public_origin_override="https://planning-genie.test",
+        )
+        with TestClient(
+            application,
+            base_url="https://planning-genie.test",
+            headers={"Origin": "https://planning-genie.test"},
+        ) as client:
+            login = client.post("/api/auth/login")
+            self.assertEqual(login.status_code, 200)
+            response = client.get("/api/manager/dashboard")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["id_titulaire_effectif"], self.manager_id)
+        self.assertTrue(payload["suppleance_en_cours"]["delegated"])
+        self.assertEqual(payload["rationnaire_s1"][0]["effectif_total"], 6)
+        self.assertEqual(payload["rationnaire_s1"][0]["repas_prevus"], 2)
 
     def test_manager_rationnaire_navigation_and_scripts_are_served(self):
         with self._client() as client:
