@@ -48,4 +48,36 @@ def build_agent_preferences_router() -> APIRouter:
                 "couleur_personnalisee": True,
             }
 
+    @router.delete("/api/agent/settings/colors/{id_type_position}")
+    def reset_position_color(
+        id_type_position: int,
+        agent: dict = Depends(get_current_agent),
+        db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        with db_manager.connect() as conn:
+            cur = conn.cursor()
+            row = cur.execute(
+                """
+                SELECT couleur_hex
+                FROM types_positions
+                WHERE id_type_position = ? AND actif = 1;
+                """,
+                (id_type_position,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Type de position introuvable.")
+    
+            cur.execute(
+                """
+                DELETE FROM preferences_couleurs_agent
+                WHERE id_agent = ? AND id_type_position = ?;
+                """,
+                (agent["id_agent"], id_type_position),
+            )
+            return {
+                "updated": True,
+                "couleur_hex": row["couleur_hex"],
+                "couleur_personnalisee": False,
+            }
+
     return router
