@@ -254,7 +254,7 @@ def build_manager_router(
                             tuple(team_ids),
                         ).fetchall()
                     ]
-                rationnaire_s1 = _build_rationnaire_forecast(conn, team_ids, date.today())
+                rationnaire_s1 = _build_rationnaire_forecast(conn, team_ids, access_day)
                 return {
                     "id_titulaire_effectif": access["id_titulaire"],
                     "suppleance_en_cours": access if access["delegated"] else None,
