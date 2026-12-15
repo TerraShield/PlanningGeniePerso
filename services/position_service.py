@@ -246,26 +246,12 @@ class PositionService:
                 raise ValueError("Lieu non autorisé.")
             clean_place = place_row["libelle"]
 
-        new_status = "EN_ATTENTE" if bool(tp["necessite_validation"]) else "VALIDE"
-        new_step = 1 if new_status == "EN_ATTENTE" else 0
+        # Une modification effectuée par le titulaire est immédiate :
+        # elle conserve le statut et l'étape courants, sans relancer de validation.
+        new_status = current["statut_global"]
+        new_step = int(current.get("etape_courante") or 0)
         start = date_debut.isoformat()
         end = date_fin.isoformat()
-
-        # Keep prior decisions as history; invalidate only steps still pending.
-        self.conn.execute(
-            """
-            UPDATE validations_suivi
-            SET statut_etape = 'A_REVOIR',
-                commentaire = CASE
-                    WHEN commentaire IS NULL OR TRIM(commentaire) = ''
-                    THEN 'Étape invalidée par une modification de la position.'
-                    ELSE commentaire || char(10) || 'Étape invalidée par une modification de la position.'
-                END,
-                date_decision = CURRENT_TIMESTAMP
-            WHERE id_position = ? AND statut_etape = 'EN_ATTENTE';
-            """,
-            (id_position,),
-        )
 
         updated = self.position_repo.update_agent_position(
             id_position=id_position,
@@ -283,13 +269,6 @@ class PositionService:
         )
         if not updated:
             raise ValueError("La position a été modifiée simultanément. Rechargez le planning.")
-
-        if new_status == "EN_ATTENTE":
-            self._create_validation_steps(
-                id_position=id_position,
-                requester=agent,
-                default_workflow_id=tp["id_workflow_defaut"],
-            )
 
         overlap_count = self._record_overlaps(
             id_agent=int(agent["id_agent"]),
@@ -338,7 +317,7 @@ class PositionService:
             "id_position": id_position,
             "statut_global": new_status,
             "version": int(current["version"]) + 1,
-            "necessite_validation": new_status == "EN_ATTENTE",
+            "necessite_validation": False,
             "chevauchement_detecte": overlap_count > 0,
         }
 
