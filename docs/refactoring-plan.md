@@ -256,7 +256,7 @@ Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`
 - [x] Valider dates, demi-journées, motif, type actif et lieu autorisé côté serveur.
 - [x] Conserver transaction immédiate, identité de session, CSRF, audit et détection des chevauchements.
 - [x] Ajouter les méthodes API JavaScript de création, modification et annulation ; l'annulation transmet obligatoirement la version attendue.
-- [x] Ajouter un test HTTP vérifiant qu'une création autonome n'engendre aucune ligne dans `validations_suivi`.
+- [x] Ajouter des tests HTTP vérifiant qu'une création autonome n'engendre aucune ligne dans `validations_suivi` et que les absences exceptionnelles restent dans le parcours « Mes demandes ».
 - [ ] Adapter le calendrier interactif et sa synchronisation avec le dashboard.
 
 
@@ -269,4 +269,5 @@ Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`
 - [x] Afficher les demi-journées, lieux, motifs, légendes et badges d'absences exceptionnelles.
 - [x] Ne pas reprendre le champ `intitule` absent du modèle SQL ; le libellé du type reste l'intitulé affiché.
 - [x] Le serveur reste seul responsable de la validation des types et lieux ; la durée calculée côté navigateur n'est pas transmise.
+- [x] Les absences exceptionnelles ne peuvent pas être créées via le calendrier autonome ; elles restent soumises au parcours dédié « Mes demandes ».
 - [ ] Vérifier manuellement création, modification, annulation et affichage dans les tuiles du tableau de bord.
