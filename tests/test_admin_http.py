@@ -117,6 +117,35 @@ class AdminHttpTests(unittest.TestCase):
             }, headers=self.csrf(client))
         self.assertEqual(response.status_code, 404)
 
+    def test_admin_csv_import_creates_agent_atomically(self):
+        with self.client("admin.http") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/agents/import-csv",
+                files={"file": ("agents.csv", "login_windows;nom;prenom;role\\nnew.agent;Nouveau;Test;AGENT\\n", "text/csv")},
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["created"], 1)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM agents WHERE login_windows='new.agent'"
+            ).fetchone()[0], 1)
+
+    def test_admin_csv_import_rejects_unknown_service_without_partial_write(self):
+        with self.client("admin.http") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/agents/import-csv",
+                files={"file": ("agents.csv", "login_windows;nom;prenom;service\\nnew.agent;Nouveau;Test;SERVICE_INCONNU\\n", "text/csv")},
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 422)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM agents WHERE login_windows='new.agent'"
+            ).fetchone()[0], 0)
+
     def test_admin_can_change_agent_role(self):
         with self.client("admin.http") as client:
             self.login(client)
