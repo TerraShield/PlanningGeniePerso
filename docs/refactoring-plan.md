@@ -81,7 +81,7 @@ Aucune modification de contrat ou correction métier opportuniste dans un commit
 | Régression | Suite complète `python -m unittest discover -s tests -v` |
 | Manuel | Recette ciblée si l'interface ou le parcours utilisateur change |
 
-Référence actuelle confirmée par l'utilisateur : **103 tests OK** après les lots d'extraction Agent jusqu'aux préférences de couleurs. Le nettoyage final de `app.py` doit encore être validé localement.
+Référence actuelle confirmée par l'utilisateur : **103 tests OK** après les extractions Agent, Manager et Admin déjà validées. Chaque nouveau lot reste soumis à une nouvelle exécution locale de la suite complète.
 
 ### F. Dimension Git / livraison
 
@@ -128,9 +128,11 @@ Ordre strict :
 2. [x] Extraire décodage, détection du séparateur, normalisation des en-têtes et validation des lignes dans `services/admin_csv.py`.
 3. [x] Isoler l'application des lignes et l'écriture de l'audit dans `apply_agent_import()` ; la fonction reçoit la connexion déjà ouverte et ne valide/commit pas elle-même.
 4. [x] Conserver dans le routeur la limite de 5 Mo, les réponses HTTP et la transaction `immediate=True` ; le service valide les références rôle/service/N+1 sans écrire pendant le staging.
-5. [ ] Tester import valide, invalide, volumineux et rollback après l'extraction de l'orchestration.
+5. [x] Suite complète communiquée : 103 tests OK après l'extraction transactionnelle et les extractions Admin suivantes. Les scénarios CSV ciblés (valide, invalide, volumineux, rollback) restent à compléter en recette dédiée.
 6. [x] Extraire le read model du dashboard dans `services/admin_dashboard.py` ; le routeur conserve le contrôle d'accès et la connexion en lecture seule.
 7. [x] Extraire les routes des lieux autorisés dans `routers/admin_places.py` et les modèles/helpers partagés dans `routers/admin_common.py` ; `routers/admin.py` compose le routeur et réexporte les symboles historiques.
+8. [x] Extraire la modification du rôle d'un agent dans `routers/admin_agents.py` ; conserver le modèle `RoleUpdate` réexporté depuis `routers.admin` et la transaction/audit.
+9. [ ] Extraire le forçage de position dans `routers/admin_positions.py`.
 
 ### Lot 5 – Frontend
 1. [ ] Cartographier les fonctions, états, événements et appels API d'`admin-app.js`.
@@ -167,8 +169,8 @@ Ordre strict :
 | Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
 | Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation des lignes extraits | 103 tests OK communiqués |
 | Admin – import transactionnel (extraction 4.2) | `services/admin_csv.py::apply_agent_import` ; écritures agents et audit dans la transaction fournie ; le routeur garde HTTP et `connect(immediate=True)` | 103 tests OK communiqués avant lot dashboard |
-| Admin – dashboard (extraction 4.3) | `services/admin_dashboard.py` ; lectures et calcul KPI extraits ; routeur conserve contrôle Admin et connexion | 103 tests OK communiqués |
-| Admin – lieux autorisés (extraction 4.4) | `routers/admin_places.py` ; modèles et helpers communs dans `routers/admin_common.py` ; routeur Admin compose le sous-routeur et conserve les réexports | Tests locaux à exécuter |
+| Admin – dashboard (extraction 4.3) | `services/admin_dashboard.py` ; lectures et calcul KPI extraits ; routeur conserve contrôle Admin et connexion | 103 tests OK communiqués (deux exécutions) |
+| Admin – lieux autorisés (extraction 4.4) | `routers/admin_places.py` ; modèles et helpers communs dans `routers/admin_common.py` ; routeur Admin compose le sous-routeur et conserve les réexports | 103 tests OK communiqués |\n| Admin – gestion des rôles (extraction 4.5) | `routers/admin_agents.py` ; route `PATCH /api/admin/agents/{id_agent}/role` extraite ; modèle `RoleUpdate` conservé dans `routers.admin` | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
