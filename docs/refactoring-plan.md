@@ -182,7 +182,8 @@ Ordre strict :
 | Admin – import transactionnel (extraction 4.2) | `services/admin_csv.py::apply_agent_import` ; écritures agents et audit dans la transaction fournie ; le routeur garde HTTP et `connect(immediate=True)` | 103 tests OK communiqués avant lot dashboard |
 | Admin – dashboard (extraction 4.3) | `services/admin_dashboard.py` ; lectures et calcul KPI extraits ; routeur conserve contrôle Admin et connexion | 103 tests OK communiqués (deux exécutions) |
 | Admin – lieux autorisés (extraction 4.4) | `routers/admin_places.py` ; modèles et helpers communs dans `routers/admin_common.py` ; routeur Admin compose le sous-routeur et conserve les réexports | 103 tests OK communiqués |
-| Admin – gestion des rôles (extraction 4.5) | `routers/admin_agents.py` ; route `PATCH /api/admin/agents/{id_agent}/role` extraite ; modèle `RoleUpdate` conservé dans `routers.admin` | 103 tests OK communiqués |\n| Admin – forçage de position (extraction 4.6) | `routers/admin_positions.py` ; route `POST /api/admin/positions/force` extraite ; modèle `ForcePosition` conservé dans `routers.admin` | 103 tests OK communiqués |
+| Admin – gestion des rôles (extraction 4.5) | `routers/admin_agents.py` ; route `PATCH /api/admin/agents/{id_agent}/role` extraite ; modèle `RoleUpdate` conservé dans `routers.admin` | 103 tests OK communiqués |
+| Admin – forçage de position (extraction 4.6) | `routers/admin_positions.py` ; route `POST /api/admin/positions/force` extraite ; modèle `ForcePosition` conservé dans `routers.admin` | 103 tests OK communiqués |
 
 ### Anomalies préexistantes observées
 
