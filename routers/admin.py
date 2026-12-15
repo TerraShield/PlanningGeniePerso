@@ -1,10 +1,6 @@
 """Administration API adapted to the application's session and database architecture."""
-import csv
-import io
 import json
-import re
 import sqlite3
-import unicodedata
 from datetime import date
 from typing import Callable, Optional
 
@@ -12,6 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from db.connection import DatabaseConnectionManager
+from services.admin_csv import parse_agent_csv, stage_agent_import
 
 
 class PlaceCreate(BaseModel):
@@ -281,8 +278,6 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
             raise HTTPException(status_code=413, detail="Le fichier CSV dépasse la limite de 5 Mo.")
         if not raw:
             raise HTTPException(status_code=400, detail="Le fichier CSV est vide.")
-        from services.admin_csv import parse_agent_csv, stage_agent_import
-
         try:
             rows = parse_agent_csv(raw)
         except ValueError as exc:
