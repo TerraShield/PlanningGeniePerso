@@ -56,7 +56,8 @@ export function applyTilesLayout(state) {
     state.activeNav === "dashboard" ||
     state.activeNav === "planning" ||
     state.activeNav === "requests" ||
-    state.activeNav === "replacements";
+    state.activeNav === "replacements" ||
+    state.activeNav === "rationnaire";
 
   let visibleRightCount = 0;
 
@@ -72,12 +73,14 @@ export function applyTilesLayout(state) {
 
     const showInCurrentNav =
       state.activeNav === "dashboard" ||
+      (state.activeNav === "rationnaire" && tile.id === "rationnaire") ||
       (state.activeNav === "planning" &&
         (tile.id === "team_planning" || tile.id === "bulk_planning_tool")) ||
       (state.activeNav === "requests" && tile.id === "pending_requests") ||
       (state.activeNav === "replacements" && tile.id === "delegation_tool");
 
-    const shouldDisplay = tile.visible && showInCurrentNav;
+    const shouldDisplay = showInCurrentNav &&
+      (state.activeNav === "rationnaire" || tile.visible);
     el.classList.toggle("hidden", !shouldDisplay);
 
     if (tile.zone === "right" && shouldDisplay) {
@@ -185,6 +188,52 @@ export function renderTilesSettings(state) {
   });
 }
 
+export function renderRationnaire(rows = []) {
+  const slot = document.getElementById("mgr-rationnaire-slot");
+  if (!slot) return;
+
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const body = safeRows.length
+    ? safeRows.map((row) => {
+        const meals = Number(row.repas_prevus || 0);
+        const total = Number(row.effectif_total || 0);
+        const rate = Number(row.taux_presence || 0);
+        return `
+          <tr class="border-b border-slate-100 last:border-0">
+            <td class="py-2.5 pr-3 font-medium text-slate-800">${escapeHtml(row.jour || "")}</td>
+            <td class="py-2.5 pr-3 text-slate-600">${escapeHtml(formatDateFr(row.date || ""))}</td>
+            <td class="py-2.5 pr-3 text-slate-700">${total.toLocaleString("fr-FR")}</td>
+            <td class="py-2.5 pr-3 text-slate-700">${rate.toLocaleString("fr-FR")} %</td>
+            <td class="py-2.5 font-semibold text-slate-800">${meals.toLocaleString("fr-FR")}</td>
+          </tr>`;
+      }).join("")
+    : '<tr><td colspan="5" class="py-4 text-center text-slate-500">Aucune donnée prévisionnelle disponible.</td></tr>';
+
+  slot.innerHTML = `
+    <section class="rounded-lg border border-marianne-border bg-white p-4 shadow-xs">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-marianne-blue">Restauration collective — effectifs prévisionnels S+1</h2>
+          <p class="mt-1 text-xs text-slate-500">Prévision du lundi au vendredi, selon les positions de l'équipe et les déclarations « non mangeant ».</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 text-marianne-muted">
+              <th class="py-2 pr-3 font-semibold">Jour</th>
+              <th class="py-2 pr-3 font-semibold">Date</th>
+              <th class="py-2 pr-3 font-semibold">Effectif total</th>
+              <th class="py-2 pr-3 font-semibold">Taux estimé</th>
+              <th class="py-2 font-semibold">Repas prévus</th>
+            </tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
 export function renderTeamList(members) {
   const listEl = document.getElementById("manager-team-list");
   if (!listEl) return;
@@ -234,7 +283,8 @@ export function switchNav(navKey, state) {
     navKey === "dashboard" ||
     navKey === "planning" ||
     navKey === "requests" ||
-    navKey === "replacements"
+    navKey === "replacements" ||
+    navKey === "rationnaire"
   ) {
     centerTiles?.classList.remove("hidden");
     applyTilesLayout(state);
