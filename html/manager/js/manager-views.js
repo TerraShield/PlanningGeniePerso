@@ -65,7 +65,10 @@ export function applyTilesLayout(state) {
     const el = document.querySelector(`[data-tile-id="${tile.id}"]`);
     if (!el) continue;
 
-    if (tile.zone === "right") {
+    // The rationnaire has its own navigation view and must always occupy
+    // the main column, regardless of the user's saved tile-zone preference.
+    const placeInRightColumn = tile.zone === "right" && state.activeNav !== "rationnaire";
+    if (placeInRightColumn) {
       rightContainer.appendChild(el);
     } else {
       centerContainer.appendChild(el);
@@ -83,7 +86,7 @@ export function applyTilesLayout(state) {
       (state.activeNav === "rationnaire" || tile.visible);
     el.classList.toggle("hidden", !shouldDisplay);
 
-    if (tile.zone === "right" && shouldDisplay) {
+    if (placeInRightColumn && shouldDisplay) {
       visibleRightCount += 1;
     }
   }
