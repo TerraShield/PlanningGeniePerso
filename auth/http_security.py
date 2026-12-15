@@ -12,7 +12,6 @@ CSRF_COOKIE_NAME = "planning_genie_csrf"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 SESSION_COOKIE_MAX_AGE = 30 * 60
 
-
 def _set_auth_cookies(response, session_token: str, csrf_token: str, *, secure: bool = True) -> None:
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
