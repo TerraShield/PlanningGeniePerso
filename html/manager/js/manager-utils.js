@@ -24,6 +24,30 @@ export function apiUrl(path, loginOverride = asLogin) {
   return `${path}${sep}as_login=${encodeURIComponent(loginOverride)}`;
 }
 
+export function csrfCookie() {
+  const item = document.cookie.split("; ").find((part) => part.startsWith("planning_genie_csrf="));
+  return item ? decodeURIComponent(item.slice("planning_genie_csrf=".length)) : "";
+}
+
+export function apiFetch(url, options = {}) {
+  const method = String(options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const token = csrfCookie();
+    if (token) headers.set("X-CSRF-Token", token);
+  }
+  return fetch(url, {
+    ...options,
+    method,
+    headers,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+}
+
 export function toLocalIsoDate(dt) {
   const y = dt.getFullYear();
   const m = String(dt.getMonth() + 1).padStart(2, "0");
@@ -34,7 +58,7 @@ export function toLocalIsoDate(dt) {
 export function getMondayIso(isoStr) {
   const [y, m, d] = isoStr.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
-  const diffToMonday = (dt.getDay() + 6) % 7; // Lun = 0 ... Dim = 6
+  const diffToMonday = (dt.getDay() + 6) % 7;
   dt.setDate(dt.getDate() - diffToMonday);
   return toLocalIsoDate(dt);
 }
@@ -65,7 +89,8 @@ export function escapeHtml(val) {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 export const DEFAULT_TILES = [

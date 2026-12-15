@@ -2,11 +2,15 @@
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-marianne-border pb-3">
     <h2 class="text-lg font-bold">Mon Planning</h2>
     <div class="flex items-center gap-2">
-      <button id="prev-month" type="button" class="px-2.5 py-1 text-xs border border-marianne-border rounded hover:bg-slate-100">←</button>
+      <button id="prev-month" type="button" class="px-2.5 py-1 text-xs border border-marianne-border rounded hover:bg-slate-100 cursor-pointer">←</button>
       <span id="current-month-label" class="text-xs font-semibold px-2">--</span>
-      <button id="next-month" type="button" class="px-2.5 py-1 text-xs border border-marianne-border rounded hover:bg-slate-100">→</button>
+      <button id="next-month" type="button" class="px-2.5 py-1 text-xs border border-marianne-border rounded hover:bg-slate-100 cursor-pointer">→</button>
     </div>
   </div>
+
+  <p class="text-xs text-marianne-muted">
+    Cliquez sur un jour du calendrier pour définir ou modifier votre position, l'intitulé et le lieu.
+  </p>
 
   <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-marianne-muted">
     <div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div>
@@ -15,3 +19,62 @@
 
   <div id="planning-legend" class="flex flex-wrap gap-3 pt-2 border-t border-marianne-border text-xs"></div>
 </section>
+
+<!-- Modale déclenchée au clic sur un jour du calendrier -->
+<div id="agent-planning-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
+  <div class="bg-white border border-marianne-border rounded shadow-lg w-full max-w-md p-5 space-y-4 text-sm">
+    <div class="flex items-center justify-between border-b border-marianne-border pb-2">
+      <h3 id="agent-planning-modal-title" class="font-bold text-base text-slate-900">Modifier le planning</h3>
+      <button id="agent-planning-modal-close" type="button" class="text-slate-500 hover:text-slate-800 text-lg leading-none cursor-pointer">&times;</button>
+    </div>
+
+    <div id="agent-planning-feedback" class="hidden rounded border px-3 py-2 text-xs"></div>
+
+    <form id="agent-planning-form" class="space-y-3">
+      <div>
+        <label for="agent-pos-type" class="block text-xs font-medium mb-1">Type de position <span class="text-marianne-red">*</span></label>
+        <select id="agent-pos-type" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm bg-white"></select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="agent-pos-start" class="block text-xs font-medium mb-1">Date début <span class="text-marianne-red">*</span></label>
+          <input id="agent-pos-start" type="date" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label for="agent-pos-end" class="block text-xs font-medium mb-1">Date fin <span class="text-marianne-red">*</span></label>
+          <input id="agent-pos-end" type="date" required class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label for="agent-pos-intitule" class="block text-xs font-medium mb-1">Intitulé</label>
+        <input id="agent-pos-intitule" type="text" placeholder="Ex. Permanence, Déplacement..." class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+      </div>
+
+      <div>
+        <label for="agent-pos-emplacement" class="block text-xs font-medium mb-1">Lieu</label>
+        <input id="agent-pos-emplacement" type="text" placeholder="Ex. Angers (49000), Tours (37000)..." class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+      </div>
+
+      <div>
+        <label for="agent-pos-motif" class="block text-xs font-medium mb-1">Motif / Précision</label>
+        <input id="agent-pos-motif" type="text" placeholder="Motif ou précision..." class="w-full rounded border border-marianne-border px-3 py-2 text-sm" />
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-marianne-border gap-2">
+        <button id="agent-pos-delete" type="button" class="hidden px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">
+          Supprimer
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="agent-pos-cancel" type="button" class="px-3 py-1.5 rounded border border-marianne-border hover:bg-slate-100 text-xs font-medium cursor-pointer">
+            Annuler
+          </button>
+          <button type="submit" class="px-3.5 py-1.5 rounded bg-marianne-blue hover:bg-marianne-blueHover text-white text-xs font-semibold cursor-pointer">
+            Enregistrer
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>

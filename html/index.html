@@ -135,6 +135,12 @@
             Procéder à la connexion
           </button>
         </div>
+
+        <div id="dev-test-login" class="hidden mt-5 border border-dashed border-amber-400 bg-amber-50 rounded-md p-4">
+          <div class="font-semibold text-xs uppercase tracking-wide text-amber-900">Mode test local — profils fictifs</div>
+          <p class="mt-1 text-xs text-amber-800">Disponible uniquement lorsque le serveur est explicitement configuré en développement. Choisissez un profil pour ouvrir sa session.</p>
+          <div id="dev-test-users" class="mt-3 flex flex-wrap gap-2"></div>
+        </div>
       </div>
 
       <!-- Liens institutionnels bas de carte -->
@@ -153,46 +159,7 @@
       </div>
     </section>
 
-    <!-- Bloc de test / simulation (utile en développement local) -->
-    <section id="dev-override-box" class="mt-6 bg-white border border-dashed border-slate-300 rounded-md p-4 text-xs">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <span class="font-semibold text-marianne-text uppercase tracking-wide">
-          Mode test local (simulation de session Windows)
-        </span>
-        <span class="text-marianne-muted">Désactivé en production si <code class="font-mono">ALLOW_LOGIN_OVERRIDE=false</code></span>
-      </div>
 
-      <div class="flex flex-wrap gap-2 mb-3">
-        <button type="button" data-login="j.dupont" class="preset-btn px-2.5 py-1 rounded border border-marianne-border hover:bg-slate-100 font-mono">
-          j.dupont (Agent)
-        </button>
-        <button type="button" data-login="p.martin" class="preset-btn px-2.5 py-1 rounded border border-marianne-border hover:bg-slate-100 font-mono">
-          p.martin (Manager N+1)
-        </button>
-        <button type="button" data-login="s.bernard" class="preset-btn px-2.5 py-1 rounded border border-marianne-border hover:bg-slate-100 font-mono">
-          s.bernard (Secrétariat)
-        </button>
-        <button type="button" data-login="admin_tartenson" class="preset-btn px-2.5 py-1 rounded border border-marianne-border hover:bg-slate-100 font-mono">
-          admin_tartenson (Admin)
-        </button>
-      </div>
-
-      <div class="flex gap-2">
-        <input
-          id="custom-login-input"
-          type="text"
-          placeholder="Ex. j.dupont ou login_inconnu"
-          class="flex-1 px-3 py-1.5 rounded border border-marianne-border font-mono text-xs focus:outline-none focus:border-marianne-blue"
-        />
-        <button
-          id="btn-test-custom"
-          type="button"
-          class="px-3 py-1.5 rounded bg-slate-800 text-white hover:bg-slate-700 font-medium"
-        >
-          Tester ce login
-        </button>
-      </div>
-    </section>
   </main>
 
   <!-- Modale simple d'information -->
@@ -209,35 +176,13 @@
   </div>
 
   <script>
-    const ADMIN_LOGIN_STORAGE_KEY = "planning_genie_as_login";
     const sessionBadge = document.getElementById("session-badge");
     const acceptCheckbox = document.getElementById("accept-policy");
     const btnProceed = document.getElementById("btn-proceed");
     const btnCancel = document.getElementById("btn-cancel");
     const authFeedback = document.getElementById("auth-feedback");
-    const customLoginInput = document.getElementById("custom-login-input");
-    const btnTestCustom = document.getElementById("btn-test-custom");
-
-    function persistAsLogin(login) {
-      try {
-        if (login && login.trim()) {
-          const clean = login.trim();
-          sessionStorage.setItem(ADMIN_LOGIN_STORAGE_KEY, clean);
-          localStorage.setItem(ADMIN_LOGIN_STORAGE_KEY, clean);
-        } else {
-          sessionStorage.removeItem(ADMIN_LOGIN_STORAGE_KEY);
-          localStorage.removeItem(ADMIN_LOGIN_STORAGE_KEY);
-        }
-      } catch {
-        // ignorer si stockage indisponible
-      }
-    }
-
-    function buildTargetUrl(baseRoute, overrideLogin) {
-      if (!overrideLogin) return baseRoute;
-      const sep = baseRoute.includes("?") ? "&" : "?";
-      return `${baseRoute}${sep}as_login=${encodeURIComponent(overrideLogin)}`;
-    }
+    const devTestLogin = document.getElementById("dev-test-login");
+    const devTestUsers = document.getElementById("dev-test-users");
 
     function showFeedback(type, message) {
       authFeedback.classList.remove("hidden", "bg-red-50", "border-red-300", "text-red-800", "bg-emerald-50", "border-emerald-300", "text-emerald-800", "bg-amber-50", "border-amber-300", "text-amber-800");
@@ -261,94 +206,92 @@
       document.getElementById("info-modal").classList.add("hidden");
     }
 
-    async function authenticate(overrideLogin = null) {
+    async function authenticate(testLogin = null) {
       if (!acceptCheckbox.checked) {
-        showFeedback("warning", "Veuillez cocher l'acceptation des conditions d'utilisation avant de continuer.");
+        showFeedback("warning", "Veuillez accepter les conditions d'utilisation avant de continuer.");
         return;
       }
-
-      const cleanOverride = overrideLogin && overrideLogin.trim() ? overrideLogin.trim() : null;
-      persistAsLogin(cleanOverride);
-
       btnProceed.disabled = true;
       btnProceed.textContent = "Connexion en cours...";
-
       try {
-        const url = cleanOverride
-          ? `/api/auth/session?as_login=${encodeURIComponent(cleanOverride)}`
-          : "/api/auth/session";
-
-        const response = await fetch(url, { credentials: "same-origin" });
-        const data = await response.json();
-
-        if (!response.ok) {
-          const detail = data.detail;
-          const msg = typeof detail === "object" && detail?.message
-            ? `${detail.message} (session détectée : ${detail.login_windows || "inconnue"})`
-            : (detail || `Erreur d'authentification (HTTP ${response.status}).`);
-          showFeedback("error", msg);
+        const headers = testLogin ? { "X-Planning-Genie-Test-Login": testLogin } : {};
+        const loginResponse = await fetch("/api/auth/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers
+        });
+        const loginData = await loginResponse.json().catch(() => ({}));
+        if (!loginResponse.ok) {
+          const detail = loginData.detail;
+          showFeedback("error", typeof detail === "string" ? detail : "Erreur d'authentification (HTTP " + loginResponse.status + ").");
           return;
         }
-
-        const effectiveLogin = cleanOverride || data.user?.login_windows || null;
-        if (effectiveLogin) {
-          persistAsLogin(effectiveLogin);
+        const sessionResponse = await fetch("/api/auth/session", { method: "GET", credentials: "same-origin" });
+        const profile = await sessionResponse.json().catch(() => ({}));
+        if (!sessionResponse.ok) {
+          const detail = profile.detail;
+          showFeedback("error", typeof detail === "string" ? detail : "Impossible de récupérer le profil (HTTP " + sessionResponse.status + ").");
+          return;
         }
-
-        // Sauvegarde légère de la session courante pour les écrans suivants
-        sessionStorage.setItem("planning_genie_session", JSON.stringify(data));
-        showFeedback("success", `Authentifié : ${data.user.prenom} ${data.user.nom} (${data.user.role.libelle}). Redirection...`);
-
-        const targetUrl = buildTargetUrl(data.default_route, cleanOverride);
-        setTimeout(() => {
-          window.location.href = targetUrl;
-        }, 500);
-      } catch (err) {
+        if (!profile.authenticated || !profile.user || !profile.default_route) {
+          showFeedback("error", "Le serveur a retourné un profil de session incomplet.");
+          return;
+        }
+        const user = profile.user;
+        const fullName = ((user.prenom || "") + " " + (user.nom || "")).trim();
+        const role = user.role?.libelle || "rôle non défini";
+        showFeedback("success", "Authentifié : " + (fullName || user.login_windows) + " (" + role + "). Redirection...");
+        window.setTimeout(() => window.location.assign(profile.default_route), 500);
+      } catch {
         showFeedback("error", "Impossible de joindre le serveur d'authentification.");
       } finally {
         btnProceed.disabled = false;
         btnProceed.textContent = "Procéder à la connexion";
       }
     }
-
-    async function inspectSystemSession() {
+    async function loadDevelopmentTestUsers() {
       try {
-        const res = await fetch("/api/auth/session");
-        const data = await res.json();
-        const sysLogin = data.system_login_windows || data.detail?.login_windows || "non détectée";
-        sessionBadge.textContent = `Session système : ${sysLogin}`;
+        const response = await fetch("/api/auth/dev-users", { credentials: "same-origin" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.enabled || !Array.isArray(data.users) || data.users.length === 0) return;
+
+        devTestUsers.replaceChildren();
+        data.users.forEach((user) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "px-3 py-2 rounded border border-amber-300 bg-white text-xs font-medium text-amber-950 hover:bg-amber-100";
+          button.textContent = user.prenom + " " + user.nom + " — " + user.role;
+          button.addEventListener("click", () => authenticate(user.login_windows));
+          devTestUsers.appendChild(button);
+        });
+        devTestLogin.classList.remove("hidden");
       } catch {
-        sessionBadge.textContent = "Session système : hors ligne";
+        // The test-login endpoint is intentionally absent outside local development.
       }
     }
 
-    btnProceed.addEventListener("click", () => authenticate(null));
+    async function inspectSystemSession() {
+      try {
+        const res = await fetch("/api/auth/session", { method: "GET", credentials: "same-origin" });
+        if (!res.ok) { sessionBadge.textContent = "Authentification requise"; return; }
+        const profile = await res.json();
+        const user = profile.user || {};
+        sessionBadge.textContent = profile.authenticated
+          ? "Session active : " + (user.login_windows || "utilisateur authentifié")
+          : "Authentification requise";
+      } catch {
+        sessionBadge.textContent = "Serveur indisponible";
+      }
+    }
+    btnProceed.addEventListener("click", () => authenticate());
 
     btnCancel.addEventListener("click", () => {
-      persistAsLogin(null);
-      showFeedback("warning", "Connexion annulée. Vous pouvez fermer cet onglet ou sélectionner un profil de test.");
-    });
-
-    document.querySelectorAll(".preset-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const login = btn.dataset.login;
-        customLoginInput.value = login;
-        persistAsLogin(login);
-        authenticate(login);
-      });
-    });
-
-    btnTestCustom.addEventListener("click", () => {
-      const val = customLoginInput.value.trim();
-      if (!val) {
-        showFeedback("warning", "Saisissez un login Windows à tester.");
-        return;
-      }
-      persistAsLogin(val);
-      authenticate(val);
+      showFeedback("warning", "Connexion annulée. Vous pouvez fermer cet onglet.");
     });
 
     inspectSystemSession();
+    loadDevelopmentTestUsers();
   </script>
 </body>
 </html>

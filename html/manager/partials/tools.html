@@ -68,6 +68,37 @@
         </select>
       </div>
 
+      <div class="space-y-1 text-xs">
+        <label for="bulk-intitule" class="block font-medium text-slate-700">Intitulé</label>
+        <input
+          id="bulk-intitule"
+          type="text"
+          placeholder="Ex. Permanence, Déplacement..."
+          class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs"
+        />
+      </div>
+
+      <div class="space-y-1 text-xs">
+        <label for="bulk-emplacement" class="block font-medium text-slate-700">Lieu</label>
+        <input
+          id="bulk-emplacement"
+          type="text"
+          placeholder="Ex. Angers, Tours, Site extérieur..."
+          class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs"
+        />
+      </div>
+
+      <div class="space-y-1 text-xs">
+        <label for="bulk-motif" class="block font-medium text-slate-700">Motif <span class="text-red-600">*</span></label>
+        <input
+          id="bulk-motif"
+          type="text"
+          required
+          placeholder="Motif obligatoire..."
+          class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5 text-xs"
+        />
+      </div>
+
       <button
         id="btn-apply-bulk"
         type="button"

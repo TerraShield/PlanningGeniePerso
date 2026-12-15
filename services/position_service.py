@@ -176,8 +176,6 @@ class PositionService:
             },
         )
 
-        self.conn.commit()
-
         return {
             "id_position": id_position,
             "statut_global": statut_global,

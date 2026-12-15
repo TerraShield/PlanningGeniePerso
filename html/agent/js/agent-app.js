@@ -1,7 +1,7 @@
-import { AgentApiClient } from "./agent-api.js?v=7";
-import { MonthCalendarView } from "./agent-calendar.js?v=7";
-import { PositionFormController } from "./agent-form.js?v=6";
-import { PositionsTableView } from "./agent-positions-table.js?v=6";
+import { AgentApiClient } from "./agent-api.js?v=12";
+import { formatDateFr, MonthCalendarView } from "./agent-calendar.js?v=12";
+import { PositionFormController } from "./agent-form.js?v=8";
+import { PositionsTableView } from "./agent-positions-table.js?v=8";
 import { TabNavigator } from "./agent-tabs.js?v=6";
 import { TileManager } from "./agent-tiles.js?v=6";
 
@@ -29,6 +29,18 @@ function getEffectiveLogin() {
   }
 }
 
+function getLocalTodayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -38,89 +50,84 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
-function getLocalTodayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")}`;
-}
-
 const effectiveLogin = getEffectiveLogin();
-
 const apiClient = new AgentApiClient(effectiveLogin);
-const calendarView = new MonthCalendarView();
+const calendarView = new MonthCalendarView(apiClient, {
+  onPlanningUpdated: async () => {
+    await loadDashboard();
+  }
+});
 const tableView = new PositionsTableView();
 const tileManager = new TileManager(effectiveLogin);
 
 let latestDashboardData = null;
 let currentYearMonth = getLocalTodayIso().slice(0, 7);
 
-function showRepasFeedback(type, msg) {
-  const el = document.getElementById("repas-feedback");
-  if (!el) return;
-  el.classList.remove(
+function showRepasFeedback(type, message) {
+  const element = document.getElementById("repas-feedback");
+  if (!element) return;
+  element.classList.remove(
     "hidden",
     "bg-red-50", "border-red-300", "text-red-800",
     "bg-emerald-50", "border-emerald-300", "text-emerald-800"
   );
   if (type === "error") {
-    el.classList.add("bg-red-50", "border-red-300", "text-red-800");
+    element.classList.add("bg-red-50", "border-red-300", "text-red-800");
   } else {
-    el.classList.add("bg-emerald-50", "border-emerald-300", "text-emerald-800");
+    element.classList.add("bg-emerald-50", "border-emerald-300", "text-emerald-800");
   }
-  el.textContent = msg;
+  element.textContent = message;
 }
 
 async function loadRepasExclusions() {
   const dateInput = document.getElementById("agent-repas-date");
-  const listEl = document.getElementById("agent-repas-list");
-  if (!listEl) return;
+  const listElement = document.getElementById("agent-repas-list");
+  if (!listElement) return;
 
-  const refDate = dateInput?.value || `${currentYearMonth}-01`;
-  const monthParam = refDate.slice(0, 7);
+  const referenceDate = dateInput?.value || `${currentYearMonth}-01`;
+  const month = referenceDate.slice(0, 7);
 
   try {
-    const { ok, status, data } = await apiClient.fetchMealExclusions(monthParam);
+    const { ok, status, data } = await apiClient.fetchMealExclusions(month);
     if (!ok) {
-      listEl.innerHTML = `<span class="text-red-700">Impossible de charger les déclarations (${status}).</span>`;
+      listElement.textContent = `Impossible de charger les déclarations (HTTP ${status}).`;
       return;
     }
 
     const exclusions = Array.isArray(data?.exclusions) ? data.exclusions : [];
     if (!exclusions.length) {
-      listEl.innerHTML = `<span class="text-marianne-muted">Aucun jour déclaré « non mangeant » sur ${escapeHtml(monthParam)}.</span>`;
+      listElement.textContent = `Aucun jour déclaré « non mangeant » sur ${month}.`;
       return;
     }
 
-    listEl.innerHTML = exclusions
-      .map(
-        (item) => `
-        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
-          <strong class="font-semibold">${escapeHtml(item.date_jour)}</strong>
-          ${item.motif ? `<span class="text-amber-700">(${escapeHtml(item.motif)})</span>` : ""}
-          <button
-            type="button"
-            data-delete-repas-date="${escapeHtml(item.date_jour)}"
-            title="Retirer pour ce jour"
-            class="text-amber-800 hover:text-red-700 font-bold cursor-pointer"
-          >
-            ×
-          </button>
-        </span>
-      `
-      )
+    listElement.innerHTML = exclusions
+      .map((item) => {
+        const rawDate = escapeHtml(item.date_jour);
+        const safeDateFr = escapeHtml(formatDateFr(item.date_jour));
+        const safeMotif = escapeHtml(item.motif);
+        return `
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+            <strong class="font-semibold">${safeDateFr}</strong>
+            ${safeMotif ? `<span class="text-amber-700">(${safeMotif})</span>` : ""}
+            <button
+              type="button"
+              data-delete-repas-date="${rawDate}"
+              title="Retirer pour ce jour"
+              class="text-amber-800 hover:text-red-700 font-bold cursor-pointer"
+            >×</button>
+          </span>
+        `;
+      })
       .join("");
 
-    listEl.querySelectorAll("[data-delete-repas-date]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const targetDate = btn.getAttribute("data-delete-repas-date");
-        if (targetDate) {
-          await submitMealExclusion(targetDate, false, null);
-        }
+    listElement.querySelectorAll("[data-delete-repas-date]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const targetDate = button.getAttribute("data-delete-repas-date");
+        if (targetDate) await submitMealExclusion(targetDate, false, null);
       });
     });
   } catch (err) {
-    listEl.innerHTML = `<span class="text-red-700">Erreur réseau : ${escapeHtml(err.message)}</span>`;
+    listElement.textContent = `Erreur réseau lors du chargement des déclarations (${err.message}).`;
   }
 }
 
@@ -129,6 +136,8 @@ async function submitMealExclusion(dateJour, nonMangeant, motif) {
     showRepasFeedback("error", "Veuillez sélectionner un jour.");
     return;
   }
+
+  const dateFr = formatDateFr(dateJour);
 
   try {
     const { ok, status, data } = await apiClient.setMealExclusion({
@@ -141,7 +150,7 @@ async function submitMealExclusion(dateJour, nonMangeant, motif) {
       const detail =
         typeof data?.detail === "string"
           ? data.detail
-          : `Erreur (${status}) lors de l'enregistrement.`;
+          : `Erreur HTTP ${status} lors de l'enregistrement.`;
       showRepasFeedback("error", detail);
       return;
     }
@@ -149,42 +158,36 @@ async function submitMealExclusion(dateJour, nonMangeant, motif) {
     showRepasFeedback(
       "success",
       nonMangeant
-        ? `Enregistré : vous êtes marqué « non mangeant » le ${dateJour}.`
-        : `Indication retirée pour le ${dateJour}.`
+        ? `Enregistré : vous êtes marqué « non mangeant » le ${dateFr}.`
+        : `Indication retirée pour le ${dateFr}.`
     );
 
     if (!nonMangeant) {
-      const motifEl = document.getElementById("agent-repas-motif");
-      if (motifEl) motifEl.value = "";
+      const motifInput = document.getElementById("agent-repas-motif");
+      if (motifInput) motifInput.value = "";
     }
-
     await loadRepasExclusions();
   } catch (err) {
-    showRepasFeedback("error", `Erreur réseau : ${err.message}`);
+    showRepasFeedback("error", `Erreur réseau lors de l'enregistrement (${err.message}).`);
   }
 }
 
 function bindRepasControls() {
-  const dateEl = document.getElementById("agent-repas-date");
-  const motifEl = document.getElementById("agent-repas-motif");
-  const formEl = document.getElementById("agent-repas-form");
-  const clearBtn = document.getElementById("btn-agent-retirer-non-mangeant");
+  const dateInput = document.getElementById("agent-repas-date");
+  const motifInput = document.getElementById("agent-repas-motif");
+  const form = document.getElementById("agent-repas-form");
+  const clearButton = document.getElementById("btn-agent-retirer-non-mangeant");
 
-  if (dateEl && !dateEl.value) {
-    dateEl.value = getLocalTodayIso();
-  }
+  if (dateInput && !dateInput.value) dateInput.value = getLocalTodayIso();
+  dateInput?.addEventListener("change", loadRepasExclusions);
 
-  dateEl?.addEventListener("change", () => {
-    loadRepasExclusions();
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await submitMealExclusion(dateInput?.value, true, motifInput?.value);
   });
 
-  formEl?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    await submitMealExclusion(dateEl?.value, true, motifEl?.value);
-  });
-
-  clearBtn?.addEventListener("click", async () => {
-    await submitMealExclusion(dateEl?.value, false, null);
+  clearButton?.addEventListener("click", async () => {
+    await submitMealExclusion(dateInput?.value, false, null);
   });
 }
 
@@ -209,61 +212,60 @@ const formController = new PositionFormController(apiClient, async () => {
   await loadDashboard();
 });
 
-function setText(id, value) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = value;
-}
+async function updateManagerSwitchButton(agentData) {
+  const button = document.getElementById("btn-switch-manager");
+  if (!button) return;
 
-function updateManagerSwitchButton(data) {
-  const switchManagerBtn = document.getElementById("btn-switch-manager");
-  if (!switchManagerBtn) return;
+  // Vérification autoritative côté serveur
+  try {
+    const response = await apiClient.fetchManagerDashboard();
+    if (!response.ok) {
+      button.classList.add("hidden");
+      return;
+    }
 
-  const user = data?.user || {};
-  const sup = data?.suppleance_en_cours || null;
-  const roleCode = String(user?.role?.code_role || user?.code_role || "").toUpperCase();
+    const mgrData = await response.json();
+    if (!mgrData.permissions?.validation && !mgrData.permissions?.planning) {
+      button.classList.add("hidden");
+      return;
+    }
 
-  const canAccessManager =
-    roleCode === "ADMIN" ||
-    roleCode === "MANAGER" ||
-    Boolean(user?.role?.permissions?.peut_valider) ||
-    Boolean(user?.role?.permissions?.acces_admin) ||
-    Boolean(user?.peut_valider) ||
-    Boolean(user?.acces_admin) ||
-    Boolean(sup);
+    const delegation = mgrData.suppleance_en_cours || agentData?.suppleance_en_cours;
+    if (delegation) {
+      const titulaire = delegation.titulaire_nom_complet
+        ? ` de ${delegation.titulaire_nom_complet}`
+        : "";
+      button.textContent = `Espace Manager (Suppléance${titulaire})`;
+    } else {
+      button.textContent = "Espace Manager";
+    }
 
-  if (!canAccessManager) {
-    switchManagerBtn.classList.add("hidden");
-    return;
+    const loginParam = effectiveLogin || agentData?.user?.login_windows || "";
+    button.href = loginParam
+      ? `/manager?as_login=${encodeURIComponent(loginParam)}`
+      : "/manager";
+    button.classList.remove("hidden");
+  } catch {
+    button.classList.add("hidden");
   }
-
-  const loginParam = effectiveLogin || user?.login_windows || "";
-  switchManagerBtn.href = loginParam
-    ? `/manager?as_login=${encodeURIComponent(loginParam)}`
-    : "/manager";
-
-  if (sup && roleCode === "AGENT") {
-    const titulaire = sup.titulaire_nom_complet || `Responsable #${sup.id_titulaire}`;
-    switchManagerBtn.textContent = `Espace Manager (Suppléant de ${titulaire})`;
-  } else {
-    switchManagerBtn.textContent = "Espace Manager";
-  }
-
-  switchManagerBtn.classList.remove("hidden");
 }
 
 function bindColorSettings(data) {
   calendarView.renderColorSettings(
     "settings-colors-list",
     data.types_positions,
-    (idType, codeType, newColor) => {
+    (idType, codeType, newColor, isPersonalized) => {
       for (const tp of data.types_positions || []) {
         if (tp.id_type_position === idType || tp.code_type === codeType) {
           tp.couleur_hex = newColor;
+          tp.couleur_personnalisee = isPersonalized;
         }
       }
-      for (const p of data.planning || []) {
-        if (p.id_type_position === idType || p.code_type === codeType) {
-          p.couleur_hex = newColor;
+      for (const collection of [data.positions, data.planning, data.absence_requests]) {
+        for (const item of collection || []) {
+          if (item.id_type_position === idType || item.code_type === codeType) {
+            item.couleur_hex = newColor;
+          }
         }
       }
       calendarView.renderAllLegends(data.types_positions);
@@ -304,11 +306,11 @@ function renderTileDemandesList(positions) {
     item.className = "flex items-center justify-between gap-2 p-2 rounded bg-marianne-bg border border-slate-100";
     item.innerHTML = `
       <div class="min-w-0">
-        <div class="font-medium truncate">${pos.type_libelle || pos.libelle || pos.code_type}</div>
-        <div class="font-mono text-[11px] text-marianne-muted">${pos.date_debut} → ${pos.date_fin}</div>
+        <div class="font-medium truncate">${escapeHtml(pos.type_libelle || pos.libelle || pos.code_type)}</div>
+        <div class="font-mono text-[11px] text-marianne-muted">${escapeHtml(formatDateFr(pos.date_debut))} → ${escapeHtml(formatDateFr(pos.date_fin))}</div>
       </div>
       <span class="shrink-0 px-2 py-0.5 rounded text-[11px] font-semibold bg-white border border-marianne-border">
-        ${pos.statut_global}
+        ${escapeHtml(pos.statut_global)}
       </span>
     `;
     listEl.appendChild(item);
@@ -320,7 +322,10 @@ async function loadDashboard() {
   try {
     data = await apiClient.fetchDashboard(currentYearMonth);
   } catch (err) {
-    console.error("Erreur chargement dashboard agent:", err);
+    if (String(err.message) === "HTTP_401" || String(err.message) === "HTTP_403") {
+      window.location.href = "/";
+      return;
+    }
     const container = document.getElementById("agent-tabs-container");
     if (container) {
       container.innerHTML = `<div class="p-4 rounded border border-rose-200 bg-rose-50 text-rose-800 text-sm">Impossible de charger les données de l'agent. Vérifiez la session ou la connexion.</div>`;
@@ -331,7 +336,6 @@ async function loadDashboard() {
   latestDashboardData = data;
   const u = data.user || {};
   tileManager.setLoginKey(u.login_windows);
-  updateManagerSwitchButton(data);
 
   const fullName = `${u.prenom || ""} ${u.nom || ""}`.trim() || "—";
   const serviceName = u.service?.nom_service || u.nom_service || "Non affecté";
@@ -344,6 +348,7 @@ async function loadDashboard() {
     "Aucun";
 
   setText("agent-identity", `${fullName} (${u.login_windows}) — ${roleLabel}`);
+  await updateManagerSwitchButton(data);
 
   // Tile Affectation & Identité
   setText("tile-nom-complet", fullName);
@@ -388,10 +393,34 @@ function bindControls() {
     btn.addEventListener("click", () => stepMonth(Number(btn.dataset.monthStep)));
   });
 
+  document.getElementById("btn-logout")?.addEventListener("click", handleLogout);
+
   document.getElementById("btn-reset-tiles")?.addEventListener("click", () => {
     tileManager.resetAll();
     tileManager.renderSettings("tiles-settings-list");
   });
+}
+
+async function handleLogout() {
+  const button = document.getElementById("btn-logout");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Déconnexion...";
+  }
+
+  try {
+    const response = await apiClient.logout();
+    if (!response.ok) {
+      throw new Error(`HTTP_${response.status}`);
+    }
+    window.location.assign("/");
+  } catch {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Déconnexion";
+    }
+    window.alert("La déconnexion a échoué. Vérifiez votre connexion puis réessayez.");
+  }
 }
 
 async function init() {

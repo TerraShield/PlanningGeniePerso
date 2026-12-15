@@ -1,13 +1,13 @@
 <section id="tab-repas" class="tab-panel hidden space-y-6">
   <div class="bg-white border border-marianne-border rounded p-5 space-y-4">
     <div class="border-b border-marianne-border pb-3">
-      <h2 class="text-lg font-bold">Restauration Collective — Jour « Non mangeant »</h2>
+      <h2 class="text-lg font-bold">Restauration collective — jour « non mangeant »</h2>
       <p class="text-xs text-marianne-muted mt-1">
-        Signalez les journées où vous ne mangez pas afin d'ajuster le prévisionnel des rationnaires de votre responsable.
+        Signalez les journées où vous ne déjeunez pas afin d'ajuster le prévisionnel de restauration de votre responsable.
       </p>
     </div>
 
-    <div id="repas-feedback" class="hidden rounded border px-3 py-2 text-xs"></div>
+    <div id="repas-feedback" role="status" aria-live="polite" class="hidden rounded border px-3 py-2 text-xs"></div>
 
     <form id="agent-repas-form" class="space-y-3 text-sm">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

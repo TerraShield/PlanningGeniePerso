@@ -20,28 +20,48 @@
     <h4 id="mgr-modal-title" class="text-sm font-bold text-slate-800 border-b border-marianne-border pb-2">Modifier la position</h4>
 
     <div id="mgr-field-type" class="space-y-1">
-      <label class="block font-medium text-slate-700">Type de position</label>
-      <select id="mgr-modal-type" class="w-full rounded border border-marianne-border px-2.5 py-1.5"></select>
+      <label for="mgr-modal-type" class="block font-medium text-slate-700">Type de position</label>
+      <select id="mgr-modal-type" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5"></select>
     </div>
 
     <div id="mgr-field-agent" class="space-y-1 hidden">
-      <label class="block font-medium text-slate-700">Transférer à l'agent</label>
-      <select id="mgr-modal-agent" class="w-full rounded border border-marianne-border px-2.5 py-1.5"></select>
+      <label for="mgr-modal-agent" class="block font-medium text-slate-700">Transférer à l'agent</label>
+      <select id="mgr-modal-agent" class="w-full rounded border border-marianne-border bg-white px-2.5 py-1.5"></select>
     </div>
 
     <div id="mgr-field-dates" class="grid grid-cols-2 gap-2">
       <div class="space-y-1">
-        <label class="block font-medium text-slate-700">Date début</label>
+        <label for="mgr-modal-start" class="block font-medium text-slate-700">Date début</label>
         <input id="mgr-modal-start" type="date" class="w-full rounded border border-marianne-border px-2 py-1" />
       </div>
       <div class="space-y-1">
-        <label class="block font-medium text-slate-700">Date fin</label>
+        <label for="mgr-modal-end" class="block font-medium text-slate-700">Date fin</label>
         <input id="mgr-modal-end" type="date" class="w-full rounded border border-marianne-border px-2 py-1" />
       </div>
     </div>
 
+    <div id="mgr-field-intitule" class="space-y-1">
+      <label for="mgr-modal-intitule" class="block font-medium text-slate-700">Intitulé</label>
+      <input
+        id="mgr-modal-intitule"
+        type="text"
+        placeholder="Ex. Permanence, Déplacement..."
+        class="w-full rounded border border-marianne-border px-2.5 py-1.5"
+      />
+    </div>
+
+    <div id="mgr-field-emplacement" class="space-y-1">
+      <label for="mgr-modal-emplacement" class="block font-medium text-slate-700">Lieu</label>
+      <input
+        id="mgr-modal-emplacement"
+        type="text"
+        placeholder="Ex. Angers, Tours, Site extérieur..."
+        class="w-full rounded border border-marianne-border px-2.5 py-1.5"
+      />
+    </div>
+
     <div class="space-y-1">
-      <label class="block font-medium text-slate-700">Motif / note</label>
+      <label for="mgr-modal-motif" class="block font-medium text-slate-700">Motif / note</label>
       <input id="mgr-modal-motif" type="text" class="w-full rounded border border-marianne-border px-2.5 py-1.5" />
     </div>
 

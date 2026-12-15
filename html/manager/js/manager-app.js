@@ -1,6 +1,9 @@
 import {
+  apiFetch,
   apiUrl,
   DEFAULT_TILES,
+  escapeHtml,
+  formatDateFr,
   getMondayIso,
   loadTilesConfig,
   saveTilesConfig,
@@ -55,15 +58,6 @@ function scopedUrl(path) {
   return apiUrl(path, getActiveLoginParam());
 }
 
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
-
 function isRationnaireTileVisible() {
   const cfg = Array.isArray(state.tiles)
     ? state.tiles.find((t) => t.id === "rationnaire")
@@ -94,21 +88,25 @@ function renderManagerRationnaire(rationnaireRows = []) {
             (row) => `
             <tr class="hover:bg-slate-50/70">
               <td class="py-2 pr-3 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(row.jour || "")}</td>
+              <td class="py-2 pr-3 text-slate-600 whitespace-nowrap">${escapeHtml(formatDateFr(row.date || ""))}</td>
               <td class="py-2 pr-3 text-slate-700 whitespace-nowrap">${Number(row.effectif_total || 0).toLocaleString("fr-FR")}</td>
-              <td class="py-2 pr-3 text-slate-700 whitespace-nowrap">${escapeHtml(String(row.taux_presence ?? 0))}%</td>
-              <td class="py-2 font-medium text-slate-800 whitespace-nowrap">${Number(row.repas_prevus || 0).toLocaleString("fr-FR")}</td>
+              <td class="py-2 pr-3 text-slate-700 whitespace-nowrap">${Number(row.taux_presence || 0).toLocaleString("fr-FR")} %</td>
+              <td class="py-2 font-semibold text-slate-800 whitespace-nowrap">${Number(row.repas_prevus || 0).toLocaleString("fr-FR")}</td>
             </tr>
           `
           )
           .join("")
-      : `<tr><td colspan="4" class="py-4 text-center text-slate-400">Aucune donnée prévisionnelle disponible.</td></tr>`;
+      : `<tr><td colspan="5" class="py-4 text-center text-slate-400">Aucune donnée prévisionnelle disponible.</td></tr>`;
 
   slot.innerHTML = `
     <section id="sec-rationnaire" class="bg-marianne-surface rounded-lg border border-marianne-border shadow-xs p-4">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
-        <h3 class="text-sm font-bold text-marianne-blue">
-          Restauration Collective : Effectifs Rationnaires Prévisionnels Semaine S+1
-        </h3>
+        <div>
+          <h3 class="text-sm font-bold text-marianne-blue">
+            Restauration Collective : Effectifs Rationnaires Prévisionnels Semaine S+1
+          </h3>
+          <p class="mt-1 text-xs text-slate-500">Prévision du lundi au vendredi, selon les positions de l'équipe et les déclarations « non mangeant ».</p>
+        </div>
       </div>
 
       <div class="overflow-x-auto">
@@ -116,9 +114,10 @@ function renderManagerRationnaire(rationnaireRows = []) {
           <thead>
             <tr class="border-b border-slate-200 text-marianne-muted">
               <th class="py-2 pr-3 font-semibold">Jour</th>
-              <th class="py-2 pr-3 font-semibold">Effectif Total Agents</th>
-              <th class="py-2 pr-3 font-semibold">Taux de Présence Estimé</th>
-              <th class="py-2 font-semibold">Nombre de Repas Prévus</th>
+              <th class="py-2 pr-3 font-semibold">Date</th>
+              <th class="py-2 pr-3 font-semibold">Effectif total</th>
+              <th class="py-2 pr-3 font-semibold">Taux estimé</th>
+              <th class="py-2 font-semibold">Repas prévus</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -148,7 +147,7 @@ async function loadManagerPartials() {
     partials.map(async ([selector, url]) => {
       const target = document.querySelector(selector);
       if (!target) return;
-      const resp = await fetch(url, { cache: "no-store" });
+      const resp = await apiFetch(url);
       if (!resp.ok) {
         throw new Error(`Erreur chargement partial ${url} (${resp.status})`);
       }
@@ -161,7 +160,7 @@ async function loadManagerPartials() {
 }
 
 async function loadSessionHeader() {
-  const resp = await fetch(scopedUrl("/api/auth/session"));
+  const resp = await apiFetch(scopedUrl("/api/auth/session"));
   if (handleAuthOrAccessError(resp.status, state)) return;
   if (!resp.ok) return;
   const payload = await resp.json();
@@ -184,7 +183,7 @@ async function loadSessionHeader() {
 }
 
 async function loadManagerDashboard() {
-  const resp = await fetch(
+  const resp = await apiFetch(
     scopedUrl(`/api/manager/dashboard?start_date=${encodeURIComponent(state.startDate)}`)
   );
   if (handleAuthOrAccessError(resp.status, state)) return;
@@ -265,18 +264,41 @@ function bindEvents() {
     hideContextMenu();
     if (!canEditPlanningInCurrentContext(state)) return;
     const tgt = state.contextTarget;
-    if (!tgt?.position) return;
+    if (!tgt) return;
 
-    state.modalMode = "edit";
-    document.getElementById("mgr-modal-title").textContent = "Modifier la position";
+    const pos = tgt.position || null;
+    state.modalMode = pos?.id_position ? "edit" : "create";
+
+    const agentName = tgt.member
+      ? `${tgt.member.prenom || ""} ${tgt.member.nom || ""}`.trim()
+      : "";
+    document.getElementById("mgr-modal-title").textContent = pos?.id_position
+      ? `Modifier la position${agentName ? ` — ${agentName}` : ""}`
+      : `Définir une position${agentName ? ` — ${agentName}` : ""}`;
+
     document.getElementById("mgr-field-type").classList.remove("hidden");
     document.getElementById("mgr-field-agent").classList.add("hidden");
     document.getElementById("mgr-field-dates").classList.remove("hidden");
 
-    document.getElementById("mgr-modal-type").value = tgt.position.code_type || "";
-    document.getElementById("mgr-modal-start").value = tgt.position.date_debut || tgt.dayIso;
-    document.getElementById("mgr-modal-end").value = tgt.position.date_fin || tgt.dayIso;
-    document.getElementById("mgr-modal-motif").value = tgt.position.motif || "";
+    const typeSel = document.getElementById("mgr-modal-type");
+    typeSel.value = pos?.code_type || typeSel.options[0]?.value || "PRESENT";
+
+    document.getElementById("mgr-modal-start").value = pos?.date_debut || tgt.dayIso;
+    document.getElementById("mgr-modal-end").value = pos?.date_fin || tgt.dayIso;
+
+    const intituleEl = document.getElementById("mgr-modal-intitule");
+    const empEl = document.getElementById("mgr-modal-emplacement");
+    const motifEl = document.getElementById("mgr-modal-motif");
+    if (intituleEl) intituleEl.value = pos?.intitule || "";
+    if (empEl) empEl.value = pos?.emplacement || "";
+    if (motifEl) {
+      const existingMotif = (pos?.motif || "").trim();
+      const isAutoPlaceholder =
+        /^Position\s+[A-Z_]+$/i.test(existingMotif) ||
+        /^Affectation initiale\s*\(/i.test(existingMotif);
+      motifEl.value = isAutoPlaceholder ? "" : existingMotif;
+      motifEl.required = true;
+    }
 
     editModal.classList.remove("hidden");
     editModal.classList.add("flex");
@@ -288,7 +310,7 @@ function bindEvents() {
     const pos = state.contextTarget?.position;
     if (!pos?.id_position) return;
 
-    const resp = await fetch(scopedUrl(`/api/manager/planning/position/${pos.id_position}`), {
+    const resp = await apiFetch(scopedUrl(`/api/manager/planning/position/${pos.id_position}`), {
       method: "DELETE",
     });
     if (handleAuthOrAccessError(resp.status, state)) return;
@@ -310,7 +332,16 @@ function bindEvents() {
     document.getElementById("mgr-field-dates").classList.add("hidden");
 
     document.getElementById("mgr-modal-agent").value = String(tgt.position.id_agent);
-    document.getElementById("mgr-modal-motif").value = tgt.position.motif || "";
+
+    const intituleEl = document.getElementById("mgr-modal-intitule");
+    const empEl = document.getElementById("mgr-modal-emplacement");
+    const motifEl = document.getElementById("mgr-modal-motif");
+    if (intituleEl) intituleEl.value = tgt.position.intitule || "";
+    if (empEl) empEl.value = tgt.position.emplacement || "";
+    if (motifEl) {
+      motifEl.value = tgt.position.motif || "";
+      motifEl.required = true;
+    }
 
     editModal.classList.remove("hidden");
     editModal.classList.add("flex");
@@ -320,12 +351,58 @@ function bindEvents() {
 
   document.getElementById("mgr-modal-save")?.addEventListener("click", async () => {
     if (!canEditPlanningInCurrentContext(state)) return;
-    const pos = state.contextTarget?.position;
-    if (!pos?.id_position) return;
+    const tgt = state.contextTarget;
+    if (!tgt) return;
+    const pos = tgt.position || null;
+
+    const intituleVal = (document.getElementById("mgr-modal-intitule")?.value || "").trim() || null;
+    const emplacementVal = (document.getElementById("mgr-modal-emplacement")?.value || "").trim() || null;
+    const motifInput = document.getElementById("mgr-modal-motif");
+    const motifVal = (motifInput?.value || "").trim();
+
+    if (!motifVal) {
+      alert("Le motif est obligatoire.");
+      motifInput?.focus();
+      return;
+    }
+
+    if (state.modalMode === "create" || !pos?.id_position) {
+      const codeType = document.getElementById("mgr-modal-type").value || "PRESENT";
+      const dateDebut = document.getElementById("mgr-modal-start").value || tgt.dayIso;
+      const dateFin = document.getElementById("mgr-modal-end").value || dateDebut;
+      const agentId = tgt.member?.id_agent;
+
+      if (!agentId) return;
+
+      const resp = await apiFetch(scopedUrl("/api/manager/planning/bulk"), {
+        method: "POST",
+        body: JSON.stringify({
+          id_agents: [agentId],
+          date_debut: dateDebut,
+          date_fin: dateFin,
+          code_type: codeType,
+          intitule: intituleVal,
+          emplacement: emplacementVal,
+          motif: motifVal,
+        }),
+      });
+      if (handleAuthOrAccessError(resp.status, state)) return;
+
+      if (resp.ok) {
+        closeEditModal();
+        await loadManagerDashboard();
+      } else {
+        const errData = await resp.json().catch(() => ({}));
+        alert(errData.detail || `Erreur (${resp.status}) lors de l'enregistrement.`);
+      }
+      return;
+    }
 
     const body = {
       id_position: pos.id_position,
-      motif: document.getElementById("mgr-modal-motif").value,
+      intitule: intituleVal,
+      emplacement: emplacementVal,
+      motif: motifVal,
     };
 
     if (state.modalMode === "edit") {
@@ -336,9 +413,8 @@ function bindEvents() {
       body.nouvel_agent_id = Number(document.getElementById("mgr-modal-agent").value);
     }
 
-    const resp = await fetch(scopedUrl("/api/manager/planning/position"), {
+    const resp = await apiFetch(scopedUrl("/api/manager/planning/position"), {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     if (handleAuthOrAccessError(resp.status, state)) return;
@@ -346,6 +422,9 @@ function bindEvents() {
     if (resp.ok) {
       closeEditModal();
       await loadManagerDashboard();
+    } else {
+      const errData = await resp.json().catch(() => ({}));
+      alert(errData.detail || `Erreur (${resp.status}) lors de la modification.`);
     }
   });
 
@@ -362,9 +441,8 @@ function bindEvents() {
       return;
     }
 
-    const resp = await fetch(scopedUrl("/api/manager/delegation"), {
+    const resp = await apiFetch(scopedUrl("/api/manager/delegation"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id_suppleant: idSuppleant,
         date_debut: dStart,
@@ -387,6 +465,10 @@ function bindEvents() {
     const dStart = document.getElementById("bulk-date-start")?.value || state.startDate;
     const dEnd = document.getElementById("bulk-date-end")?.value || dStart;
     const codeType = document.getElementById("bulk-position-type")?.value || "";
+    const intitule = (document.getElementById("bulk-intitule")?.value || "").trim() || null;
+    const emplacement = (document.getElementById("bulk-emplacement")?.value || "").trim() || null;
+    const motifInput = document.getElementById("bulk-motif");
+    const motif = (motifInput?.value || "").trim();
     const fb = document.getElementById("bulk-feedback");
 
     if (!codeType) {
@@ -394,13 +476,21 @@ function bindEvents() {
       return;
     }
 
-    const resp = await fetch(scopedUrl("/api/manager/planning/bulk"), {
+    if (!motif) {
+      if (fb) fb.textContent = "Le motif est obligatoire.";
+      motifInput?.focus();
+      return;
+    }
+
+    const resp = await apiFetch(scopedUrl("/api/manager/planning/bulk"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         date_debut: dStart,
         date_fin: dEnd,
         code_type: codeType,
+        intitule,
+        emplacement,
+        motif,
       }),
     });
     if (handleAuthOrAccessError(resp.status, state)) return;

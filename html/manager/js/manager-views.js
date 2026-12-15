@@ -1,4 +1,11 @@
-import { escapeHtml, formatDateFr, formatDayShort } from "./manager-utils.js";
+import { apiFetch, escapeHtml, formatDateFr, formatDayShort } from "./manager-utils.js";
+
+function formatRequestMotif(rawMotif) {
+  const cleaned = String(rawMotif || "")
+    .replace(/^\[\d{2}:\d{2}-\d{2}:\d{2}\]\s*/, "")
+    .trim();
+  return cleaned || "—";
+}
 
 export function getActiveSuppleanceEnCours(state) {
   return state.data?.suppleance_en_cours || state.session?.suppleance_en_cours || null;
@@ -396,14 +403,25 @@ export function renderPlanningTable(data, state, ctxMenu, onSelectContext) {
 
       if (activePos) {
         const hex = activePos.couleur_hex || "#1e3a6e";
+        const typeLabel = activePos.type_libelle || activePos.libelle || activePos.code_type || "";
+        const intitule = String(activePos.intitule || "").trim();
+        const lieu = String(activePos.emplacement || "").trim();
+        const motif = String(activePos.motif || "").trim();
+
         badge.style.backgroundColor = `${hex}25`;
         badge.style.color = hex;
         badge.style.border = `1px solid ${hex}`;
-        badge.textContent = activePos.type_libelle || activePos.code_type;
-        td.title = `${activePos.type_libelle || activePos.code_type} (${activePos.date_debut} → ${activePos.date_fin})`;
+        badge.textContent = intitule || typeLabel;
+
+        const tooltipParts = [`${typeLabel} (${activePos.date_debut} → ${activePos.date_fin})`];
+        if (intitule) tooltipParts.push(`Intitulé : ${intitule}`);
+        if (lieu) tooltipParts.push(`Lieu : ${lieu}`);
+        if (motif && motif !== intitule) tooltipParts.push(`Motif : ${motif}`);
+        td.title = tooltipParts.join("\n");
       } else {
         badge.className += " bg-slate-100 text-slate-500";
         badge.textContent = "—";
+        td.title = `Aucune position (${d})`;
       }
 
       if (canEditPlanning) {
@@ -435,12 +453,12 @@ export function renderPendingRequests(requests, state, onReload) {
 
   const canValidate = canValidateInCurrentContext(state);
   const disabledAttr = canValidate ? "" : "disabled";
-  const disabledCls = canValidate ? "opacity-45 cursor-not-allowed" : "cursor-pointer";
+  const disabledCls = canValidate ? "cursor-pointer" : "opacity-45 cursor-not-allowed";
 
   if (!requests || !requests.length) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" class="py-3 px-3 text-slate-500 text-center">Aucune demande en attente.</td>
+        <td colspan="6" class="py-3 px-3 text-slate-500 text-center">Aucune demande en attente.</td>
       </tr>
     `;
     return;
@@ -452,18 +470,19 @@ export function renderPendingRequests(requests, state, onReload) {
     const datesLabel = req.date_debut === req.date_fin
       ? req.date_debut
       : `${req.date_debut} → ${req.date_fin}`;
+    const motifLabel = formatRequestMotif(req.motif);
 
     tr.innerHTML = `
       <td class="py-2 px-3 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(fullName)}</td>
       <td class="py-2 px-3 text-slate-700">${escapeHtml(req.type_libelle || req.code_type)}</td>
       <td class="py-2 px-3 text-slate-700 whitespace-nowrap">${escapeHtml(datesLabel)}</td>
+      <td class="py-2 px-3 text-slate-700">${escapeHtml(motifLabel)}</td>
       <td class="py-2 px-3">
         <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">${escapeHtml(req.statut_global)}</span>
       </td>
       <td class="py-2 px-3 whitespace-nowrap space-x-1">
         <button type="button" data-req-id="${req.id_position}" data-action="VALIDER" ${disabledAttr} class="btn-req-action px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold ${disabledCls}">Valider</button>
         <button type="button" data-req-id="${req.id_position}" data-action="REFUSER" ${disabledAttr} class="btn-req-action px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold ${disabledCls}">Refuser</button>
-        <button type="button" data-req-id="${req.id_position}" data-action="DELEGUER" ${disabledAttr} class="btn-req-action px-2 py-1 rounded bg-rose-500 hover:bg-rose-600 text-white font-semibold ${disabledCls}">Déléguer la validation</button>
       </td>
     `;
     tbody.appendChild(tr);
@@ -474,16 +493,16 @@ export function renderPendingRequests(requests, state, onReload) {
       if (btn.disabled) return;
       const reqId = Number(btn.dataset.reqId);
       const action = btn.dataset.action;
-      const supVal = document.getElementById("select-suppleant")?.value;
 
-      const resp = await fetch(`/api/manager/requests/${reqId}/decision${state.currentLogin ? `?as_login=${encodeURIComponent(state.currentLogin)}` : ""}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          id_suppleant: supVal ? Number(supVal) : null,
-        }),
-      });
+      const resp = await apiFetch(
+        `/api/manager/requests/${reqId}/decision${
+          state.currentLogin ? `?as_login=${encodeURIComponent(state.currentLogin)}` : ""
+        }`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action }),
+        }
+      );
       if (handleAuthOrAccessError(resp.status, state)) return;
       if (resp.ok) {
         await onReload();
