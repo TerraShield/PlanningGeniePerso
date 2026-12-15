@@ -12,7 +12,7 @@ Commande depuis la racine du dépôt :
 python -m unittest discover -s tests -v
 ```
 
-Dernier résultat communiqué après les corrections d'intégration : **103 tests exécutés, 103 réussis**. Il s'agit du dernier résultat local rapporté ; relancer la commande après récupération des derniers commits pour confirmer l'état de son environnement.
+Dernier résultat vérifié le 15 décembre 2026 dans le dépôt local : **142 tests exécutés, 142 réussis** (`python -m unittest discover -s tests -v`). Les tests SPA couvrent les imports/exports CSV et XLSX, les rejets atomiques, les périmètres Admin/Manager et le mapping des grades ; les tests agents couvrent l'import et l'export CSV.
 
 ## Périmètre couvert
 
@@ -24,7 +24,8 @@ Dernier résultat communiqué après les corrections d'intégration : **103 test
 - Exclusions de repas / non-mangeant.
 - Contrôle des droits Manager, périmètres d'équipe et suppléances.
 - Effectif rationnaire Manager.
-- Routes Admin.
+- Routes Admin et export/import CSV des agents.
+- Imports/exports SPA CSV/XLSX et configuration Admin de la correspondance des grades.
 - Protection contre l'injection HTML dans le tableau de positions Agent.
 
 La suite automatisée ne remplace pas une recette navigateur complète, un test d'authentification Windows réelle, un test de charge sur le serveur cible ou un exercice de restauration.
@@ -43,7 +44,7 @@ Les vérifications manuelles rapportées sur l'environnement de développement c
 - affichage de l'effectif rationnaire ;
 - fonctionnement de l'espace Admin.
 
-La gestion des suppléances doit encore être vérifiée avec un véritable scénario de suppléant sur l'environnement de recette.
+La recette navigateur dédiée des nouveaux boutons et fichiers SPA n'a pas été effectuée dans ce tour ; les contrats HTTP et le cycle d'import/export sont couverts par tests automatisés et par le kit fictif `tests/fixtures/import_export_kit/`. La gestion des suppléances doit encore être vérifiée avec un véritable scénario de suppléant sur l'environnement de recette.
 
 ## Vérifications préproduction restantes
 
@@ -60,3 +61,7 @@ La gestion des suppléances doit encore être vérifiée avec un véritable scé
 ## Interprétation des résultats
 
 Un test automatisé réussi prouve uniquement le comportement couvert par ses assertions et dans son environnement. Il ne valide pas à lui seul l'infrastructure, l'authentification intégrée Windows, la sécurité réseau, la durabilité du stockage ou la disponibilité en production.
+
+## Audits et historique
+
+Les revues d’architecture et audits de conservation réalisés pendant le refactoring sont consignés dans [`refactoring-plan.md`](refactoring-plan.md) et [`CODEX_HANDOFF.md`](CODEX_HANDOFF.md). Aucun rapport d’audit autonome supplémentaire n’est présent dans le dépôt. Les résultats `bench-results/` sont des mesures de benchmark, pas des audits, et ne font pas partie des documents publiés.
