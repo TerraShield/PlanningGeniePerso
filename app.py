@@ -92,19 +92,19 @@ router = APIRouter()
 
 
 
-@router.post("/api/positions", status_code=201)
-def create_position(
-    payload: PositionCreateRequest,
+@router.get("/api/agent/repas")
+def get_agent_meal_exclusions(
+    month: Optional[str] = Query(default=None, description="Format YYYY-MM"),
     agent: dict = Depends(get_current_agent),
     db_manager: DatabaseConnectionManager = Depends(get_db_manager),
 ):
-    with db_manager.connect(immediate=True) as conn:
+    if month is None:
+        today = date.today()
+        year, month_number = today.year, today.month
+    else:
         try:
-            _verifier_plafond_absence_exceptionnelle(
-                conn=conn,
-                id_agent=agent["id_agent"],
-                code_type=payload.code_type,
-    eError
+            if len(month) != 7 or month[4] != "-":
+                raise ValueError
             year, month_number = (int(part) for part in month.split("-"))
             date(year, month_number, 1)
         except (TypeError, ValueError):
