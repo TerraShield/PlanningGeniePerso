@@ -25,6 +25,7 @@ from repositories.session_repository import SessionRepository
 from repositories.agent_repository import AgentRepository
 from services.position_service import PositionService
 from services.position_validation import _verifier_plafond_absence_exceptionnelle, MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR
+from routers.admin import build_admin_router
 from routers.manager import build_manager_router
 from routers.manager_delegations import build_manager_delegations_router
 
@@ -921,6 +922,12 @@ def create_app(
         return await call_next(request)
 
     application.include_router(router)
+    application.include_router(
+        build_admin_router(
+            get_db_manager=get_db_manager,
+            get_current_agent=get_current_agent,
+        )
+    )
     application.include_router(
         build_manager_router(
             get_db_manager=get_db_manager,
