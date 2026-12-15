@@ -1,3 +1,5 @@
+import { formatDateFr } from "./agent-calendar.js";
+
 export class PositionFormController {
   constructor(apiClient, onSuccess) {
     this.apiClient = apiClient;
@@ -156,6 +158,12 @@ export class PositionFormController {
         return;
       }
 
+      if (!motifRaw) {
+        this.showFeedback("error", "Veuillez renseigner un motif pour la demande d'absence.");
+        document.getElementById("motif")?.focus();
+        return;
+      }
+
       const startMin = this.parseTimeToMinutes(heureDebut);
       const endMin = this.parseTimeToMinutes(heureFin);
 
@@ -177,7 +185,7 @@ export class PositionFormController {
       if (alreadyBooked + dureeHeures > this.maxHoursPerDay + 1e-9) {
         this.showFeedback(
             "error",
-            `Cumul dépassé le ${dateAbsence} : déjà ${alreadyBooked.toFixed(2)} h enregistrée(s), impossible d'ajouter ${dureeHeures.toFixed(2)} h (max ${this.maxHoursPerDay} h/jour).`
+            `Cumul dépassé le ${formatDateFr(dateAbsence)} : déjà ${alreadyBooked.toFixed(2)} h enregistrée(s), impossible d'ajouter ${dureeHeures.toFixed(2)} h (max ${this.maxHoursPerDay} h/jour).`
         );
         return;
       }
@@ -205,7 +213,7 @@ export class PositionFormController {
 
         this.showFeedback(
             "success",
-            `Absence enregistrée le ${dateAbsence} (${heureDebut} – ${heureFin}) — Statut : ${data.statut_global}.`
+            `Absence enregistrée le ${formatDateFr(dateAbsence)} (${heureDebut} – ${heureFin}) — Statut : ${data.statut_global}.`
         );
 
         const motifEl = document.getElementById("motif");
