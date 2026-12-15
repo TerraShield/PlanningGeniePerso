@@ -46,6 +46,47 @@ DB_PATH = Path(
         else PROJECT_ROOT / "SQL" / "fichier.sqlite",
     )
 )
+def ensure_agent_color_preferences_table(db_manager: DatabaseConnectionManager) -> None:
+    """Create the personal color preference table for existing databases."""
+    with db_manager.connect() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS preferences_couleurs_agent (
+                id_agent INTEGER NOT NULL,
+                id_type_position INTEGER NOT NULL,
+                couleur_hex TEXT NOT NULL,
+                PRIMARY KEY (id_agent, id_type_position),
+                FOREIGN KEY (id_agent) REFERENCES agents(id_agent) ON DELETE CASCADE,
+                FOREIGN KEY (id_type_position) REFERENCES types_positions(id_type_position) ON DELETE CASCADE
+            );
+            """
+        )
+
+
+
+class PositionCreateRequest(BaseModel):
+    code_type: str = Field(default="ABS_EXCEPTIONNELLE", min_length=1)
+    code_type: str = Field(..., min_length=1)
+    date_debut: date
+    date_fin: date
+    demi_journee_debut: str = Field(default="MATIN")
+    demi_journee_fin: str = Field(default="APRES_MIDI")
+    duree_heures: float = Field(default=1.0, gt=0, le=MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR)
+    motif: Optional[str] = Field(default=None, max_length=500)
+
+
+class PositionColorUpdateRequest(BaseModel):
+    id_type_position: int
+    couleur_hex: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class MealExclusionRequest(BaseModel):
+    date_jour: date
+    non_mangeant: bool = True
+    motif: Optional[str] = Field(default=None, max_length=250)
+
+
+
 def build_session_service(conn: sqlite3.Connection) -> SessionService:
     """Build a session service bound to the caller's SQLite connection."""
     return SessionService(SessionRepository(conn))
