@@ -1,7 +1,7 @@
 import { AgentApiClient } from "./agent-api.js?v=10";
 import { MonthCalendarView } from "./agent-calendar.js?v=10";
 import { PositionFormController } from "./agent-form.js?v=6";
-import { PositionsTableView } from "./agent-positions-table.js?v=6";
+import { PositionsTableView } from "./agent-positions-table.js?v=7";
 import { TabNavigator } from "./agent-tabs.js?v=6";
 import { TileManager } from "./agent-tiles.js?v=6";
 
