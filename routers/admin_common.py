@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from datetime import date
 from typing import Optional
 
 from fastapi import HTTPException
@@ -16,6 +17,18 @@ class PlaceUpdate(BaseModel):
     libelle: Optional[str] = Field(default=None, min_length=1, max_length=120)
     actif: Optional[bool] = None
     update_positions: bool = False
+
+
+class RoleUpdate(BaseModel):
+    code_role: str = Field(min_length=1, max_length=80)
+
+
+class ForcePosition(BaseModel):
+    id_agent: int = Field(gt=0)
+    id_type_position: int = Field(gt=0)
+    date_debut: date
+    date_fin: date
+    motif: Optional[str] = Field(default=None, max_length=500)
 
 
 def _require_admin(conn: sqlite3.Connection, agent: dict) -> int:
