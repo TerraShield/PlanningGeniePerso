@@ -13,11 +13,12 @@ import {
   renderKpis,
   renderPendingRequests,
   renderPlanningTable,
+  renderRationnaire,
   renderSelects,
   renderTeamList,
   renderTilesSettings,
   switchNav,
-} from "./manager-views.js?v=1";
+} from "./manager-views.js?v=2";
 
 const today = toLocalIsoDate(new Date());
 const state = {
@@ -158,6 +159,7 @@ async function loadDashboard() {
       state.contextTarget = target;
     });
     renderPendingRequests(data.pending_requests, state, decideRequest);
+    renderRationnaire(data.rationnaire_s1 || []);
     if (state.activeNav === "team") renderTeamList(data.team_members || []);
     await loadPlaces();
     if (data.suppleance_en_cours?.delegated) {
