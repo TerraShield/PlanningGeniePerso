@@ -124,10 +124,10 @@ Ordre strict :
 6. [x] Suite complète communiquée : 103 tests OK après les décisions et les positions ; 103 tests OK après la création groupée.
 
 ### Lot 4 – Admin
-1. [ ] Cartographier les endpoints et dépendances CSV.
-2. [ ] Extraire parsing/normalisation/validation CSV.
-3. [ ] Isoler l'orchestration transactionnelle d'import.
-4. [ ] Garder limites, validations strictes, audit et atomicité.
+1. [x] Cartographier les endpoints et dépendances CSV.
+2. [x] Extraire décodage, détection du séparateur, normalisation des en-têtes et validation des lignes dans `services/admin_csv.py`.
+3. [ ] Isoler l'orchestration transactionnelle d'import dans un sous-lot distinct.
+4. [x] Conserver dans le routeur la limite de 5 Mo, les réponses HTTP et la transaction `immediate=True` ; le service valide les références rôle/service/N+1 sans écrire.
 5. [ ] Tester import valide, invalide, volumineux et rollback.
 
 ### Lot 5 – Frontend
@@ -163,6 +163,7 @@ Ordre strict :
 | Manager – positions | `routers/manager_positions.py` ; modification et suppression extraites, modèle réexporté depuis `routers/manager.py`, périmètre, permissions, version et audit conservés | 103 tests OK communiqués |
 | Manager – création groupée | `routers/manager_bulk_planning.py` ; création groupée extraite, modèle réexporté depuis `routers/manager.py`, transaction, permissions, périmètre, conflits et audit conservés | 103 tests OK communiqués |
 | Manager – composition | `routers/manager.py` réduit à l'assemblage des routeurs et aux réexports des modèles publics | 103 tests OK communiqués |
+| Admin – CSV (extraction 4.1) | `services/admin_csv.py` ; parsing, normalisation et validation de lignes extraits ; `routers/admin.py` conserve HTTP, transaction et écritures | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
