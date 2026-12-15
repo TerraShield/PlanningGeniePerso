@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from db.connection import DatabaseConnectionManager
-from services.admin_csv import parse_agent_csv, stage_agent_import
+from services.admin_csv import apply_agent_import, parse_agent_csv, stage_agent_import
 
 
 class PlaceCreate(BaseModel):
@@ -292,35 +292,10 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
             if not staged:
                 raise HTTPException(status_code=400, detail="Aucune ligne exploitable dans le fichier CSV.")
 
-            created = updated = 0
             try:
-                for row in staged:
-                    existing = conn.execute(
-                        "SELECT id_agent FROM agents WHERE LOWER(login_windows)=LOWER(?)",
-                        (row["login"],)).fetchone()
-                    values = (row["matricule"], row["nom"], row["prenom"], row["email"],
-                              row["role_id"], row["service_id"], row["n1_id"], row["actif"])
-                    if existing:
-                        conn.execute(
-                            """UPDATE agents SET matricule=COALESCE(?,matricule), nom=?, prenom=?,
-                               email=COALESCE(?,email), id_role=?, id_service=?, id_responsable_n1=?,
-                               actif=? WHERE id_agent=?""",
-                            (*values, int(existing["id_agent"])))
-                        updated += 1
-                    else:
-                        conn.execute(
-                            """INSERT INTO agents
-                               (matricule,login_windows,nom,prenom,email,id_role,id_service,
-                                id_responsable_n1,actif,date_import)
-                               VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)""",
-                            (row["matricule"], row["login"], row["nom"], row["prenom"],
-                             row["email"], row["role_id"], row["service_id"], row["n1_id"], row["actif"]))
-                        created += 1
+                created, updated = apply_agent_import(conn, staged, actor, file.filename)
             except sqlite3.IntegrityError as exc:
                 raise HTTPException(status_code=409, detail=f"Import annulé : conflit de données (login ou matricule unique). {exc}")
-            _audit(conn, actor, "IMPORT_CSV", "agents", None, None,
-                   {"created": created, "updated": updated, "rows": len(staged)},
-                   f"Import CSV atomique ({file.filename}) : {created} création(s), {updated} mise(s) à jour.")
             return {"status": "ok", "created": created, "updated": updated,
                     "created_sections": [], "created_roles": [], "errors": []}
 
