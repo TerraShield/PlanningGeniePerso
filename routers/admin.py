@@ -5,7 +5,6 @@ from datetime import date
 from typing import Callable, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel, Field
 
 from routers.admin_common import ForcePosition, RoleUpdate, _require_admin
 from routers.admin_places import build_admin_places_router
@@ -13,18 +12,6 @@ from routers.admin_places import build_admin_places_router
 from db.connection import DatabaseConnectionManager
 from services.admin_csv import apply_agent_import, parse_agent_csv, stage_agent_import
 from services.admin_dashboard import build_admin_dashboard
-
-
-class RoleUpdate(BaseModel):
-    code_role: str = Field(min_length=1, max_length=80)
-
-
-class ForcePosition(BaseModel):
-    id_agent: int = Field(gt=0)
-    id_type_position: int = Field(gt=0)
-    date_debut: date
-    date_fin: date
-    motif: Optional[str] = Field(default=None, max_length=500)
 
 
 def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable) -> APIRouter:
