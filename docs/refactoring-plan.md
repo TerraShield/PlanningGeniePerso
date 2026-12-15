@@ -248,3 +248,13 @@ Fichiers concernés : `repositories/position_repository.py`, `services/position_
 Fichiers concernés : `routers/agent_positions.py`, `routers/agent_dashboard.py`, `tests/test_agent_positions_http.py`.
 
 **Périmètre non encore réalisé :** adaptation du calendrier JavaScript/HTML et recette navigateur. Le frontend ne doit pas encore appeler ces routes avant intégration du lot B3.
+
+
+**Étape B3a – création autonome et client API du calendrier : implémentée, tests locaux à confirmer.**
+
+- [x] Ajouter `POST /api/agent/planning/position` : création directe par l'agent titulaire, statut `VALIDE`, sans création d'étapes de validation.
+- [x] Valider dates, demi-journées, motif, type actif et lieu autorisé côté serveur.
+- [x] Conserver transaction immédiate, identité de session, CSRF, audit et détection des chevauchements.
+- [x] Ajouter les méthodes API JavaScript de création, modification et annulation ; l'annulation transmet obligatoirement la version attendue.
+- [x] Ajouter un test HTTP vérifiant qu'une création autonome n'engendre aucune ligne dans `validations_suivi`.
+- [ ] Adapter le calendrier interactif et sa synchronisation avec le dashboard.
