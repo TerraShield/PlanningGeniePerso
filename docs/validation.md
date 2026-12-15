@@ -1,0 +1,62 @@
+# État des validations et recette
+
+Dernière mise à jour : 15 décembre 2026
+
+## Suite automatisée
+
+La suite se trouve dans `tests/` et utilise `unittest` ainsi que des tests HTTP sur l'application construite avec `create_app()` et une base SQLite temporaire.
+
+Commande depuis la racine du dépôt :
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Dernier résultat communiqué après les corrections d'intégration : **103 tests exécutés, 103 réussis**. Il s'agit du dernier résultat local rapporté ; relancer la commande après récupération des derniers commits pour confirmer l'état de son environnement.
+
+## Périmètre couvert
+
+- Authentification, contrat du fournisseur d'identité, sessions, expiration, révocation, cookies et CSRF.
+- Origines autorisées et refus des mutations lorsque la configuration publique manque.
+- Injection des dépendances et isolation de la base de test.
+- Transactions et concurrence sur les positions administratives.
+- Migrations et cohérence du schéma.
+- Exclusions de repas / non-mangeant.
+- Contrôle des droits Manager, périmètres d'équipe et suppléances.
+- Effectif rationnaire Manager.
+- Routes Admin.
+- Protection contre l'injection HTML dans le tableau de positions Agent.
+
+La suite automatisée ne remplace pas une recette navigateur complète, un test d'authentification Windows réelle, un test de charge sur le serveur cible ou un exercice de restauration.
+
+## Recette fonctionnelle déjà confirmée
+
+Les vérifications manuelles rapportées sur l'environnement de développement couvrent notamment :
+
+- connexion avec les profils de test disponibles ;
+- affichage du dashboard Manager ;
+- navigation hebdomadaire du planning d'équipe ;
+- validation et refus d'une demande ;
+- modification et suppression d'une position ;
+- transfert de position entre agents ;
+- opérations groupées ;
+- affichage de l'effectif rationnaire ;
+- fonctionnement de l'espace Admin.
+
+La gestion des suppléances doit encore être vérifiée avec un véritable scénario de suppléant sur l'environnement de recette.
+
+## Vérifications préproduction restantes
+
+- Authentification Windows réelle depuis au moins deux postes.
+- HTTPS, certificat, DNS, zone Intranet et règles pare-feu.
+- Permissions du compte de service Windows et droits NTFS.
+- Migration sur une copie récente de la base réelle, avec sauvegarde vérifiée.
+- Sauvegarde planifiée puis restauration sur une autre cible.
+- Test de charge HTTP avec des paramètres représentatifs.
+- Si la base active doit résider sur SMB : campagne de concurrence multi-postes et de récupération sur le partage exact de production.
+- Vérification du démarrage, de l'arrêt, du redémarrage et de la journalisation du service Windows.
+- Installation sur une machine Windows propre pour valider le packaging autonome.
+
+## Interprétation des résultats
+
+Un test automatisé réussi prouve uniquement le comportement couvert par ses assertions et dans son environnement. Il ne valide pas à lui seul l'infrastructure, l'authentification intégrée Windows, la sécurité réseau, la durabilité du stockage ou la disponibilité en production.
