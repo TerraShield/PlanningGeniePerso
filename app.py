@@ -3,7 +3,6 @@ import json
 import hmac
 import ipaddress
 import os
-import secrets
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date
@@ -17,19 +16,19 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from auth.identity_provider import IdentityProvider
-from auth.development_identity_provider import DEVELOPMENT_TEST_USERS, DevelopmentIdentityProvider
+from auth.development_identity_provider import DevelopmentIdentityProvider
 from auth.session_service import SessionService
 from auth.windows_session import WindowsSessionResolver
 from auth.http_security import (
-    SESSION_COOKIE_NAME, _clear_auth_cookies, _csrf_tokens_match,
-    _is_loopback_hostname, _normalize_origin, _profile_payload,
-    _set_auth_cookies,
+    SESSION_COOKIE_NAME, _csrf_tokens_match,
+    _is_loopback_hostname, _normalize_origin,
 )
 from db.connection import DatabaseConnectionManager
 from repositories.session_repository import SessionRepository
 from repositories.agent_repository import AgentRepository
 from services.position_service import PositionService
 from services.position_validation import _verifier_plafond_absence_exceptionnelle, MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR
+from routers.auth import build_auth_router
 from routers.admin import build_admin_router
 from routers.manager import build_manager_router
 from routers.manager_delegations import build_manager_delegations_router
@@ -129,84 +128,6 @@ def get_current_agent(
     if not agent:
         raise HTTPException(status_code=403, detail="Compte agent inconnu ou inactif.")
     return agent
-
-
-@router.get("/api/auth/dev-users")
-def get_development_test_users(
-    request: Request,
-    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
-):
-    if (
-        not request.app.state.dev_test_login_enabled
-        or not request.client
-        or not _is_loopback_hostname(request.client.host)
-    ):
-        raise HTTPException(status_code=404, detail="Mode de test local désactivé.")
-
-    users = []
-    with db_manager.connect() as conn:
-        repository = AgentRepository(conn)
-        for preset in DEVELOPMENT_TEST_USERS:
-            agent = repository.find_active_by_login(preset["login_windows"])
-            if agent:
-                users.append({
-                    "login_windows": agent["login_windows"],
-                    "prenom": agent["prenom"],
-                    "nom": agent["nom"],
-                    "role": agent["libelle_role"],
-                })
-    return {"enabled": True, "users": users}
-
-@router.post("/api/auth/login")
-def login(
-    request: Request,
-    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
-    identity_provider: Optional[IdentityProvider] = Depends(get_identity_provider),
-    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
-):
-    if identity_provider is None:
-        raise HTTPException(status_code=503, detail="Fournisseur d'identité Windows non configuré.")
-
-    login_windows = identity_provider.get_authenticated_login(request)
-    if not login_windows or not login_windows.strip():
-        raise HTTPException(status_code=401, detail="Authentification Windows absente.")
-
-    with db_manager.connect(immediate=True) as conn:
-        agent = AgentRepository(conn).find_active_by_login(login_windows.strip())
-        if not agent:
-            raise HTTPException(status_code=403, detail="Compte Windows inconnu ou inactif.")
-        session_data = session_service_factory(conn).create_session(agent["id_agent"])
-
-    csrf_token = secrets.token_urlsafe(32)
-    response = JSONResponse({"authenticated": True})
-    _set_auth_cookies(
-        response,
-        session_data["token"],
-        csrf_token,
-        secure=request.app.state.secure_cookies,
-    )
-    return response
-
-
-@router.get("/api/auth/session")
-def get_session_and_profile(agent: dict = Depends(get_current_agent)):
-    return _profile_payload(agent)
-
-
-@router.post("/api/auth/logout")
-def logout(
-    request: Request,
-    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
-    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
-):
-    session_token = request.cookies.get(SESSION_COOKIE_NAME)
-    if session_token:
-        with db_manager.connect(immediate=True) as conn:
-            session_service_factory(conn).revoke_session(session_token)
-
-    response = JSONResponse({"authenticated": False})
-    _clear_auth_cookies(response, secure=request.app.state.secure_cookies)
-    return response
 
 
 @router.get("/api/agent/dashboard")
@@ -758,6 +679,14 @@ def create_app(
         return await call_next(request)
 
     application.include_router(pages_router)
+    application.include_router(
+        build_auth_router(
+            get_db_manager=get_db_manager,
+            get_current_agent=get_current_agent,
+            get_identity_provider=get_identity_provider,
+            get_session_service_factory=get_session_service_factory,
+        )
+    )
     application.include_router(router)
     application.include_router(
         build_admin_router(
