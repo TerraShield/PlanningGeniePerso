@@ -65,7 +65,112 @@ def get_session_service_factory(request: Request) -> Callable[[sqlite3.Connectio
 
 router = APIRouter()
 
-PException(status_code=503, detail="Fournisseur d'identité Windows non configuré.")
+def get_current_agent(
+    request: Request,
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
+) -> dict:
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not session_token:
+        raise HTTPException(status_code=401, detail="Session applicative absente.")
+
+    with db_manager.connect(immediate=True) as conn:
+        session = session_service_factory(conn).validate_session(session_token)
+        agent = (
+            AgentRepository(conn).find_active_by_id(session["id_agent"])
+            if session else None
+        )
+
+    # Raise after leaving the transaction so an expired session's revocation
+    # is committed rather than rolled back with the HTTP error.
+    if not session:
+        raise HTTPException(status_code=401, detail="Session applicative invalide ou expirée.")
+    if not agent:
+        raise HTTPException(status_code=403, detail="Compte agent inconnu ou inactif.")
+    return agent
+
+
+@router.get("/")
+def serve_home():
+    path = HTML_DIR / "index.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier index.html introuvable.")
+    return FileResponse(path)
+
+
+@router.get("/dashboard/agent")
+def serve_agent_dashboard():
+    path = HTML_DIR / "agent" / "agent.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier agent.html introuvable.")
+    return FileResponse(path)
+
+
+@router.get("/admin")
+@router.get("/dashboard/admin")
+def serve_admin_dashboard():
+    path = HTML_DIR / "admin" / "admin.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier admin.html introuvable.")
+    return FileResponse(path)
+
+
+@router.get("/manager")
+def serve_manager_default_route():
+    return serve_manager_dashboard()
+
+
+@router.get("/dashboard/manager")
+def serve_manager_dashboard():
+    path = HTML_DIR / "manager" / "manager.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier manager.html introuvable.")
+    return FileResponse(path)
+
+
+@router.get("/dashboard/manager/suppleances")
+def serve_manager_delegations():
+    path = HTML_DIR / "manager" / "delegations.html"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Fichier delegations.html introuvable.")
+    return FileResponse(path)
+
+
+@router.get("/api/auth/dev-users")
+def get_development_test_users(
+    request: Request,
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+):
+    if (
+        not request.app.state.dev_test_login_enabled
+        or not request.client
+        or not _is_loopback_hostname(request.client.host)
+    ):
+        raise HTTPException(status_code=404, detail="Mode de test local désactivé.")
+
+    users = []
+    with db_manager.connect() as conn:
+        repository = AgentRepository(conn)
+        for preset in DEVELOPMENT_TEST_USERS:
+            agent = repository.find_active_by_login(preset["login_windows"])
+            if agent:
+                users.append({
+                    "login_windows": agent["login_windows"],
+                    "prenom": agent["prenom"],
+                    "nom": agent["nom"],
+                    "role": agent["libelle_role"],
+                })
+    return {"enabled": True, "users": users}
+
+@router.post("/api/auth/login")
+def login(
+    request: Request,
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    identity_provider: Optional[IdentityProvider] = Depends(get_identity_provider),
+    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
+):
+    if identity_provider is None:
+        raise HTTPException(status_code=503, detail="Fournisseur d'identité Windows non configuré.")
 
     login_windows = identity_provider.get_authenticated_login(request)
     if not login_windows or not login_windows.strip():
@@ -85,6 +190,27 @@ PException(status_code=503, detail="Fournisseur d'identité Windows non configur
         csrf_token,
         secure=request.app.state.secure_cookies,
     )
+    return response
+
+
+@router.get("/api/auth/session")
+def get_session_and_profile(agent: dict = Depends(get_current_agent)):
+    return _profile_payload(agent)
+
+
+@router.post("/api/auth/logout")
+def logout(
+    request: Request,
+    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
+    session_service_factory: Callable[[sqlite3.Connection], SessionService] = Depends(get_session_service_factory),
+):
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if session_token:
+        with db_manager.connect(immediate=True) as conn:
+            session_service_factory(conn).revoke_session(session_token)
+
+    response = JSONResponse({"authenticated": False})
+    _clear_auth_cookies(response, secure=request.app.state.secure_cookies)
     return response
 
 
