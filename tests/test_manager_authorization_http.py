@@ -300,6 +300,19 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(places.status_code, 200)
         self.assertIn("places", places.json())
 
+    def test_agent_page_exposes_session_based_manager_switch(self):
+        with self._client("mgr.http") as client:
+            self._login(client)
+            page = client.get("/dashboard/agent")
+            script = client.get("/html/agent/js/agent-app.js?v=13")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('id="btn-switch-manager"', page.text)
+        self.assertIn('href="/manager"', page.text)
+        self.assertEqual(script.status_code, 200)
+        self.assertIn('fetch("/api/manager/dashboard"', script.text)
+        self.assertIn('button.href = "/manager"', script.text)
+        self.assertNotIn("as_login", script.text)
+
     def test_manager_delegations_page_has_separate_route(self):
         with self._client("mgr.http") as client:
             self._login(client)
