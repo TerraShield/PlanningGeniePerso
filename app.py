@@ -36,6 +36,10 @@ from services.position_service import PositionService
 from services.position_validation import _verifier_plafond_absence_exceptionnelle, MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR
 from routers.auth import build_auth_router
 from routers.agent_dashboard import build_agent_dashboard_router
+from routers.agent_positions import (
+    PositionCreateRequest,
+    build_agent_positions_router,
+)
 from routers.admin import build_admin_router
 from routers.manager import build_manager_router
 from routers.manager_delegations import build_manager_delegations_router
@@ -70,15 +74,6 @@ def ensure_agent_color_preferences_table(db_manager: DatabaseConnectionManager) 
 
 
 
-class PositionCreateRequest(BaseModel):
-    code_type: str = Field(default="ABS_EXCEPTIONNELLE", min_length=1)
-    code_type: str = Field(..., min_length=1)
-    date_debut: date
-    date_fin: date
-    demi_journee_debut: str = Field(default="MATIN")
-    demi_journee_fin: str = Field(default="APRES_MIDI")
-    duree_heures: float = Field(default=1.0, gt=0, le=MAX_HEURES_ABS_EXCEPTIONNELLE_PAR_JOUR)
-    motif: Optional[str] = Field(default=None, max_length=500)
 
 
 class PositionColorUpdateRequest(BaseModel):
@@ -109,39 +104,7 @@ def create_position(
                 conn=conn,
                 id_agent=agent["id_agent"],
                 code_type=payload.code_type,
-                date_debut=payload.date_debut,
-                date_fin=payload.date_fin,
-                duree_heures=payload.duree_heures,
-            )
-            service = PositionService(conn)
-            return service.create_position(
-                agent=agent,
-                code_type=payload.code_type,
-                date_debut=payload.date_debut,
-                date_fin=payload.date_fin,
-                demi_journee_debut=payload.demi_journee_debut,
-                demi_journee_fin=payload.demi_journee_fin,
-                motif=payload.motif,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
-        except LookupError as exc:
-            raise HTTPException(status_code=404, detail=str(exc))
-
-
-@router.get("/api/agent/repas")
-def get_agent_meal_exclusions(
-    month: Optional[str] = Query(default=None, description="Format YYYY-MM"),
-    agent: dict = Depends(get_current_agent),
-    db_manager: DatabaseConnectionManager = Depends(get_db_manager),
-):
-    if month is None:
-        today = date.today()
-        year, month_number = today.year, today.month
-    else:
-        try:
-            if len(month) != 7 or month[4] != "-":
-                raise ValueError
+    eError
             year, month_number = (int(part) for part in month.split("-"))
             date(year, month_number, 1)
         except (TypeError, ValueError):
@@ -440,6 +403,7 @@ def create_app(
         )
     )
     application.include_router(build_agent_dashboard_router())
+    application.include_router(build_agent_positions_router())
     application.include_router(router)
     application.include_router(
         build_admin_router(
