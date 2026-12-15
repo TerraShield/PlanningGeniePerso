@@ -5,7 +5,7 @@ import {
   saveTilesConfig,
   shiftDaysIso,
   toLocalIsoDate,
-} from "./manager-utils.js?v=1";
+} from "./manager-utils.js?v=2";
 import {
   applyTilesLayout,
   canEditPlanningInCurrentContext,
