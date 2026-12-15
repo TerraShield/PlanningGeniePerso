@@ -156,7 +156,7 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
                     """,
                     (
                         agent_id,
-                        self._type_id(conn, code),
+                        self.type_ids[code],
                         today,
                         today,
                         status,
@@ -183,13 +183,6 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         kpis = response.json()["kpis"]
         self.assertEqual(kpis["total_equipe"], 6)
         self.assertEqual(kpis["presents_aujourd_hui"], 2)
-
-    def _type_id(self, conn, code):
-        row = conn.execute(
-            "SELECT id_type_position FROM types_positions WHERE code_type = ?;",
-            (code,),
-        ).fetchone()
-        return row[0]
 
     def test_active_delegate_receives_only_the_titular_team_forecast(self):
         with closing(sqlite3.connect(self.db_path)) as conn:
@@ -236,8 +229,8 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
             self.assertEqual(login.status_code, 200)
             page = client.get("/dashboard/manager")
             sidebar = client.get("/html/manager/partials/sidebar.html")
-            app_script = client.get("/html/manager/js/manager-app.js?v=3")
-            views_script = client.get("/html/manager/js/manager-views.js?v=3")
+            app_script = client.get("/html/manager/js/manager-app.js?v=4")
+            views_script = client.get("/html/manager/js/manager-views.js?v=4")
             kpis_partial = client.get("/html/manager/partials/kpis.html")
 
         self.assertEqual(page.status_code, 200)
