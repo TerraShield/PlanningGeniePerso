@@ -81,7 +81,7 @@ Aucune modification de contrat ou correction métier opportuniste dans un commit
 | Régression | Suite complète `python -m unittest discover -s tests -v` |
 | Manuel | Recette ciblée si l'interface ou le parcours utilisateur change |
 
-Référence actuelle confirmée par l'utilisateur : **103 tests OK** après correction du lot 2.2. Ce résultat valide l'état local correspondant, pas automatiquement les commits ultérieurs.
+Référence actuelle confirmée par l'utilisateur : **103 tests OK** après les lots d'extraction Agent jusqu'aux préférences de couleurs. Le nettoyage final de `app.py` doit encore être validé localement.
 
 ### F. Dimension Git / livraison
 
@@ -110,10 +110,10 @@ Ordre strict :
 1. [x] Extraire les helpers de sécurité HTTP dans `auth/http_security.py`.
 2. [x] Extraire les routes HTML dans `routers/pages.py`.
 3. [x] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
-4. [ ] Extraire les dépendances d'authentification dans `auth/dependencies.py), uniquement après analyse des imports de tests et routeurs.
-5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences) — dashboard, création des positions et gestion des repas et préférences de couleurs extraites, validation locale du lot préférences en attente.
-6. [ ] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan.
-7. [ ] Relancer les 103 tests après chaque sous-lot.
+4. [x] Extraire les dépendances d'authentification dans `auth/dependencies.py`, en conservant les réexports historiques nécessaires.
+5. [x] Extraire les endpoints Agent par cohésion : dashboard, positions, repas et préférences de couleurs.
+6. [x] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan ; supprimer les imports et le routeur vides devenus inutiles.
+7. [x] Relancer les 103 tests après chaque sous-lot ; les lots 2.6, 2.7 et 2.8 ont été confirmés OK par l'utilisateur.
 
 ### Lot 3 – Manager
 1. [ ] Séparer les modèles HTTP si leur réutilisation/cohésion le justifie.
@@ -152,7 +152,11 @@ Ordre strict :
 | Sécurité HTTP | `auth/http_security.py` | 103 tests OK communiqués après correction de structure |
 | Routes auth | `routers/auth.py` via `build_auth_router(...)` ; quatre endpoints déplacés, dépendances injectées depuis `create_app()` | 103 tests OK communiqués |
 | Dépendances auth | `auth/dependencies.py` ; `app.py` réimporte les fonctions pour préserver les imports historiques des tests | 103 tests OK communiqués |
-| Dashboard Agent | `routers/agent_dashboard.py` via `build_agent_dashboard_router()` ; endpoint déplacé sans réécriture SQL | Tests locaux à exécuter |
+| Dashboard Agent | `routers/agent_dashboard.py` via `build_agent_dashboard_router()` ; endpoint déplacé sans réécriture SQL | 103 tests OK communiqués |
+| Création positions Agent | `routers/agent_positions.py` ; modèle réexporté depuis `app.py` | 103 tests OK communiqués |
+| Repas Agent | `routers/agent_meals.py` ; lecture et déclaration/retrait non-mangeant, modèle réexporté | 103 tests OK communiqués |
+| Préférences Agent | `routers/agent_preferences.py` ; PATCH/DELETE couleurs, modèle réexporté | 103 tests OK communiqués |
+| Nettoyage composition root | `app.py` réduit à 225 lignes ; imports inutilisés et routeur vide supprimés | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
