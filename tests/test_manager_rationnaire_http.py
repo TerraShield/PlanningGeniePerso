@@ -63,6 +63,7 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
                 name: add_agent(f"rationnaire.{name}", agent_role, self.manager_id)
                 for name in ("present", "stage_base", "stage_outside", "mission", "excluded", "latest")
             }
+            self.team_agent_ids = agents
             outside_agent_id = add_agent("rationnaire.outside", agent_role, other_manager_id)
 
             types = {}
@@ -79,15 +80,17 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
                     (code, label),
                 ).lastrowid
 
-            def add_position(agent_id, code, day, location=None):
+            self.type_ids = types
+
+            def add_position(agent_id, code, day, location=None, status="VALIDE"):
                 conn.execute(
                     """
                     INSERT INTO positions_administratives (
                         id_agent, id_type_position, date_debut, date_fin,
                         emplacement, statut_global, saisi_par
-                    ) VALUES (?, ?, ?, ?, ?, 'VALIDE', ?);
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?);
                     """,
-                    (agent_id, types[code], day, day, location, self.manager_id),
+                    (agent_id, types[code], day, day, location, status, self.manager_id),
                 )
 
             add_position(agents["present"], "PRESENT", self.days[0])
@@ -140,6 +143,54 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         self.assertEqual([row["repas_prevus"] for row in forecast], [2, 1, 0, 0, 0])
         self.assertEqual([row["taux_presence"] for row in forecast], [33, 17, 0, 0, 0])
 
+    def test_dashboard_counts_present_agents_for_today_with_latest_position_and_team_scope(self):
+        today = self.today.isoformat()
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            def add_position(agent_id, code, status="VALIDE"):
+                conn.execute(
+                    """
+                    INSERT INTO positions_administratives (
+                        id_agent, id_type_position, date_debut, date_fin,
+                        statut_global, saisi_par
+                    ) VALUES (?, ?, ?, ?, ?, ?);
+                    """,
+                    (
+                        agent_id,
+                        self._type_id(conn, code),
+                        today,
+                        today,
+                        status,
+                        self.manager_id,
+                    ),
+                )
+
+            add_position(self.team_agent_ids["present"], "PRESENT")
+            add_position(self.team_agent_ids["stage_base"], "STAGE")
+            add_position(self.team_agent_ids["stage_outside"], "PRESENT")
+            add_position(self.team_agent_ids["stage_outside"], "MISSION")
+            add_position(self.team_agent_ids["mission"], "PRESENT", "REFUSE")
+            add_position(self.team_agent_ids["excluded"], "PRESENT", "ANNULE")
+            add_position(self.team_agent_ids["latest"], "MISSION")
+            add_position(self.team_agent_ids["latest"], "PRESENT")
+            conn.commit()
+
+        with self._client() as client:
+            login = client.post("/api/auth/login")
+            self.assertEqual(login.status_code, 200)
+            response = client.get("/api/manager/dashboard")
+
+        self.assertEqual(response.status_code, 200)
+        kpis = response.json()["kpis"]
+        self.assertEqual(kpis["total_equipe"], 6)
+        self.assertEqual(kpis["presents_aujourd_hui"], 2)
+
+    def _type_id(self, conn, code):
+        row = conn.execute(
+            "SELECT id_type_position FROM types_positions WHERE code_type = ?;",
+            (code,),
+        ).fetchone()
+        return row[0]
+
     def test_active_delegate_receives_only_the_titular_team_forecast(self):
         with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute(
@@ -187,6 +238,7 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
             sidebar = client.get("/html/manager/partials/sidebar.html")
             app_script = client.get("/html/manager/js/manager-app.js?v=3")
             views_script = client.get("/html/manager/js/manager-views.js?v=3")
+            kpis_partial = client.get("/html/manager/partials/kpis.html")
 
         self.assertEqual(page.status_code, 200)
         center_start = page.text.index('<div id="mgr-center-tiles"')
@@ -200,6 +252,9 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         self.assertIn("renderRationnaire", app_script.text)
         self.assertEqual(views_script.status_code, 200)
         self.assertIn("export function renderRationnaire", views_script.text)
+        self.assertEqual(kpis_partial.status_code, 200)
+        self.assertIn('id="kpi-presents"', kpis_partial.text)
+        self.assertIn("kpis?.presents_aujourd_hui", views_script.text)
 
     def test_agent_without_manager_access_cannot_read_forecast(self):
         application = create_app(
