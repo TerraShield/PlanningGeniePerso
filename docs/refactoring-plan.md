@@ -109,7 +109,7 @@ Référence actuelle confirmée par l'utilisateur : **103 tests OK** après corr
 Ordre strict :
 1. [x] Extraire les helpers de sécurité HTTP dans `auth/http_security.py`.
 2. [x] Extraire les routes HTML dans `routers/pages.py`.
-3. [ ] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
+3. [x] Isoler les routes auth dans `routers/auth.py`, en gardant les dépendances de session injectées.
 4. [ ] Extraire les dépendances d'authentification dans `auth/dependencies.py), uniquement après analyse des imports de tests et routeurs.
 5. [ ] Extraire les endpoints Agent par cohésion (dashboard, positions, repas, préférences).
 6. [ ] Réduire `app.py` à la composition, au middleware, à la configuration et au lifespan.
@@ -150,7 +150,7 @@ Ordre strict :
 | Rationnaire | `services/manager_rationnaire.py` | 103 tests OK communiqués |
 | Pages | `routers/pages.py` | 103 tests OK communiqués |
 | Sécurité HTTP | `auth/http_security.py` | 103 tests OK communiqués après correction de structure |
-| Routes auth | Prochaine extraction | À faire |
+| Routes auth | `routers/auth.py` via `build_auth_router(...)` ; quatre endpoints déplacés, dépendances injectées depuis `create_app()` | Tests locaux à exécuter |
 
 ### Anomalies préexistantes observées
 
