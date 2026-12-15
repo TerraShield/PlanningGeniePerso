@@ -283,7 +283,7 @@ class PositionTransactionTests(unittest.TestCase):
         )
 
 
-    def test_agent_edit_of_validated_position_restarts_workflow_and_keeps_history(self):
+    def test_agent_edit_of_validated_position_is_immediate_and_keeps_validation_history(self):
         agent = {
             "id_agent": self.agent_id,
             "id_responsable_n1": self.manager_id,
@@ -323,7 +323,7 @@ class PositionTransactionTests(unittest.TestCase):
                 motif="Motif modifié",
             )
 
-        self.assertEqual(result["statut_global"], "EN_ATTENTE")
+        self.assertEqual(result["statut_global"], "VALIDE")
         with self.manager.connect() as conn:
             position = conn.execute(
                 "SELECT statut_global, version FROM positions_administratives WHERE id_position = ?;",
@@ -343,8 +343,8 @@ class PositionTransactionTests(unittest.TestCase):
                 """,
                 (position_id,),
             ).fetchall()
-        self.assertEqual(tuple(position), ("EN_ATTENTE", 2))
-        self.assertEqual([row["statut_etape"] for row in validations], ["VALIDE", "EN_ATTENTE"])
+        self.assertEqual(tuple(position), ("VALIDE", 2))
+        self.assertEqual([row["statut_etape"] for row in validations], ["VALIDE"])
         self.assertEqual([row["type_action"] for row in audits], ["CREATION_DEMANDE", "MODIF_PLANNING"])
 
     def test_agent_cancellation_is_logical_and_keeps_position(self):
