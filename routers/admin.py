@@ -120,7 +120,7 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
             audit = [dict(r) for r in conn.execute(
                 """SELECT h.id_historique, h.date_action, h.type_action, h.cible_table,
                           h.id_enregistrement_cible, h.details, h.anciennes_valeurs,
-                          h.nouvelles_valeurs, a.nom, a.prenom
+                          h.nouvelles_valeurs, a.nom AS auteur_nom, a.prenom AS auteur_prenom
                    FROM historique_audit h LEFT JOIN agents a ON a.id_agent=h.id_auteur
                    ORDER BY h.id_historique DESC LIMIT 500"""
             ).fetchall()]
