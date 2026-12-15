@@ -216,7 +216,7 @@ class PositionTransactionTests(unittest.TestCase):
 
     def test_position_endpoint_uses_immediate_before_business_checks(self):
         """The API must acquire the write lock before reading the plafond."""
-        app_path = Path(__file__).resolve().parents[1] / "app.py"
+        app_path = Path(__file__).resolve().parents[1] / "routers" / "agent_positions.py"
         module = ast.parse(app_path.read_text(encoding="utf-8"))
         endpoint = next(
             node for node in module.body
