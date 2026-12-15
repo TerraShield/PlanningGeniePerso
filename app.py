@@ -28,6 +28,7 @@ from services.position_validation import _verifier_plafond_absence_exceptionnell
 from routers.admin import build_admin_router
 from routers.manager import build_manager_router
 from routers.manager_delegations import build_manager_delegations_router
+from routers.pages import router as pages_router
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
@@ -256,52 +257,6 @@ def get_current_agent(
     if not agent:
         raise HTTPException(status_code=403, detail="Compte agent inconnu ou inactif.")
     return agent
-
-
-@router.get("/")
-def serve_home():
-    path = HTML_DIR / "index.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier index.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/dashboard/agent")
-def serve_agent_dashboard():
-    path = HTML_DIR / "agent" / "agent.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier agent.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/admin")
-@router.get("/dashboard/admin")
-def serve_admin_dashboard():
-    path = HTML_DIR / "admin" / "admin.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier admin.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/manager")
-def serve_manager_default_route():
-    return serve_manager_dashboard()
-
-
-@router.get("/dashboard/manager")
-def serve_manager_dashboard():
-    path = HTML_DIR / "manager" / "manager.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier manager.html introuvable.")
-    return FileResponse(path)
-
-
-@router.get("/dashboard/manager/suppleances")
-def serve_manager_delegations():
-    path = HTML_DIR / "manager" / "delegations.html"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Fichier delegations.html introuvable.")
-    return FileResponse(path)
 
 
 @router.get("/api/auth/dev-users")
@@ -930,6 +885,7 @@ def create_app(
 
         return await call_next(request)
 
+    application.include_router(pages_router)
     application.include_router(router)
     application.include_router(
         build_admin_router(
