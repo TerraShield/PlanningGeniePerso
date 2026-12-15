@@ -22,6 +22,7 @@ from auth.http_security import (
 from auth.identity_provider import IdentityProvider
 from auth.session_service import SessionService
 from db.connection import DatabaseConnectionManager
+from repositories.agent_repository import AgentRepository
 
 
 def build_auth_router(
