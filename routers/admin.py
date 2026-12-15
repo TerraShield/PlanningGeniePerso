@@ -73,9 +73,10 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
             conn.row_factory = sqlite3.Row
             agents = [dict(r) for r in conn.execute(
                 """SELECT a.id_agent, a.matricule, a.login_windows, a.nom, a.prenom,
-                          a.email, a.actif, a.id_role, a.id_service, a.id_responsable_n1,
-                          r.code_role, r.libelle AS role, s.nom_service,
-                          s.code_section, n1.nom AS n1_nom, n1.prenom AS n1_prenom
+                          a.email, COALESCE(a.actif, 1) AS actif, a.id_role, a.id_service, a.id_responsable_n1,
+                          COALESCE(r.code_role, 'AGENT') AS code_role, COALESCE(r.libelle, 'Agent') AS libelle_role, s.nom_service,
+                          s.code_section, n1.nom AS n1_nom, n1.prenom AS n1_prenom,
+                          (n1.nom || ' ' || n1.prenom) AS superieur_n1
                    FROM agents a LEFT JOIN roles r ON r.id_role=a.id_role
                    LEFT JOIN services s ON s.id_service=a.id_service
                    LEFT JOIN agents n1 ON n1.id_agent=a.id_responsable_n1
@@ -96,13 +97,25 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
                 "SELECT id_lieu, libelle, actif FROM lieux_autorises ORDER BY libelle"
             ).fetchall()]
             absence_requests = [dict(r) for r in conn.execute(
-                """SELECT p.id_position, p.id_agent, p.date_debut, p.date_fin, p.statut_global,
-                          p.motif, a.nom, a.prenom, t.libelle AS type_position
+                """SELECT p.id_position, p.id_agent, a.nom AS agent_nom, a.prenom AS agent_prenom,
+                          a.login_windows, t.code_type, t.libelle AS type_libelle, t.categorie,
+                          p.date_debut, p.date_fin, p.motif, p.statut_global,
+                          p.date_saisie, p.date_derniere_modif,
+                          v.nom AS valideur_nom, v.prenom AS valideur_prenom
                    FROM positions_administratives p
                    JOIN agents a ON a.id_agent=p.id_agent
                    JOIN types_positions t ON t.id_type_position=p.id_type_position
-                   WHERE p.statut_global IN ('EN_ATTENTE','A_REVOIR')
-                   ORDER BY p.date_debut DESC LIMIT 500"""
+                   LEFT JOIN validations_suivi vs ON vs.id_position=p.id_position
+                     AND vs.ordre_etape=COALESCE(p.etape_courante,1)
+                   LEFT JOIN agents v ON v.id_agent=vs.id_valideur_effectif
+                   WHERE (UPPER(COALESCE(t.categorie,'')) LIKE '%ABS%'
+                     OR UPPER(COALESCE(t.code_type,'')) LIKE '%ABS%'
+                     OR UPPER(COALESCE(t.libelle,'')) LIKE '%ABSENCE%'
+                     OR UPPER(COALESCE(t.libelle,'')) LIKE '%PERMISSION%'
+                     OR UPPER(COALESCE(t.libelle,'')) LIKE '%CONG%'
+                     OR UPPER(COALESCE(t.libelle,'')) LIKE '%RTT%')
+                   ORDER BY COALESCE(p.date_derniere_modif,p.date_saisie) DESC, p.id_position DESC
+                   LIMIT 50"""
             ).fetchall()]
             audit = [dict(r) for r in conn.execute(
                 """SELECT h.id_historique, h.date_action, h.type_action, h.cible_table,
@@ -112,23 +125,32 @@ def build_admin_router(*, get_db_manager: Callable, get_current_agent: Callable)
                    ORDER BY h.id_historique DESC LIMIT 500"""
             ).fetchall()]
             today = date.today().isoformat()
+            active_positions = conn.execute(
+                """SELECT p.id_agent, UPPER(COALESCE(t.code_type,'')) AS code_type,
+                          UPPER(COALESCE(t.categorie,'')) AS categorie,
+                          UPPER(COALESCE(t.libelle,'')) AS libelle
+                   FROM positions_administratives p
+                   JOIN agents a ON a.id_agent=p.id_agent
+                   JOIN types_positions t ON t.id_type_position=p.id_type_position
+                   WHERE COALESCE(a.actif,1)=1 AND p.date_debut<=? AND p.date_fin>=?
+                     AND UPPER(TRIM(COALESCE(p.statut_global,''))) NOT IN
+                       ('REFUSE','REFUSEE','REFUSÉ','ANNULE','ANNULEE')""",
+                (today, today)).fetchall()
+            conges_ids, mission_ids, absent_excep_ids = set(), set(), set()
+            for row in active_positions:
+                agent_id = int(row["id_agent"])
+                blob = f'{row["code_type"]} {row["categorie"]} {row["libelle"]}'
+                if any(k in blob for k in ("CONGE", "CONGÉ", "RTT", "PERMISSION")):
+                    conges_ids.add(agent_id)
+                if any(k in blob for k in ("MISSION", "STAGE", "DEPLACEMENT", "DÉPLACEMENT")):
+                    mission_ids.add(agent_id)
+                if "EXCEPTIONNEL" in blob or "ABS_EXCEPTIONNELLE" in row["code_type"]:
+                    absent_excep_ids.add(agent_id)
             kpis = {
-                "vue_globale_effectifs": len([a for a in agents if a["actif"]]),
-                "en_conges": conn.execute(
-                    """SELECT COUNT(DISTINCT id_agent) FROM positions_administratives
-                       WHERE statut_global='VALIDE' AND date_debut<=? AND date_fin>=?
-                       AND id_type_position IN (SELECT id_type_position FROM types_positions WHERE categorie='ABSENCE_EXCEPTIONNELLE')""",
-                    (today, today)).fetchone()[0],
-                "en_mission": conn.execute(
-                    """SELECT COUNT(DISTINCT id_agent) FROM positions_administratives
-                       WHERE statut_global='VALIDE' AND date_debut<=? AND date_fin>=?
-                       AND id_type_position IN (SELECT id_type_position FROM types_positions WHERE categorie='ACTIVITE_EXT')""",
-                    (today, today)).fetchone()[0],
-                "absent_exceptionnel": conn.execute(
-                    """SELECT COUNT(DISTINCT id_agent) FROM positions_administratives
-                       WHERE statut_global='VALIDE' AND date_debut<=? AND date_fin>=?
-                       AND id_type_position IN (SELECT id_type_position FROM types_positions WHERE code_type='ABS_EXCEP')""",
-                    (today, today)).fetchone()[0],
+                "vue_globale_effectifs": sum(1 for row in agents if row["actif"]),
+                "en_conges": len(conges_ids),
+                "en_mission": len(mission_ids),
+                "absent_exceptionnel": len(absent_excep_ids),
             }
             return {"kpis": kpis, "agents": agents, "services": services,
                     "roles": roles, "types_positions": types_positions, "lieux": lieux,
