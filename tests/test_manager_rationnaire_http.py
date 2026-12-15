@@ -188,6 +188,21 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute(
                 """
+                INSERT INTO positions_administratives (
+                    id_agent, id_type_position, date_debut, date_fin,
+                    statut_global, saisi_par
+                ) VALUES (?, ?, ?, ?, 'VALIDE', ?);
+                """,
+                (
+                    self.team_agent_ids["present"],
+                    self.type_ids["PRESENT"],
+                    self.today.isoformat(),
+                    self.today.isoformat(),
+                    self.manager_id,
+                ),
+            )
+            conn.execute(
+                """
                 INSERT INTO suppleances (
                     id_titulaire, id_suppleant, date_debut, date_fin,
                     deleguer_validation, deleguer_planning, actif
@@ -222,6 +237,8 @@ class ManagerRationnaireHttpTests(unittest.TestCase):
         self.assertTrue(payload["suppleance_en_cours"]["delegated"])
         self.assertEqual(payload["rationnaire_s1"][0]["effectif_total"], 6)
         self.assertEqual(payload["rationnaire_s1"][0]["repas_prevus"], 2)
+        self.assertEqual(payload["kpis"]["presents_aujourd_hui"], 1)
+        self.assertEqual(payload["kpis"]["total_equipe"], 6)
 
     def test_manager_rationnaire_navigation_and_scripts_are_served(self):
         with self._client() as client:
