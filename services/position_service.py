@@ -183,6 +183,104 @@ class PositionService:
             "chevauchement_detecte": overlap_count > 0,
         }
 
+    def create_agent_planning_position(
+        self,
+        *,
+        agent: dict,
+        code_type: str,
+        date_debut: date,
+        date_fin: date,
+        demi_journee_debut: str,
+        demi_journee_fin: str,
+        motif: str,
+        emplacement: Optional[str] = None,
+    ) -> dict:
+        """Create a self-managed planning entry without starting an approval workflow."""
+        if date_fin < date_debut:
+            raise ValueError("La date de fin doit être supérieure ou égale à la date de début.")
+        start_half = self._normalize_half_day(demi_journee_debut, "La demi-journée de début")
+        end_half = self._normalize_half_day(demi_journee_fin, "La demi-journée de fin")
+        if date_debut == date_fin and start_half == "APRES_MIDI" and end_half == "MATIN":
+            raise ValueError("La demi-journée de fin doit être postérieure ou égale à celle du début.")
+
+        clean_motif = " ".join(str(motif or "").split())
+        if not clean_motif:
+            raise ValueError("Le motif est obligatoire.")
+        if len(clean_motif) > 500:
+            raise ValueError("Le motif ne peut pas dépasser 500 caractères.")
+
+        tp = self.position_repo.get_active_type_by_code(str(code_type or "").strip())
+        if not tp:
+            raise LookupError("Type de position inconnu ou inactif.")
+
+        clean_place = " ".join(str(emplacement or "").split()) or None
+        if clean_place:
+            place_row = self.conn.execute(
+                """
+                SELECT libelle FROM lieux_autorises
+                WHERE COALESCE(actif, 1) = 1
+                  AND LOWER(TRIM(libelle)) = LOWER(?);
+                """,
+                (clean_place,),
+            ).fetchone()
+            if place_row is None:
+                raise ValueError("Lieu non autorisé.")
+            clean_place = place_row["libelle"]
+
+        start = date_debut.isoformat()
+        end = date_fin.isoformat()
+        id_agent = int(agent["id_agent"])
+        id_position = self.position_repo.create(
+            id_agent=id_agent,
+            id_type_position=int(tp["id_type_position"]),
+            date_debut=start,
+            demi_journee_debut=start_half,
+            date_fin=end,
+            demi_journee_fin=end_half,
+            motif=clean_motif,
+            statut_global="VALIDE",
+            etape_courante=0,
+            saisi_par=id_agent,
+        )
+        overlap_count = self._record_overlaps(
+            id_agent=id_agent,
+            id_position=id_position,
+            date_debut=start,
+            date_fin=end,
+        )
+        values = {
+            "id_position": id_position,
+            "code_type": tp["code_type"],
+            "date_debut": start,
+            "demi_journee_debut": start_half,
+            "date_fin": end,
+            "demi_journee_fin": end_half,
+            "motif": clean_motif,
+            "emplacement": clean_place,
+            "statut_global": "VALIDE",
+        }
+        self.conn.execute(
+            """
+            INSERT INTO historique_audit (
+                id_auteur, type_action, cible_table, id_enregistrement_cible,
+                nouvelles_valeurs, details
+            ) VALUES (?, 'CREATION_PLANNING_AGENT', 'positions_administratives', ?, ?, ?);
+            """,
+            (
+                id_agent,
+                id_position,
+                json.dumps(values, ensure_ascii=False),
+                f"Création directe de la position #{id_position} par son agent titulaire.",
+            ),
+        )
+        return {
+            "id_position": id_position,
+            "statut_global": "VALIDE",
+            "version": 1,
+            "necessite_validation": False,
+            "chevauchement_detecte": overlap_count > 0,
+        }
+
     @staticmethod
     def _normalize_half_day(value: str, field_name: str) -> str:
         normalized = str(value or "").strip().upper()
