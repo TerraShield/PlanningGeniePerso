@@ -1,0 +1,3 @@
+﻿login_windows;nom;prenom;matricule;email;grade;code_role;service;code_section;responsable_n1;actif
+j.dupont;MARCHAND;Anna;;;;;;;;
+new.test;TEST;Nouvel;TST-9001;new.test@example.test;CPL;AGENT;DGF - CDT G7;G7;p.martin;1
