@@ -1,126 +1,134 @@
-# Décisions d'architecture — PlanningGenie
+# Décisions et état d'architecture — PlanningGenie
 
-Document de suivi des décisions encore ouvertes pour l'architecture à serveur unique.
+Dernière mise à jour : 15 décembre 2026  
+Branche de référence : `main`
 
-Statut : propositions initiales, à confirmer par Lohan. Aucune proposition ci-dessous n'est considérée comme une décision validée.
+Ce document distingue les décisions déjà matérialisées dans le code, les choix d'exploitation retenus comme cible et les points qui restent à valider avant la mise en production.
 
-## 1. Machine hôte du serveur en production
+## 1. Architecture applicative retenue
 
-**Question :** où le processus FastAPI et le fichier SQLite local seront-ils hébergés ?
+- Application web centralisée : les utilisateurs accèdent à PlanningGenie depuis leur navigateur.
+- Le serveur applicatif héberge FastAPI et sert les fichiers HTML/JavaScript.
+- Aucun runtime Python ni dépendance applicative n'est à installer sur les postes utilisateurs.
+- Le code est organisé autour de `create_app()`, avec injection des dépendances d'infrastructure via `application.state`. Les tests peuvent fournir une base isolée et un fournisseur d'identité factice.
+- Les accès SQLite passent par `DatabaseConnectionManager`; chaque contexte ouvre et ferme sa connexion et valide ou annule sa transaction.
+- Les fonctionnalités sont séparées entre routes, services, repositories, authentification et interface web.
 
-**Proposition par défaut :** une machine Windows dédiée ou une VM Windows administrée par l'établissement, disponible pendant les heures d'utilisation. Le fichier SQLite doit être stocké sur un disque local de cette machine, jamais sur un chemin UNC ni sur un lecteur réseau.
+## 2. Stockage SQLite et partage Windows
 
-**Pour le développement :** le poste `LOHAN_2025` peut servir d'hôte.
+### Configuration réellement appliquée par le code
 
-**Configuration à prévoir :** chemin local de la base, adresse d'écoute, port HTTP(S), chemins de sauvegarde et journaux. Les sauvegardes peuvent être envoyées vers un partage SMB.
+Le gestionnaire SQLite (`db/connection.py`) applique actuellement :
 
-**Décision bloquante pour la production :** identifier la machine réellement disponible, ses conditions de disponibilité, son système Windows et les droits permettant d'y installer et d'exécuter le serveur.
+- `journal_mode=DELETE` (et vérifie que le mode obtenu est bien DELETE) ;
+- `synchronous=FULL` ;
+- `foreign_keys=ON` ;
+- `busy_timeout=15000` ms ;
+- délai de connexion de 15 secondes ;
+- `BEGIN IMMEDIATE` pour les opérations qui doivent réserver le verrou d'écriture avant une séquence lecture-vérification-écriture.
 
-## 2. Authentification Windows (SSPI)
+**Important :** le code actuel n'utilise pas WAL. Ne pas documenter WAL comme configuration active ni changer le mode sans campagne de tests et décision explicite.
 
-**Question :** quel composant réalisera la négociation Windows (Kerberos/NTLM) entre le navigateur et le serveur ?
+### Cible d'exploitation
 
-**Proposition par défaut à étudier en premier :** IIS en frontal avec l'authentification Windows activée, qui transmet à FastAPI une identité authentifiée via un canal local de confiance correctement verrouillé. Cette option dépend de la disponibilité et de l'administration d'IIS sur la machine hôte.
+La cible privilégiée reste un serveur applicatif centralisé sous Windows Server. Le stockage de fichiers de l'environnement repose sur un serveur Windows / NAS avec NTFS.
 
-**Alternative applicative :** implémenter une interface `IdentityProvider` et étudier `pyspnego` avec le mécanisme SSPI sous Windows. Évaluer également `pywin32` et son module `sspi`. Aucune bibliothèque ne sera retenue avant vérification de sa compatibilité réelle avec Python 3.14.2, de son installation et d'un test depuis un second poste.
+La recommandation prudente est de conserver la base active sur un disque local du serveur applicatif et d'utiliser le partage SMB pour les sauvegardes et les fichiers qui ne sont pas la base SQLite active. Le fait que le partage soit formaté en NTFS ne suffit pas, à lui seul, à garantir que les primitives de verrouillage et de durabilité attendues par SQLite sont correctement relayées par SMB.
 
-**Contrainte navigateur :** l'authentification intégrée Windows nécessite généralement un nom d'hôte qualifié et une configuration de zone Intranet ; ne pas utiliser une adresse IP comme URL de production pour ce mécanisme.
+Si l'exploitation impose de placer la base active sur le partage SMB, cela reste conditionné à un test représentatif sur l'infrastructure réelle : plusieurs processus, plusieurs postes clients, pertes de connexion, verrouillages, intégrité et récupération après arrêt brutal. Aucun résultat de benchmark ne doit être extrapolé à un autre NAS, serveur SMB, réseau ou paramétrage.
 
-**Sécurité obligatoire :** l'identité de développement sera fournie par une implémentation distincte, désactivée par défaut et impossible à activer en production. L'application ne doit jamais faire confiance à un nom d'utilisateur envoyé librement par le navigateur ou à un en-tête falsifiable depuis le réseau.
+### Règles de sécurité des données
 
-**Décision bloquante pour le déploiement :** disponibilité d'IIS / possibilité d'installer un frontal, ou autorisation d'utiliser SSPI directement dans le processus Python.
+- Ne jamais exécuter les benchmarks sur la base métier.
+- Utiliser une base et un répertoire de test dédiés.
+- Faire une sauvegarde vérifiée avant toute migration de la base réelle.
+- Ne jamais écraser une sauvegarde existante ; créer des noms horodatés.
+- Ne pas commiter de chemin réseau privé, secret ou identifiant SMB.
 
-## 3. Envoi des notifications
+## 3. Authentification et sécurité HTTP
 
-**Question :** quel service sera disponible sur la machine hôte pour envoyer les notifications ?
+### Déjà présent dans le code
 
-**Proposition par défaut :** définir une interface `MailSender` indépendante du métier et de l'outbox. Prévoir deux adaptateurs :
-- Outlook COM, uniquement si Outlook de bureau est installé, configuré et utilisable sous le compte Windows qui exécute le serveur ;
-- SMTP, si l'établissement fournit un relais SMTP et les paramètres / mécanismes d'authentification nécessaires.
+- Interface `IdentityProvider` pour découpler l'identité Windows du mécanisme applicatif.
+- Fournisseur de test activable uniquement en développement, avec `APP_ENV=development`, `APP_ENABLE_TEST_LOGIN=true` et une origine locale loopback.
+- Sessions applicatives opaques, stockées sous forme de hash en base, avec expiration et révocation.
+- Cookie de session `HttpOnly`, cookies `Secure` par défaut et `SameSite=Lax`.
+- Contrôle de l'origine pour les mutations HTTP ; jeton CSRF séparé vérifié pour les mutations authentifiées.
+- L'identité ne peut pas être remplacée par un paramètre libre fourni par le navigateur.
+- Les routes Manager relisent les rôles et permissions côté serveur ; les contrôles d'interface ne remplacent pas l'autorisation backend.
+- Les sorties de tableau Agent ont fait l'objet d'une correction contre l'injection HTML : les valeurs issues des données sont insérées avec `textContent` et les nœuds sont construits explicitement.
 
-EWS ou Microsoft Graph pourront être étudiés si l'organisation les autorise ; ils nécessitent une configuration et des autorisations propres à l'établissement.
+### À finaliser avant production
 
-**Décision bloquante pour l'envoi réel :** disponibilité d'Outlook sur l'hôte ou existence d'un relais SMTP / d'une application Entra autorisée pour Graph.
+Le fournisseur d'identité Windows réel (SSPI / Kerberos / NTLM, ou frontal IIS avec authentification Windows) n'est pas encore validé sur le serveur cible depuis un second poste. Le mode de test local n'est pas un mécanisme d'authentification de production.
 
-## 4. Dépendances et Python 3.14.2
+Il reste à réaliser un POC sur l'environnement Windows cible, à définir le canal de confiance entre le frontal éventuel et FastAPI et à vérifier la configuration navigateur / DNS / HTTPS / Intranet. Ne jamais faire confiance à un en-tête d'identité directement accessible depuis le réseau.
 
-**Règle :** aucune dépendance ne sera adoptée sur la seule base d'une compatibilité supposée. Vérifier la version Python déclarée, l'existence de wheels Windows x64 compatibles CPython 3.14, les dépendances natives, et exécuter un test d'installation et d'import sur la machine cible.
+## 4. Fonctionnalités présentes sur main
 
-**Bibliothèques à vérifier avant adoption :**
-- Waitress ou serveur ASGI de production équivalent ;
-- pywin32 ;
-- pyspnego ;
-- PyInstaller ;
-- éventuelles dépendances de journalisation et de sauvegarde.
+### Agent
 
-**Proposition par défaut :** conserver Python 3.14.2 pour les expérimentations tant que les dépendances critiques le supportent. Si une dépendance indispensable ne supporte pas Python 3.14 de manière fiable, présenter les options et leurs conséquences avant de changer de version Python.
+- Tableau de bord et planning individuel.
+- Saisie et suivi des positions administratives.
+- Préférences de couleurs personnelles par type de position.
+- Déclaration des exclusions de repas / non-mangeant.
+- Affichage des informations de session et raccourci vers l'espace Manager lorsque les droits le permettent.
 
-## 5. Règles invariantes déjà retenues
+### Manager
 
-- Un seul processus serveur est propriétaire de la base SQLite.
-- La base est sur un disque local de la machine hôte.
-- Aucun client ni autre processus ne doit ouvrir le fichier SQLite.
-- Les accès utilisateurs passent uniquement par HTTP(S).
-- WAL est autorisé sur le disque local de l'hôte ; `synchronous=FULL` reste la valeur par défaut.
-- Les sauvegardes peuvent être écrites sur un partage SMB, à condition de ne pas y ouvrir la base active.
-- Aucun secret ou identifiant SMB ne doit être commité.
-- Les décisions ci-dessus restent ouvertes tant que Lohan ne les a pas explicitement confirmées.
+- Dashboard d'équipe et navigation hebdomadaire.
+- Consultation et traitement des demandes : validation, refus, modification et suppression selon les droits.
+- Transfert de positions et opérations groupées.
+- Gestion des suppléances, avec droits de validation et de planning séparés, contrôle des chevauchements et historique.
+- Effectif rationnaire de la semaine S+1, du lundi au vendredi, avec les règles métier décrites dans le code et les tests.
 
-## 6. Décisions à confirmer
+### Admin
 
-| Sujet | Proposition par défaut | Bloque |
-|---|---|---|
-| Machine hôte | VM ou machine Windows dédiée ; `LOHAN_2025` pour le développement | Déploiement production |
-| Authentification | IIS Windows Auth en frontal si disponible ; sinon SSPI applicatif après POC | Authentification réelle multi-poste |
-| Messagerie | SMTP si relais autorisé ; sinon Outlook COM si Outlook est installé sur l'hôte | Envoi réel des notifications |
-| Python / dépendances | Python 3.14.2 tant que tous les composants critiques sont compatibles | Choix final du packaging |
+- Dashboard d'administration.
+- Gestion des lieux autorisés.
+- Mise à jour des rôles et permissions.
+- Forçage encadré de positions.
+- Import CSV avec contrôles de format et validation avant application transactionnelle.
 
+Le périmètre exact des routes et de l'interface doit être vérifié dans le code courant avant toute extension. Les fonctionnalités non terminées ou seulement esquissées dans une ancienne branche ne sont pas considérées comme disponibles.
 
+## 5. Schéma et migrations
 
-## 7. État des lieux et baseline — étape 0
+- Le schéma initial est dans `SQL/BDD.sql`.
+- Le mécanisme de migration est dans `SQL/migrate.py`, avec les scripts versionnés dans `SQL/migrations/`.
+- Les migrations doivent être appliquées dans l'ordre et testées sur une copie de la base.
+- `CREATE TABLE IF NOT EXISTS` rend certaines créations réexécutables mais ne remplace pas une migration de structure.
+- La création de la table des préférences de couleurs est également assurée au démarrage pour compatibilité avec les bases existantes ; ce point devra être harmonisé avec la stratégie de migrations avant un gel de schéma.
 
-Date de la baseline : 13 décembre 2026.
-Branche de travail : `feature/server-architecture`.
+## 6. Tests et état de validation
 
-### Environnement vérifié
+Le dépôt contient une suite automatisée sous `tests/` couvrant notamment :
 
-- Poste de développement : Windows 11, Python 3.14.2, SQLite 3.50.4.
-- Compilation syntaxique : `python -m compileall -q app.py auth db repositories services SQL` terminée avec le code retour 0 après les corrections syntaxiques ciblées.
-- Aucun manifeste de dépendances (`requirements.txt`, `pyproject.toml`, etc.) ni suite de tests automatisés pytest n'a été identifié lors de l'état des lieux.
-- `pytest` n'est pas installé dans l'environnement vérifié.
-- FastAPI, Pydantic, Uvicorn et Starlette ne sont pas installés dans l'environnement vérifié. Le démarrage de l'application n'a donc pas été validé.
+- contrats HTTP d'authentification, sessions, cookies, CSRF et origines ;
+- injection des dépendances de l'application ;
+- transactions et concurrence de positions ;
+- migrations de schéma ;
+- exclusions de repas ;
+- autorisations Manager et suppléances ;
+- effectif rationnaire ;
+- endpoints Admin ;
+- sécurité du tableau de positions Agent.
 
-### Baseline SQLite
+Dernière validation communiquée sur la branche intégrée : **103 tests réussis** (`python -m unittest discover -s tests -v`, à confirmer localement après chaque mise à jour). Ce résultat est une validation locale rapportée, pas une preuve d'exécution par une CI GitHub.
 
-Une base temporaire isolée a été créée via `SQL/init_test_db.py` en utilisant `APP_DB_PATH`.
+## 7. Points restant à traiter avant production
 
-Résultats de la première initialisation et des contrôles :
+1. Valider le fournisseur d'identité Windows réel sur le serveur cible et depuis plusieurs postes.
+2. Confirmer l'hébergement de la base active sur disque local ou, si le partage SMB est impératif, terminer les tests de qualification sur l'infrastructure exacte.
+3. Définir les sauvegardes, leur rétention et un exercice réel de restauration.
+4. Définir HTTPS, nom DNS, certificat, frontal éventuel et règles de pare-feu.
+5. Définir le compte de service Windows, les droits NTFS et le démarrage / redémarrage du service.
+6. Valider le mécanisme de notifications et les paramètres fournis par l'établissement.
+7. Valider le packaging et l'installation sur une machine Windows propre, sans dépendance sur les postes utilisateurs.
+8. Tester les migrations sur une copie récente de la base métier, avec sauvegarde préalable.
 
-- création de la base : réussie ;
-- `PRAGMA integrity_check` : `ok` ;
-- 13 tables ;
-- 4 agents ;
-- 9 positions administratives ;
-- `PRAGMA foreign_key_check` : aucune anomalie.
+## 8. Historique de la baseline initiale
 
-### Anomalie détectée et correction
+La baseline du 13 décembre 2026 a été réalisée sur l'ancienne branche `feature/server-architecture`. Elle documentait une étape précoce : compilation syntaxique et premiers contrôles d'une base temporaire. Ses constats sur l'absence de tests et de manifeste de dépendances sont historiques et ne décrivent plus l'état actuel du dépôt.
 
-La deuxième exécution de `SQL/init_test_db.py` sur la même base échouait avec `sqlite3.OperationalError: table roles already exists`, car le schéma recréait les tables et index sans clause conditionnelle.
-
-Correction appliquée dans `SQL/BDD.sql` : utilisation de `CREATE TABLE IF NOT EXISTS` et `CREATE INDEX IF NOT EXISTS`.
-
-Après récupération de la correction, la deuxième initialisation a été exécutée avec succès et les contrôles de cohérence ont été confirmés par l'utilisateur. Les données de référence et les données de test sont restées présentes sans duplication observée.
-
-Cette correction rend la création des objets du schéma réexécutable ; elle ne remplace pas un mécanisme de migrations et ne met pas à jour la structure des tables déjà existantes.
-
-### Limites de la baseline
-
-- La compilation syntaxique ne prouve pas que l'application démarre ni que ses routes fonctionnent.
-- Les tests métier automatisés restent à mettre en place.
-- Les dépendances de l'application doivent être inventoriées et déclarées avant installation ou lancement.
-- Les performances et la concurrence de l'architecture HTTP à serveur unique n'ont pas encore été mesurées.
-- Les propositions des sections précédentes concernant l'hôte de production, l'authentification, la messagerie et le packaging restent des décisions ouvertes.
-
-### Conclusion de l'étape 0
-
-L'état des lieux initial et la baseline SQLite sont documentés. Les contrôles réalisés sont concluants dans leur périmètre, avec les limites explicitées ci-dessus. L'étape 0 est considérée comme terminée ; les décisions de déploiement encore ouvertes ne sont pas réputées validées.
+La branche de référence est désormais `main`. Les informations opérationnelles et les validations récentes de ce document prévalent sur cette baseline historique.
