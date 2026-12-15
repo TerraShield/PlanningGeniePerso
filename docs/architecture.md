@@ -1,0 +1,81 @@
+# Architecture technique actuelle
+
+Dernière mise à jour : 15 décembre 2026  
+Référence : branche `main`
+
+## Vue d'ensemble
+
+PlanningGenie est une application web centralisée. Le navigateur charge les pages HTML/JavaScript et échange avec une API FastAPI hébergée sur le serveur. Les postes utilisateurs n'ont pas à exécuter Python ni à ouvrir directement la base SQLite.
+
+```text
+Navigateur utilisateur
+        |
+        | HTTPS / API HTTP
+        v
+Serveur applicatif Windows
+  - FastAPI (`app.py`)
+  - pages et ressources statiques (`html/`)
+  - authentification et sessions (`auth/`)
+  - routes métier (`routers/`)
+  - règles métier (`services/`)
+  - accès aux données (`repositories/`)
+  - gestion des connexions (`db/connection.py`)
+        |
+        v
+Base SQLite de PlanningGenie
+        |
+        +---- Sauvegardes vers stockage séparé / partage SMB
+```
+
+Le schéma est conceptuel : il ne représente pas une configuration de production déjà déployée.
+
+## Organisation du code
+
+| Répertoire / fichier | Responsabilité |
+|---|---|
+| `app.py` | Fabrique d'application `create_app()`, configuration, middleware HTTP/CSRF, routes communes et assemblage des routeurs |
+| `auth/` | Contrat du fournisseur d'identité, fournisseur de développement, gestion des sessions et résolution Windows |
+| `routers/` | Endpoints HTTP Agent, Admin, Manager et suppléances |
+| `services/` | Règles métier, validation des positions et contrôle des accès Manager |
+| `repositories/` | Accès SQL aux entités et sessions |
+| `db/` | Gestionnaire de connexions SQLite et transactions |
+| `SQL/` | Schéma initial, moteur de migration et migrations versionnées |
+| `html/` | Pages, scripts et fragments d'interface |
+| `tests/` | Tests unitaires et tests HTTP via une base SQLite temporaire |
+| `bench/` | POC de charge HTTP isolé |
+| `docs/` | Décisions, architecture, validations et consignes d'exploitation |
+
+## Cycle d'une requête authentifiée
+
+1. Le navigateur appelle l'API avec le cookie de session.
+2. `get_current_agent` valide la session via le service et le repository de sessions.
+3. Le compte Agent actif est relu en base.
+4. Les routeurs et services appliquent les autorisations métier côté serveur.
+5. Le gestionnaire de connexions ouvre une connexion SQLite limitée à la requête / opération, configure les PRAGMA et ferme la connexion à la sortie du contexte.
+6. Pour les mutations, le middleware vérifie l'origine ; les requêtes authentifiées doivent également présenter le jeton CSRF attendu.
+
+Les droits affichés dans l'interface améliorent l'expérience utilisateur, mais ne constituent jamais la seule barrière d'autorisation.
+
+## SQLite : configuration actuelle
+
+La configuration appliquée par `DatabaseConnectionManager` est `journal_mode=DELETE`, `synchronous=FULL`, `foreign_keys=ON` et `busy_timeout=15000` ms. Certaines opérations utilisent `BEGIN IMMEDIATE` afin de réserver le verrou d'écriture avant la séquence de lecture et de modification.
+
+Le code actuel ne configure pas WAL. Toute modification du mode journal doit être accompagnée d'une décision documentée, d'une sauvegarde et de tests de concurrence / récupération sur la cible exacte.
+
+La recommandation actuelle est une base active sur disque local du serveur applicatif. Le partage Windows/SMB peut servir aux sauvegardes. Une base active sur SMB reste un scénario à qualifier sur l'infrastructure réelle et n'est pas considéré comme validé par le seul fait que le volume soit NTFS.
+
+## Authentification
+
+L'application sépare l'identité fournie par l'environnement (`IdentityProvider`) de la session applicative. Le fournisseur de développement est strictement conditionné à un environnement de développement, à une option explicite et à une origine loopback.
+
+Le fournisseur Windows de production n'est pas encore validé en conditions réelles. Il faut terminer le POC SSPI ou IIS Windows Authentication et vérifier le canal de confiance avant déploiement.
+
+## Principes de déploiement
+
+- Un point d'entrée applicatif central, exposé uniquement via HTTPS sur le réseau autorisé.
+- Pas de connexion directe des postes utilisateurs au fichier SQLite.
+- Un seul processus applicatif propriétaire de la base active tant que le modèle de déploiement SQLite n'a pas été explicitement validé pour davantage de workers.
+- Compte de service Windows dédié avec droits minimaux sur la base, les journaux et les sauvegardes.
+- Sauvegardes testées et restaurables, distinctes de la base active.
+- Aucun secret, identifiant SMB ou chemin personnel dans le dépôt.
+- Packaging autonome à valider sur une machine Windows propre ; ne pas supposer qu'il est déjà finalisé.
