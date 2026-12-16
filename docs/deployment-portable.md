@@ -391,4 +391,4 @@ Commande ciblée :
 python -m unittest discover -s tests -p "test_auth_session_contract.py" -v
 ```
 
-**Résultat du 16 décembre 2026 : 29 tests OK en 3,267 secondes.** Cela valide les routes HTTP FastAPI et la session applicative avec une assertion HMAC simulée. La passerelle Kestrel/YARP et Windows Negotiate ne sont pas encore exercés.
+**Résultats du 16 décembre 2026 :** 29 tests du contrat HTTP/authentification OK en 3,267 secondes, puis suite Python complète OK avec **185 tests en 23,628 secondes** après ajout de ces tests. Cela valide les routes HTTP FastAPI et la session applicative avec une assertion HMAC simulée. La passerelle Kestrel/YARP et Windows Negotiate ne sont pas encore exercés.
