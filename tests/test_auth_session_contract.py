@@ -144,7 +144,7 @@ class AuthSessionContractTests(unittest.TestCase):
                                 nonce="abcdef0123456789abcdef0123456789",
                                 timestamp=None):
         timestamp = int(time.time()) if timestamp is None else timestamp
-        message = "\\n".join(
+        message = "\n".join(
             (
                 PROTOCOL_VERSION,
                 DEFAULT_AUDIENCE,
