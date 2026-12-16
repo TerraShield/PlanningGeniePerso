@@ -378,7 +378,7 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 ### Clôture de la branche `feature/local-work-review` — 16 décembre 2026
 
 - [x] Correction du répertoire de travail de la tâche Windows planifiée afin de permettre l'import du module `jobs` quel que soit le répertoire de démarrage du Planificateur de tâches.
-- [x] Restriction de l'import rationnaire aux deux semaines exactes commençant le lundi suivant ; ajout d'un test HTTP de rejet des périodes non conformes.
+- [x] Historique : l'import rationnaire avait été restreint aux deux semaines exactes commençant le lundi suivant ; l'évolution décrite ci-dessus accepte désormais le CSV hebdomadaire et conserve la compatibilité des anciens CSV à deux semaines.
 - [x] Incrément du cache-busting de `manager-views.js` (`v=6`).
 - [x] Suite complète communiquée par l'utilisateur : 164 tests OK.
 - [x] Contrôles de syntaxe JavaScript et PowerShell confirmés OK.
