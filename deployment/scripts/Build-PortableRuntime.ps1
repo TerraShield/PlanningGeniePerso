@@ -108,8 +108,10 @@ try {
     $pthLines = @($pthLines | Where-Object {
         $_.Trim() -ne "import site" -and $_.Trim() -ne "Lib\site-packages"
     })
+    # Keep the embeddable runtime isolated from the interactive user's
+    # roaming site-packages. The application packages are added explicitly above;
+    # importing site would append %APPDATA%\\Python\\PythonXY\\site-packages.
     $pthLines += "Lib\site-packages"
-    $pthLines += "import site"
     Set-Content -LiteralPath $pthPath -Value $pthLines -Encoding ASCII
 
     & $python -m pip --version
@@ -131,9 +133,9 @@ try {
         "$(([version]$embeddedVersion).Major).$(([version]$embeddedVersion).Minor)" -ne [string]$deploymentProfile.pythonVersionLine) {
         throw "Le runtime embarque ($embeddedVersion) ne correspond pas au profil Python $($deploymentProfile.pythonVersionLine)."
     }
-    & $embeddedPython -c "import fastapi, uvicorn, multipart, openpyxl; print('Imports applicatifs OK')"
+    & $embeddedPython -c "import fastapi, uvicorn, multipart, openpyxl, sys; assert not any('\\\\AppData\\\\Roaming\\\\Python\\\\' in p for p in sys.path); print('Imports applicatifs OK; site utilisateur exclu')"
     if ($LASTEXITCODE -ne 0) {
-        throw "Les imports echouent dans le runtime embarque."
+        throw "Les imports echouent ou le runtime n'est pas isole du site utilisateur."
     }
 
     $manifest = @(
