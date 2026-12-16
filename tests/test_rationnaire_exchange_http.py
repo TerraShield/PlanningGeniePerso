@@ -201,7 +201,7 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
         self.assertEqual(response.json()["files_processed"], 2)
         with closing(sqlite3.connect(self.db_path)) as conn:
             exclusions = {
-                (int(row["id_agent"]), str(row["date_jour"]))
+                (int(row[0]), str(row[1]))
                 for row in conn.execute(
                     "SELECT id_agent,date_jour FROM repas_exclusions WHERE date_jour IN (?,?)",
                     (self.week1.isoformat(), (self.week1 + timedelta(days=1)).isoformat()),
