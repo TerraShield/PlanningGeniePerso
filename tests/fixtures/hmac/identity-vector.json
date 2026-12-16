@@ -1,0 +1,9 @@
+{
+  "purpose": "TEST ONLY - never use this key in any environment",
+  "key_base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "audience": "planninggenie-api",
+  "login": "CONTOSO\\\\j.dupont",
+  "timestamp": "1797444000",
+  "nonce": "0123456789abcdef0123456789abcdef",
+  "expected_signature": "f2f14ab521ff809fcba9f3765ac5940569de5fd3b884336a788005cc90b1d3c6"
+}
