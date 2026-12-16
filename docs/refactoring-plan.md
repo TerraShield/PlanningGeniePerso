@@ -409,7 +409,9 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [x] Ajouter les scripts de construction du runtime Python embeddable, de démarrage HTTPS Uvicorn et d'enregistrement/arrêt de la tâche Windows (prototype non encore exécuté).
 - [ ] Confirmer URL HTTPS stable, certificat et format de clé privée, port et DNS/IP auprès de l'informatique.
 - [ ] Exécuter et valider le prototype runtime/démarrage sur Windows x64 propre ; vérifier notamment le cycle de vie du processus enfant via le Planificateur de tâches.
-- [ ] Prototyper l'authentification AD intégrée ; ne pas utiliser `USERNAME` / `getpass` du processus serveur comme identité utilisateur.
+- [ ] Prototyper une passerelle ASP.NET Core/Kestrel autonome (*self-contained*, runtime .NET embarqué) avec Windows Negotiate/Kerberos ; Kestrel sera le point d'entrée HTTPS et relaiera vers FastAPI lié à `127.0.0.1`.
+- [ ] Ajouter un `IdentityProvider` FastAPI vérifiant un assertion signé transmis par la passerelle ; supprimer les en-têtes entrants homonymes et interdire l'accès réseau direct à Uvicorn.
+- [ ] Valider SPN, compte de service, navigateur, Kerberos/NTLM autorisé et version Windows Server ; ne jamais utiliser `USERNAME` / `getpass` du processus serveur comme identité utilisateur.
 - [ ] Auditer les transactions SQLite sous charge, notamment `get_current_agent` qui utilise actuellement `connect(immediate=True)` pour chaque validation de session.
 - [ ] Exécuter un test représentatif de plus de 50 utilisateurs, puis tester sauvegarde/restauration et redémarrage.
 
