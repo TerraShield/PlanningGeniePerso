@@ -1,5 +1,6 @@
 """Security tests for signed identity assertions received from the gateway."""
 
+import base64
 import hashlib
 import json
 import hmac
@@ -73,8 +74,8 @@ class HmacIdentityProviderTests(unittest.TestCase):
             / "identity-vector.json"
         )
         vector = json.loads(vector_path.read_text(encoding="utf-8"))
-        key = __import__("base64").b64decode(vector["key_base64"], validate=True)
-        payload = "\\n".join(
+        key = base64.b64decode(vector["key_base64"], validate=True)
+        payload = "\n".join(
             (
                 PROTOCOL_VERSION,
                 vector["audience"],
