@@ -46,4 +46,4 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Register-PlanningGenieNotific
   -RunAsUser "DOMAINE\svc_planninggenie"
 ```
 
-Le script demande le mot de passe du compte et crée une tâche qui lance le contrôle chaque minute. Le compte doit pouvoir lire la base et le modèle XLSX ainsi qu'accéder au relais SMTP. L'Admin peut ensuite modifier les heures sans réenregistrer la tâche. Vérifier les journaux de l'historique du Planificateur de tâches et le statut du dernier envoi dans l'Admin.
+Le script demande le mot de passe du compte et crée une tâche qui lance le contrôle chaque minute. L'action de la tâche définit explicitement le répertoire de travail sur la racine du projet afin que le module `jobs.send_scheduled_notification` soit importable, même si le Planificateur démarre depuis un autre dossier. Le compte doit pouvoir lire la base et le modèle XLSX ainsi qu'accéder au relais SMTP. L'Admin peut ensuite modifier les heures sans réenregistrer la tâche. Vérifier les journaux de l'historique du Planificateur de tâches et le statut du dernier envoi dans l'Admin.
