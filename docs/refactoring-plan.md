@@ -710,4 +710,14 @@ Cet audit statique n'est pas une preuve d'absence exhaustive de trafic. Les vér
 
 
 - [x] Identifier et corriger l'injection du site utilisateur Python par import site dans python314._pth : le constructeur n'importe plus site, ajoute explicitement le site-packages portable et vérifie l'absence du chemin %APPDATA%.
-- [ ] Reconstruire dans un nouveau dossier après ce correctif et vérifier les 17 versions, l'absence de watchfiles/websockets/httptools et l'absence du site utilisateur dans sys.path.
+- [x] Reconstruire dans un nouveau dossier après ce correctif et vérifier les 17 versions, l'absence de watchfiles/websockets/httptools et l'absence du site utilisateur dans sys.path.
+
+
+### Validation de la suite complète sur dépendances verrouillées — 17 décembre 2026
+
+- [x] Reconstruire le runtime Python embeddable dans un nouveau dossier isolé après correction de `python314._pth`, puis vérifier les 17 versions épinglées, l'absence de `watchfiles`, `websockets`, `httptools` et du site utilisateur Windows dans `sys.path`.
+- [x] Préparer un espace de test séparé du dépôt de travail et installer les dépendances Python de production épinglées ainsi que `httpx==0.28.1` pour les tests HTTP.
+- [x] Exécuter `python -m unittest discover -s tests -p "test_*.py" -v` sur le worktree isolé : **185 tests réussis, 0 échec, 0 erreur**, en 20,897 secondes.
+- [x] Configurer explicitement l'origine HTTP loopback de test, le mode développement et une base SQLite par défaut dans le dossier temporaire ; les variables d'environnement ont été restaurées après exécution.
+
+**Précision de qualification :** la suite a utilisé l'interpréteur système Python 3.14.2 du poste de préparation avec les versions applicatives exactes installées dans un répertoire temporaire. Elle valide la suite contre le verrou de dépendances, mais ne constitue pas encore une exécution de la suite depuis le Python embeddable 3.14.11 lui-même. Le runtime embeddable isolé a été contrôlé séparément pour ses versions et son `sys.path`. L'orchestrateur Kestrel/Uvicorn reste à construire.
