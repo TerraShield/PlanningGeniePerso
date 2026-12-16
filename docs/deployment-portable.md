@@ -299,3 +299,16 @@ Le runtime construit contient alors :
 - `deployment-profile.json`, copie normalisée des métadonnées de déploiement utiles au package.
 
 Sans `-DeploymentProfilePath`, le comportement générique historique est conservé et le manifeste indique qu'aucun profil Windows Server n'a été associé. Le paramètre `-Force` conserve son comportement existant : il remplace le dossier runtime de sortie s'il existe déjà. Ne l'utiliser que lorsque le chemin de sortie est bien un artefact de build remplaçable.
+
+
+## 13. État de validation du packaging Python
+
+Le 16 décembre 2026, le profil simulé `windows-server-2022-x64` a été associé à un runtime Python 3.14.11 x64. La construction a réussi, les imports applicatifs et la commande `uvicorn --version` ont fonctionné avec un PATH limité aux composants Windows et sans `PYTHONHOME` / `PYTHONPATH`.
+
+Ce résultat valide le packaging Python autonome sur la machine de préparation Windows 11. Il ne valide pas encore l'exécution sur Windows Server 2022 réel, ni les dépendances natives dans cet environnement.
+
+## 14. Prochaine étape : passerelle ASP.NET Core
+
+La prochaine implémentation est une passerelle ASP.NET Core/Kestrel auto-hébergée et publiée en autonome `win-x64`, utilisant Windows Negotiate et YARP. Kestrel terminera HTTPS et relaiera vers Uvicorn en HTTP sur `127.0.0.1`. Le proxy devra supprimer les en-têtes d'identité entrants et créer un assertion signé depuis le principal authentifié. FastAPI vérifiera cet assertion via un `IdentityProvider` dédié.
+
+Le secret partagé ne sera jamais commité. L'accès réseau direct à Uvicorn sera interdit. La passerelle ne sera pas considérée prête tant que compilation, tests de falsification/rejeu et recette Kerberos/SPN sur serveur cible ne seront pas réalisés. Le script historique `Start-PlanningGenie.ps1` (HTTPS Uvicorn direct) est un prototype intermédiaire, pas le démarrage cible.
