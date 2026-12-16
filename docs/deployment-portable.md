@@ -137,3 +137,88 @@ Exemple à exécuter par l'administrateur depuis le dépôt ou le package :
 ```
 
 L'exemple d'URL est un placeholder : remplacer par l'origine réelle et certifiée fournie par l'informatique. Le fichier final du partage n'est pas commité, car il dépend de l'environnement de déploiement.
+
+## 10. Construction et démarrage du runtime portable
+
+Les scripts d'exploitation sont fournis dans \`deployment/scripts/\`. Ils constituent un premier outillage à valider sur une machine Windows de préparation puis sur le serveur cible ; ils ne signifient pas que le runtime ou la tâche Windows sont déjà construits/enregistrés.
+
+### 10.1 Construire le runtime
+
+Préparer sur une machine Windows x64 :
+- une installation Python x64 de préparation, avec \`pip\` ;
+- l'archive officielle *Windows embeddable package (64-bit)* de la même version majeure et mineure ;
+- un accès aux dépôts de paquets pendant la construction.
+
+Exemple :
+
+\`\`\`powershell
+.\deployment\scripts\Build-PortableRuntime.ps1 \`
+  -PythonBuildExecutable 'C:\Python313\python.exe' \`
+  -PythonEmbeddableZip 'C:\Packages\python-3.13.x-embed-amd64.zip' \`
+  -OutputRuntimePath 'D:\Build\PlanningGenie\runtime\python'
+\`\`\`
+
+Les chemins et la version de l'exemple sont à adapter. Le script installe les dépendances de \`requirements.txt\` sous forme de wheels dans le package embeddable, active \`site-packages\`, puis vérifie les imports FastAPI, Uvicorn, multipart et openpyxl avec le Python embarqué. Il refuse les dépendances nécessitant une compilation depuis les sources. Un inventaire des versions réellement installées est écrit dans \`runtime-manifest.txt\`.
+
+Le fichier \`requirements.txt\` actuel ne fixe pas encore toutes les versions : conserver l'archive Python, le fichier de dépendances et le manifeste de chaque livraison. Le runtime doit être reconstruit et retesté lors des mises à jour de sécurité.
+
+### 10.2 Préparer le package serveur
+
+Copier le code applicatif dans \`D:\PlanningGenie\app\\\`, le runtime construit dans \`D:\PlanningGenie\runtime\python\\\`, les scripts dans \`D:\PlanningGenie\scripts\\\` (les quatre scripts doivent rester ensemble), puis préparer séparément :
+- \`data\fichier.sqlite\` : une base initialisée et migrée, jamais une base vide créée par le script de démarrage ;
+- \`config\certificat.pem\` et \`config\cle-privee.pem\` : fichiers fournis par l'informatique, avec ACL strictes ;
+- \`logs\\\` : dossier inscriptible par le compte de service.
+
+La clé privée ne doit pas être ajoutée au dépôt ni distribuée sur le partage utilisateurs.
+
+### 10.3 Démarrer en HTTPS
+
+Le script \`Start-PlanningGenie.ps1\` lance un seul worker Uvicorn en HTTPS direct. Il exige l'origine HTTPS, le port, le certificat PEM, la clé privée PEM, le runtime et une base SQLite existante. Il définit explicitement \`APP_DB_PATH\`, \`APP_PUBLIC_ORIGIN\` et les options de production qui désactivent les connexions de test et les substitutions de login.
+
+Exemple :
+
+\`\`\`powershell
+.\scripts\Start-PlanningGenie.ps1 \`
+  -InstallRoot 'D:\PlanningGenie' \`
+  -PublicOrigin 'https://planninggenie.exemple.local:8443/' \`
+  -Port 8443 \`
+  -CertificateFile 'D:\PlanningGenie\config\certificat.pem' \`
+  -PrivateKeyFile 'D:\PlanningGenie\config\cle-privee.pem'
+\`\`\`
+
+L'origine est un exemple fictif. Elle doit être remplacée par le nom/IP, le port et le certificat réellement validés par l'informatique. Le script ne convertit pas un certificat PFX : si l'informatique ne fournit qu'un PFX, la méthode de conversion et de protection de la clé devra être définie avec elle avant d'activer HTTPS.
+
+### 10.4 Démarrage automatique
+
+Depuis une console PowerShell administrateur, enregistrer la tâche de démarrage :
+
+\`\`\`powershell
+.\scripts\Register-PlanningGenieServerTask.ps1 \`
+  -InstallRoot 'D:\PlanningGenie' \`
+  -PublicOrigin 'https://planninggenie.exemple.local:8443/' \`
+  -Port 8443 \`
+  -CertificateFile 'D:\PlanningGenie\config\certificat.pem' \`
+  -PrivateKeyFile 'D:\PlanningGenie\config\cle-privee.pem' \`
+  -RunAsUser 'DOMAINE\svc_planninggenie'
+\`\`\`
+
+Le mot de passe est demandé de façon interactive et n'est pas écrit dans le script. Le compte doit disposer du droit d'ouverture de session en tant que tâche, des ACL nécessaires sur le code, la base et les journaux, ainsi que de la lecture de la clé privée. La tâche est configurée pour démarrer à l'amorçage et effectuer jusqu'à trois redémarrages en cas d'échec. Le comportement réel doit être testé sur la version Windows Server cible.
+
+Arrêt demandé via :
+
+\`\`\`powershell
+.\scripts\Stop-PlanningGenieServerTask.ps1
+\`\`\`
+
+L'arrêt via le Planificateur de tâches doit être validé avec le processus enfant Uvicorn sur le serveur cible. La supervision, la rotation des journaux, les alertes et la procédure de reprise restent à qualifier.
+
+### 10.5 Validation obligatoire avant production
+
+1. Vérifier la syntaxe des quatre scripts PowerShell.
+2. Construire le runtime sur Windows x64 et vérifier les imports depuis le Python embarqué.
+3. Copier le package sur un Windows propre sans Python installé et sans accès Internet.
+4. Vérifier les permissions de la clé privée, le certificat et la chaîne de confiance depuis un poste utilisateur.
+5. Tester démarrage, arrêt, redémarrage automatique, journaux et utilisation du bon fichier SQLite.
+6. Confirmer que le serveur n'accepte pas les identités de test ni un login fourni librement par le navigateur.
+7. Réaliser les tests de charge et de sauvegarde/restauration décrits plus haut.
+
