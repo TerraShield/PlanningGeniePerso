@@ -610,3 +610,6 @@ Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni par
 
 
 **Résultat P4.3.3 — test du runtime copié, 16 décembre 2026 :** l'interpréteur exécuté depuis `D:\PlanningGenie-P4.2-test\runtime\python\python.exe` retourne Python 3.14.11 x64 et `sys.prefix` pointe vers ce runtime. Imports FastAPI, Uvicorn, multipart et openpyxl réussis. SSL opérationnel avec OpenSSL 3.5.10 ; SQLite 3.50.4. Le test a été exécuté sans démarrer l'application ni la gateway.
+
+
+**P4.3.4/P4.3.5 — inspection statique de la gateway copiée, 16 décembre 2026 :** `appsettings.json` confirme Kestrel HTTPS sur `0.0.0.0:8443`, certificat attendu sous `config/gateway.pfx`, YARP vers `http://127.0.0.1:8000/` et audience `planninggenie-api`. Le dossier `gateway\config` est vide, comme prévu par l'exclusion de copie. `AllowedHosts` vaut `*` et devra être restreint au DNS approuvé avant production. Aucun environnement `PLANNINGGENIE_*` n'était défini dans la session PowerShell. Le scan de fichiers sensibles n'a trouvé aucun certificat ou fichier de secret ; la seule correspondance est `Microsoft.Extensions.Configuration.UserSecrets.dll`, bibliothèque .NET normale. Le répertoire `config` de l'installation est également vide. Gateway non démarrée.
