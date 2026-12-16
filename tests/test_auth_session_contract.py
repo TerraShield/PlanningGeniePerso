@@ -4,10 +4,13 @@ The routes are intentionally not implemented yet. These tests define the
 HTTP contract that the production implementation must satisfy.
 """
 
+import base64
 import hashlib
+import hmac
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from datetime import datetime
@@ -19,6 +22,17 @@ from fastapi.testclient import TestClient
 from app import create_app
 from auth.development_identity_provider import DevelopmentIdentityProvider, TEST_LOGIN_HEADER
 from auth.session_service import SessionService
+from auth.hmac_identity_provider import (
+    AUDIENCE_HEADER,
+    DEFAULT_AUDIENCE,
+    IDENTITY_HEADER,
+    NONCE_HEADER,
+    SIGNATURE_HEADER,
+    TIMESTAMP_HEADER,
+    HmacWindowsIdentityProvider,
+    PROTOCOL_VERSION,
+    SQLiteAssertionReplayStore,
+)
 from db.connection import DatabaseConnectionManager
 from repositories.session_repository import SessionRepository
 
@@ -104,6 +118,50 @@ class AuthSessionContractTests(unittest.TestCase):
     def _login(self, client):
         return client.post("/api/auth/login")
 
+    def _hmac_gateway_client(self):
+        manager = DatabaseConnectionManager(self.db_path)
+        secret = b"planninggenie-integration-test-key-32-bytes"
+        replay_store = SQLiteAssertionReplayStore(manager)
+        provider = HmacWindowsIdentityProvider(
+            secret=secret,
+            replay_store=replay_store,
+            audience=DEFAULT_AUDIENCE,
+        )
+        application = create_app(
+            db_manager_override=manager,
+            identity_provider=provider,
+            public_origin_override="https://127.0.0.1",
+        )
+        client = TestClient(
+            application,
+            base_url="https://127.0.0.1",
+            headers={"Origin": "https://127.0.0.1"},
+        )
+        return client, secret
+
+    @staticmethod
+    def _signed_gateway_headers(secret, *, login="DOMAIN\\auth.contract",
+                                nonce="abcdef0123456789abcdef0123456789",
+                                timestamp=None):
+        timestamp = int(time.time()) if timestamp is None else timestamp
+        message = "\\n".join(
+            (
+                PROTOCOL_VERSION,
+                DEFAULT_AUDIENCE,
+                login,
+                str(timestamp),
+                nonce,
+            )
+        ).encode("utf-8")
+        signature = hmac.new(secret, message, hashlib.sha256).hexdigest()
+        return {
+            IDENTITY_HEADER: login,
+            TIMESTAMP_HEADER: str(timestamp),
+            NONCE_HEADER: nonce,
+            SIGNATURE_HEADER: signature,
+            AUDIENCE_HEADER: DEFAULT_AUDIENCE,
+        }
+
 
     def _session_hash(self, token):
         return hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -124,6 +182,64 @@ class AuthSessionContractTests(unittest.TestCase):
                 (self._session_hash(token),),
             ).fetchone()
         return row[0] if row else None
+
+    def test_hmac_gateway_assertion_creates_real_application_session(self):
+        client, secret = self._hmac_gateway_client()
+        with client:
+            response = client.post(
+                "/api/auth/login",
+                headers=self._signed_gateway_headers(secret),
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(SESSION_COOKIE, response.cookies)
+            profile = client.get("/api/auth/session")
+
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.json()["user"]["login_windows"], "auth.contract")
+        with DatabaseConnectionManager(self.db_path).connect() as conn:
+            consumed = conn.execute(
+                "SELECT COUNT(*) FROM auth_identity_assertion_nonces;"
+            ).fetchone()[0]
+        self.assertEqual(consumed, 1)
+
+    def test_hmac_gateway_rejects_tampered_identity_and_invalid_signature(self):
+        client, secret = self._hmac_gateway_client()
+        valid_headers = self._signed_gateway_headers(secret)
+        tampered_headers = dict(valid_headers)
+        tampered_headers[IDENTITY_HEADER] = "DOMAIN\\attacker"
+        with client:
+            tampered = client.post("/api/auth/login", headers=tampered_headers)
+            self.assertEqual(tampered.status_code, 401)
+            self.assertNotIn(SESSION_COOKIE, tampered.cookies)
+
+            invalid_headers = dict(valid_headers)
+            invalid_headers[NONCE_HEADER] = "0123456789abcdef0123456789abcdef"
+            invalid_headers[SIGNATURE_HEADER] = "0" * 64
+            invalid = client.post("/api/auth/login", headers=invalid_headers)
+            self.assertEqual(invalid.status_code, 401)
+            self.assertNotIn(SESSION_COOKIE, invalid.cookies)
+
+    def test_hmac_gateway_assertion_cannot_be_replayed_over_http(self):
+        client, secret = self._hmac_gateway_client()
+        headers = self._signed_gateway_headers(secret)
+        with client:
+            first = client.post("/api/auth/login", headers=headers)
+            second = client.post("/api/auth/login", headers=headers)
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 401)
+
+    def test_hmac_gateway_valid_unknown_agent_is_forbidden(self):
+        client, secret = self._hmac_gateway_client()
+        headers = self._signed_gateway_headers(
+            secret,
+            login="DOMAIN\\unknown.account",
+        )
+        with client:
+            response = client.post("/api/auth/login", headers=headers)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertNotIn(SESSION_COOKIE, response.cookies)
 
     def test_login_rejects_missing_windows_identity(self):
         with self._client(None) as client:
