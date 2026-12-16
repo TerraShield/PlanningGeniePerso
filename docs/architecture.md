@@ -80,4 +80,7 @@ Le fournisseur Windows de production n'est pas encore validé en conditions rée
 - Sauvegardes testées et restaurables, distinctes de la base active.
 - Aucun secret, identifiant SMB ou chemin personnel dans le dépôt.
 - Packaging autonome à valider sur une machine Windows propre ; ne pas supposer qu'il est déjà finalisé.
-undefined
+
+## Cible de déploiement portable Windows Server
+
+La cible proposée est détaillée dans [deployment-portable.md](deployment-portable.md). Le partage `P:\\PlanningGenie` fournit le lanceur `index.html`, qui redirige vers l'origine HTTPS de FastAPI ; il ne sert pas directement les appels API et ne contient pas la base active. FastAPI, son runtime Python embarqué et SQLite résident sur le serveur Windows membre du domaine. SQLite reste sur disque local NTFS. Le backend sera lancé par un mécanisme Windows natif, avec un compte de service dédié. L'authentification AD réelle reste à prototyper : l'identité du processus Python ne représente pas celle du navigateur.
