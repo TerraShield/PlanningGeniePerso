@@ -43,11 +43,11 @@ class HmacIdentityProviderTests(unittest.TestCase):
             replay_store=self.store,
         )
 
-    def _headers(self, *, login=r"DOMAIN\\Agent.Test", timestamp=None,
+    def _headers(self, *, login=r"DOMAIN\Agent.Test", timestamp=None,
                  nonce="0123456789abcdef0123456789abcdef",
                  audience=DEFAULT_AUDIENCE, signature_override=None):
         timestamp = int(time.time()) if timestamp is None else timestamp
-        message = "\\n".join(
+        message = "\n".join(
             (PROTOCOL_VERSION, audience, login, str(timestamp), nonce)
         ).encode("utf-8")
         signature = hmac.new(self.secret, message, hashlib.sha256).hexdigest()
