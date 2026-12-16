@@ -392,3 +392,16 @@ python -m unittest discover -s tests -p "test_auth_session_contract.py" -v
 ```
 
 **Résultats du 16 décembre 2026 :** 29 tests du contrat HTTP/authentification OK en 3,267 secondes, puis suite Python complète OK avec **185 tests en 23,628 secondes** après ajout de ces tests. Cela valide les routes HTTP FastAPI et la session applicative avec une assertion HMAC simulée. La passerelle Kestrel/YARP et Windows Negotiate ne sont pas encore exercés.
+
+
+## 17. Simulation locale d'une identité Active Directory — lot P3.3
+
+Le mode DevelopmentIdentityProvider de FastAPI existait déjà. Il reste réservé aux connexions de test locales et n'authentifie pas un principal Windows au niveau de Kestrel. Le lot P3.3 ajoute donc un mécanisme distinct dans la passerelle .NET.
+
+Le comportement par défaut reste Windows Negotiate. Le mode fictif ne s'active que si les trois paramètres sont définis explicitement : ASPNETCORE_ENVIRONMENT=Development, PLANNINGGENIE_GATEWAY_AUTH_MODE=development et PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH=true. Il refuse le démarrage si ASPNETCORE_ENVIRONMENT ou APP_ENV vaut Production.
+
+Le handler ne reconnaît que quatre comptes fictifs prédéfinis du domaine CONTOSO et refuse toute requête dont le pair TCP n'est pas loopback. Il crée un véritable ClaimsPrincipal ASP.NET Core pour permettre au transform YARP existant de signer l'assertion HMAC. L'en-tête de test est X-PlanningGenie-Development-Login ; une valeur arbitraire ou un compte hors liste est rejeté.
+
+Ce mécanisme ne simule ni Kerberos, ni NTLM, ni SPN, ni ticket de domaine. Il permet uniquement de tester localement le trajet Kestrel → YARP → HMAC → FastAPI. Le fournisseur de développement FastAPI est indépendant ; pour exercer l'assertion HMAC de bout en bout, le backend doit utiliser le fournisseur HMAC, une base isolée et une clé de test jetable. Aucun secret de test ne doit être commité ou réutilisé.
+
+État : code ajouté, compilation et tests à effectuer sur la machine de préparation. Ne pas publier ce mode comme configuration de production.
