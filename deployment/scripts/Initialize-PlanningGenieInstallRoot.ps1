@@ -17,6 +17,10 @@ function Resolve-AbsoluteLocalPath {
         throw "Le chemin d'installation est vide."
     }
 
+    if (-not [System.IO.Path]::IsPathRooted($Path)) {
+        throw "Fournissez un chemin d'installation absolu, par exemple D:\\PlanningGenie."
+    }
+
     $fullPath = [System.IO.Path]::GetFullPath($Path)
     if ($fullPath.StartsWith("\\\\")) {
         throw "Le répertoire d'installation doit être sur un disque local, pas sur un partage UNC/SMB."
