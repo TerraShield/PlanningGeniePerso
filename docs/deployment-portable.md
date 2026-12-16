@@ -332,3 +332,32 @@ dotnet publish .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.
 **Validation sur la machine de préparation (16 décembre 2026) :** avec le SDK .NET 10.0.405, la restauration, la compilation Release et la publication autonome `win-x64` ont réussi sans avertissement après mise à jour de `Microsoft.AspNetCore.Authentication.Negotiate` vers la version 10.0.16. L'artefact local a été généré dans `deployment/artifacts/gateway/win-x64`. Cette validation confirme la construction, pas encore l'exécution sur Windows Server, le handshake Kerberos/SPN ni l'identité relayée à FastAPI.
 
 Le certificat PFX est une configuration externe attendue sous `config/gateway.pfx` ; aucun certificat ni mot de passe n'est versionné. Ce squelette n'est pas prêt pour la production : il authentifie au niveau ASP.NET Core mais ne relaie pas encore d'identité de confiance vers FastAPI. Le backend ne doit donc pas considérer un header d'identité comme fiable avant l'implémentation du protocole HMAC, de son anti-rejeu et des tests associés. Uvicorn doit rester inaccessible hors loopback.
+
+## 16. Assertion d'identité signée — lot P3.2 (prototype à valider)
+
+Le flux de confiance est limité au endpoint `POST /api/auth/login` :
+
+1. Kestrel authentifie la connexion avec Windows Negotiate.
+2. Le transform YARP supprime les en-têtes d'identité et d'assertion fournis par le navigateur, ainsi que `Authorization`.
+3. Pour le seul POST de connexion, la passerelle lit le nom du principal Windows authentifié et crée un assertion HMAC-SHA256.
+4. L'assertion contient le login Windows, l'horodatage Unix, un nonce GUID, l'audience `planninggenie-api` et la signature.
+5. FastAPI vérifie tous les champs, la signature en temps constant, l'audience et une fenêtre d'horloge de 60 secondes. Le login est normalisé puis recherché dans `agents.login_windows`.
+6. Le nonce est consommé atomiquement dans la table SQLite `auth_identity_assertion_nonces`. Les nonces consommés restent enregistrés jusqu'à l'expiration de leur fenêtre, y compris après redémarrage du processus.
+
+La chaîne signée commune aux deux langages est UTF-8 et respecte exactement le format :
+
+```text
+planninggenie-identity-v1
+{audience}
+{login}
+{timestamp-unix}
+{nonce-guid-32-hex}
+```
+
+La signature est l'hexadécimal minuscule de HMAC-SHA256 sur ces octets. Les cinq en-têtes internes sont `X-PlanningGenie-Identity`, `X-PlanningGenie-Timestamp`, `X-PlanningGenie-Nonce`, `X-PlanningGenie-Signature` et `X-PlanningGenie-Audience`. Ils ne sont jamais acceptés directement depuis le navigateur : le transform les retire puis les recrée après authentification Windows.
+
+Le même secret aléatoire Base64 d'au moins 32 octets doit être injecté dans les deux processus via `PLANNINGGENIE_IDENTITY_HMAC_KEY`. Il ne doit être ni commité, ni inscrit dans `appsettings.json`, ni passé en argument de commande. Pour le backend, le fournisseur HMAC est activé lorsque `APP_ENV=production`; l'absence ou l'invalidité de la clé empêche le démarrage. La configuration de production devra fournir le secret via un mécanisme protégé avec ACL limitées aux comptes de service. Ne pas considérer une variable d'environnement machine lisible par tous les utilisateurs comme un coffre de secrets.
+
+Le magasin de nonces SQLite est initialisé au démarrage de FastAPI. Il utilise une transaction `BEGIN IMMEDIATE` pour garantir une consommation atomique. Le déploiement reste limité à un worker Uvicorn avec une base locale unique ; ne pas multiplier les workers ou instances sans magasin de rejeu partagé et atomique.
+
+**État :** le code Python et le transform de passerelle sont écrits, mais la compilation du nouveau transform, les tests Python locaux, la vérification croisée C#/Python, les essais de falsification/rejeu en intégration et la recette Kerberos/SPN sur le domaine restent obligatoires. Ce lot n'autorise pas encore le déploiement en production.
