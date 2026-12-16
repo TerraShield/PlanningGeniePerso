@@ -424,6 +424,22 @@ Cela valide le trajet local Kestrel → YARP → FastAPI → SQLite ainsi que la
 
 
 ## 18. Automatisation de l'installation — lot P4
+### P4.2.1 — initialiser l'arborescence d'installation sans toucher aux données
+
+Le script `deployment/scripts/Initialize-PlanningGenieInstallRoot.ps1` prépare la structure cible, sans copier de contenu ni installer/démarrer de composant. Il fonctionne en aperçu par défaut ; le paramètre explicite `-Apply` crée les répertoires manquants.
+
+```powershell
+.\deployment\scripts\Initialize-PlanningGenieInstallRoot.ps1 -InstallRoot "D:\PlanningGenie"
+```
+
+Après vérification de la liste des chemins, appliquer explicitement :
+
+```powershell
+.\deployment\scripts\Initialize-PlanningGenieInstallRoot.ps1 -InstallRoot "D:\PlanningGenie" -Apply
+```
+
+Remplacer le chemin d'exemple par le volume local NTFS retenu sur le serveur. Le script refuse les chemins relatifs, les partages UNC/SMB, les volumes non fixes/non NTFS et les fichiers en collision. Les répertoires déjà présents sont conservés. Il ne supprime, ne remplace et ne copie aucun fichier ; il ne crée pas de base SQLite, de certificat, de secret, de service ou de règle pare-feu. L'exécution sur le poste de préparation doit commencer en mode aperçu et utiliser un chemin de test dédié.
+
 
 Le premier incrément est un précontrôle avant installation, sans modification de l'application ou du système : `deployment/scripts/Test-PlanningGenieProductionReadiness.ps1`.
 
