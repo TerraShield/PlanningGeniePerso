@@ -4,14 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PlanningGénie — Espace Manager</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: { colors: { marianne: {
-      bg: "#f4f6f9", surface: "#ffffff", blue: "#1e3a6e",
-      blueHover: "#152a52", accent: "#2563eb", text: "#1e293b",
-      muted: "#64748b", border: "#cbd5e1"
-    }}}}};
-  </script>
+  <link rel="stylesheet" href="/html/assets/css/planninggenie.css" />
+  <style>
+    :root {
+      --pg-marianne-bg: #f4f6f9;
+      --pg-marianne-surface: #ffffff;
+      --pg-marianne-blue: #1e3a6e;
+      --pg-marianne-blue-hover: #152a52;
+      --pg-marianne-accent: #2563eb;
+      --pg-marianne-text: #1e293b;
+      --pg-marianne-muted: #64748b;
+      --pg-marianne-border: #cbd5e1;
+    }
+  </style>
+
 </head>
 <body class="bg-marianne-bg text-marianne-text min-h-screen flex flex-col">
   <div id="mgr-header-slot"></div>
