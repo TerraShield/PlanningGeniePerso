@@ -333,7 +333,7 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 
 - L'import CSV des agents existe et exige `login_windows`, `nom` et `prenom` ; le grade est optionnel. Le bouton d'export Admin était sans gestionnaire et son libellé indiquait à tort « Plannings ».
 - Le CSV agents exporté reprend désormais les champs importables et permet un aller-retour testé.
-- Décisions utilisateur : CSV et XLSX sont requis pour SPA et rationnaire ; les sorties XLSX conservent les modèles fournis. Le rationnaire couvre les deux semaines consécutives à partir du lundi suivant et applique la règle repas actuelle à chacun des 14 créneaux, avec une exclusion non-mangeant valable toute la journée.
+- Décisions utilisateur : CSV et XLSX sont requis pour SPA et rationnaire ; les sorties XLSX conservent la mise en forme des modèles fournis. Le rationnaire exporte une seule semaine à partir du lundi suivant et applique la règle repas actuelle aux 14 créneaux de cette semaine, avec une exclusion non-mangeant valable toute la journée.
 - Décisions utilisateur : le SPA exporté par Admin inclut tous les agents actifs ; celui du Manager se limite à son équipe ; les réservistes non identifiables sont omis. Les catégories par grade doivent rester facilement modifiables. Les en-têtes jaunes utilisent `DGF-CDT G7` et le code section/service du périmètre, avec date/semaine calculées.
 - Décision utilisateur : un champ CSV d'agent vide conserve la valeur existante ; une nouvelle ligne sans rôle crée un rôle AGENT, sans service ni responsable N+1.
 - Le CSV agent applique maintenant ces valeurs par défaut/conservation ; un test couvre le rôle par défaut et la conservation des champs optionnels.
@@ -353,7 +353,7 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 - [x] Nettoyer le modèle embarqué des valeurs d'exemple et métadonnées personnelles ; ajouter le grade CBA du modèle par migration.
 - [x] Tester import/export CSV et XLSX, aller-retour, agrandissement du tableau, périmètres, configuration Admin et rejet atomique d'un agent absent.
 
-**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports CSV et XLSX portent sur la seule semaine à compter du lundi suivant (une ligne par agent en CSV, un onglet hebdomadaire dans le classeur XLSX). Le modèle XLSX fourni reste la base de mise en forme ; l'onglet de la seconde semaine est retiré à l'export. Les deux formats appliquent la même règle de repas, avec exclusion non-mangeant valable toute la journée. L'import CSV accepte la semaine suivante ainsi que les anciens fichiers de deux semaines ; l'import XLSX conserve le modèle à deux semaines. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
+**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports CSV et XLSX portent sur la seule semaine à compter du lundi suivant (une ligne par agent en CSV, un onglet hebdomadaire dans le classeur XLSX). Le modèle XLSX fourni reste la base de mise en forme ; l'onglet de la seconde semaine est retiré à l'export. Les deux formats appliquent la même règle de repas, avec exclusion non-mangeant valable toute la journée. L'import CSV et XLSX accepte le nouveau format d'une semaine ainsi que les anciens fichiers/classeurs de deux semaines. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
 
 
 **Validation du lot agents/SPA/rationnaire (16 décembre 2026) :** la suite complète et les vérifications de syntaxe JavaScript sont consignées dans `docs/validation.md`. Le kit fictif sous `tests/fixtures/import_export_kit/` comprend aussi des CSV/XLSX d'import rationnaire valides et invalides.
@@ -386,7 +386,7 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [ ] Livraison SMTP réelle et enregistrement de la tâche sur le serveur de production, en attente des paramètres et validations de l'équipe informatique.
 
 
-### Évolution des imports de masse et export CSV rationnaire hebdomadaire
+### Évolution des imports de masse et exports rationnaire hebdomadaires
 
 - [x] Limiter les exports CSV et XLSX rationnaire à la seule semaine suivant la date courante ; conserver les anciens imports XLSX à deux semaines.
 - [x] Accepter à l'import CSV rationnaire le nouveau format d'une semaine et conserver la compatibilité avec les anciens CSV de deux semaines.
