@@ -169,12 +169,33 @@ builder.Services
 var app = builder.Build();
 
 app.UseAuthentication();
+
+// Windows authentication is required for the initial login only. Subsequent
+// API requests are authenticated by FastAPI using the PlanningGenie session
+// cookie, so they must be allowed through the gateway without a new Negotiate
+// challenge.
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsPost(context.Request.Method) &&
+        context.Request.Path.Value == "/api/auth/login" &&
+        context.User.Identity?.IsAuthenticated != true)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapGet("/gateway/health", () => Results.Ok(new { status = "ok" }))
     .AllowAnonymous();
 
-app.MapReverseProxy();
+// FastAPI remains responsible for application-session and role checks.
+// The login-only middleware above still requires an authenticated Windows
+// principal before the proxy can create an HMAC identity assertion.
+app.MapReverseProxy().AllowAnonymous();
 
 app.Run();
 
