@@ -653,3 +653,18 @@ En simulation, un certificat auto-signé/non approuvé et un PFX sans mot de pas
 - [ ] Définir les règles pare-feu minimales : entrée depuis les sous-réseaux internes autorisés ; sortie Internet bloquée ; flux internes AD/DNS et relais SMTP explicitement autorisés si requis.
 
 L'audit est statique et ciblé ; il ne prouve pas encore l'absence exhaustive de trafic sortant. Aucun changement de code d'exécution, de certificat, de pare-feu, de DNS, de service ou de données n'a été effectué dans ce lot.
+
+
+
+### P4.7 — préparation du frontend hors ligne (17 décembre 2026)
+
+- [x] Ajouter une configuration Tailwind CLI 3.4.17 commune avec palettes Marianne par variables CSS.
+- [x] Ajouter une feuille d'entrée Tailwind.
+- [x] Ajouter un script PowerShell de compilation réservé à la machine de préparation, avec vérification de sortie et absence de références réseau externes.
+- [x] Documenter la sortie attendue html/assets/css/planninggenie.css et le fait que Node/npm ne sera jamais requis sur le serveur.
+- [ ] Exécuter le parseur PowerShell sur le nouveau script.
+- [ ] Compiler le CSS sur le poste de préparation et vérifier la couverture des classes statiques/dynamiques.
+- [ ] Lier le CSS local dans les pages puis retirer les scripts CDN Tailwind après validation visuelle et fonctionnelle.
+- [ ] Tester l'application avec accès Internet bloqué.
+
+Le pipeline est publié, mais les pages conservent leurs références CDN jusqu'à ce qu'un CSS compilé ait été généré et vérifié. Aucun changement de comportement ou d'apparence du frontend n'est encore déployé.
