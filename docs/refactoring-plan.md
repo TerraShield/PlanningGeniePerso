@@ -469,3 +469,17 @@ Le catalogue décrit des cibles de packaging ; il ne certifie pas à lui seul l'
 9. [ ] Ne déclarer aucun profil qualifié avant validation réelle sur l'OS et le domaine cibles.
 
 Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible depuis le réseau ; Kestrel point d'entrée direct pour préserver les connexions Negotiate ; aucun changement de schéma SQLite dans ce lot sans nécessité démontrée.
+
+
+### Lot P3.1 — squelette de passerelle ASP.NET Core
+
+- [x] Créer le projet `deployment/gateway/PlanningGenie.Gateway` ciblant .NET 10 et `win-x64`.
+- [x] Ajouter les dépendances Windows Negotiate et YARP.
+- [x] Configurer Kestrel HTTPS et le proxy local vers FastAPI (`127.0.0.1:8000`).
+- [x] Appliquer une politique d'autorisation par défaut, avec endpoint de santé explicitement anonyme.
+- [x] Retirer les en-têtes d'identité/assertion fournis par le client et l'en-tête Authorization avant proxy.
+- [x] Documenter restauration, compilation et publication autonome.
+- [ ] Compiler/restaurer avec le SDK .NET 10 sur machine de préparation.
+- [ ] Vérifier le handshake Negotiate/Kerberos et la configuration SPN sur domaine.
+- [ ] Implémenter assertion HMAC côté passerelle et vérification anti-rejeu côté FastAPI. Le prototype actuel n'est pas une authentification AD complète pour l'application.
+- [ ] Ajouter tests automatisés et recette multi-postes avant toute qualification.
