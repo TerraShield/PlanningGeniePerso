@@ -583,3 +583,17 @@ Un pipeline de compilation local est ajouté. Le CSS a été généré, versionn
 - Tous ces contrôles ont été réalisés sans privilèges administrateur et sans modifier le pare-feu, la configuration réseau, les données ou les processus de l'application.
 
 **Conclusion provisoire :** la recette navigateur en mode proxy inaccessible est validée et aucune connexion TCP publique du backend n'a été observée pendant la fenêtre de surveillance. L'autonomie hors ligne complète n'est pas encore certifiée : une inspection exhaustive des points d'entrée réseau et un test contrôlé couvrant également UDP/DNS restent à réaliser. Pour la production, aucune sortie Internet n'est requise ; seul un relais SMTP interne explicitement approuvé peut être autorisé si les notifications sont conservées.
+
+
+### Audit statique étendu des communications — 17 décembre 2026
+
+Inspection complémentaire de la révision `6cc051a59f9d662d2857b14948b86d7d1eaeb897` : sources Python applicatives, passerelle C#/.NET, scripts PowerShell de déploiement, pages HTML, modules JavaScript et CSS compilé.
+
+- Aucun appel HTTP vers un service externe n'a été identifié dans les modules applicatifs Python inspectés. Les occurrences de `urllib.parse` servent uniquement à analyser/normaliser des URL et ne réalisent pas de requête réseau.
+- Les appels API frontend examinés utilisent des chemins relatifs à l'origine de l'application ; aucun `fetch()` vers une URL HTTP(S) absolue, WebSocket externe, script CDN ou feuille de style distante n'a été identifié dans les 48 ressources HTML/JS/CSS examinées. L'unique URL HTTPS retrouvée dans le CSS compilé est le commentaire de licence Tailwind, non une ressource chargée.
+- Le seul client réseau applicatif explicite identifié est SMTP (`smtplib`) dans `services/email_notifications.py`, utilisé par le test d'envoi Admin et le job de notifications planifiées. Aucun garde-fou de code n'impose que `SMTP_HOST` soit un relais interne : laisser SMTP non configuré et désactiver les envois jusqu'à approbation d'un relais interne.
+- La passerelle utilise YARP vers `http://127.0.0.1:8000/`. En mode production, ASP.NET Core Negotiate s'appuie sur l'authentification Windows/SSPI ; les échanges avec les services du domaine/contrôleurs AD et la résolution DNS interne sont des communications d'infrastructure attendues, pas des accès Internet applicatifs.
+- `Build-PortableRuntime.ps1` exécute `pip install` pour assembler le runtime sur le poste de préparation. Cela ne doit pas être exécuté sur le serveur cible. Les scripts de démarrage n'ont pas de téléchargement de dépendances identifié.
+- Les scripts d'audit/configuration peuvent effectuer une résolution DNS du nom de serveur ; cette vérification est une opération d'administration/qualification et non une dépendance d'exécution Internet.
+
+**Limites :** cet audit est statique sur les sources du commit indiqué et ne couvre pas toutes les dépendances binaires transitives ni les comportements de Windows/SSPI. La capture TCP précédente n'a détecté aucune destination publique pendant 60 secondes, mais ne couvre pas UDP/DNS ni les tentatives très brèves. Une vérification locale des journaux DNS disponibles et des endpoints UDP est donc la prochaine étape sans élévation de privilèges. Aucune règle pare-feu, donnée ou configuration d'exécution n'a été modifiée.
