@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "architecture": "x64",
+  "runtime": {
+    "pythonVersionLine": "3.14",
+    "dotnetTargetFramework": "net10.0",
+    "dotnetRuntimeIdentifier": "win-x64",
+    "dotnetSelfContained": true
+  },
+  "serverVersions": [
+    {
+      "version": "2016",
+      "buildNumber": 14393,
+      "profileId": "windows-server-2016-x64",
+      "displayName": "Windows Server 2016"
+    },
+    {
+      "version": "2019",
+      "buildNumber": 17763,
+      "profileId": "windows-server-2019-x64",
+      "displayName": "Windows Server 2019"
+    },
+    {
+      "version": "2022",
+      "buildNumber": 20348,
+      "profileId": "windows-server-2022-x64",
+      "displayName": "Windows Server 2022"
+    },
+    {
+      "version": "2025",
+      "buildNumber": 26100,
+      "profileId": "windows-server-2025-x64",
+      "displayName": "Windows Server 2025"
+    }
+  ],
+  "qualification": {
+    "status": "pending-target-server-validation",
+    "note": "The profile selects packaging targets; it does not certify the OS, AD, Kerberos, certificate, or native dependency configuration."
+  }
+}
