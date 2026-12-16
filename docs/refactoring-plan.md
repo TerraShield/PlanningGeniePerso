@@ -528,7 +528,11 @@ Ce mode n'émule pas Kerberos/NTLM, le ticket, le SPN ou le domaine Windows. Il 
 - [x] Ajouter un handler d'identité AD fictive, limité à loopback et aux comptes de test.
 - [x] Protéger l'activation par trois opt-in et refuser explicitement tout environnement Production.
 - [x] Conserver Negotiate comme mode par défaut.
-- [ ] Restaurer, compiler et publier la passerelle après ajout du handler.
-- [ ] Tester refus du mode en Production, refus d'une connexion non-loopback et refus d'un login hors liste.
-- [ ] Tester le trajet HTTPS local Kestrel/YARP → FastAPI avec assertion HMAC et base isolée.
-- [ ] Garder la recette Kerberos/SPN sur un vrai domaine comme étape distincte avant production.
+- [x] Restaurer, compiler en Release et publier en autonome `win-x64` après ajout du handler : zéro avertissement sur Windows 11 / .NET 10.0.405.
+- [x] Tester le refus du mode en Production (ASPNETCORE_ENVIRONMENT=Production et APP_ENV=production avec les opt-in Development présents).
+- [x] Tester le démarrage Development avec les trois opt-in, un secret HMAC temporaire et un certificat PFX temporaire ; `/gateway/health` répond en HTTPS sur 8443.
+- [x] Vérifier qu'un login fictif autorisé atteint la tentative de proxy (HTTP 502 backend arrêté) et qu'un login hors liste est refusé (HTTP 401).
+- [ ] Retirer explicitement l'en-tête de sélection d'identité fictive du proxy sortant, puis reconstruire la passerelle.
+- [ ] Tester le trajet HTTPS local Kestrel/YARP → FastAPI avec assertion HMAC, Origin conforme et base isolée ; vérifier création de session et rejet du rejeu.
+- [ ] Tester le refus d'une connexion non-loopback.
+- [ ] Garder la recette Negotiate/Kerberos/SPN sur un vrai domaine comme étape distincte avant production.
