@@ -567,7 +567,10 @@ Cette correction ne désactive pas l'authentification Windows au login et ne mod
 - [x] Exiger un chemin absolu local sur volume fixe NTFS ; refuser UNC/SMB et les collisions fichier/répertoire.
 - [x] Prévoir les répertoires app, runtime Python, gateway, configuration, données, journaux, sauvegardes et staging.
 - [x] Préserver tout répertoire déjà présent ; ne copier ni écraser aucun fichier et ne créer aucune base SQLite.
-- [ ] Faire vérifier le parseur PowerShell et exécuter le mode aperçu sur la machine de préparation.
+- [x] Faire vérifier le parseur PowerShell et exécuter le mode aperçu sur Windows 11 ; les dix chemins prévus ont été affichés et validés.
+- [x] Exécuter `-Apply` sur le répertoire isolé `D:\PlanningGenie-P4.2-test` ; les répertoires ont été créés sans fichier, base SQLite, certificat, secret ou service.
+- [x] Vérifier la structure créée avec `Get-ChildItem -Recurse -Directory`.
+- [ ] Tester l'idempotence et la préservation d'un répertoire/fichier témoin avant d'utiliser ce script sur le chemin d'installation réel.
 - [ ] Exécuter `-Apply` uniquement après validation du chemin cible et du plan affiché.
 
 
