@@ -147,6 +147,42 @@ class AdminHttpTests(unittest.TestCase):
                 "SELECT r.code_role FROM agents a JOIN roles r ON r.id_role=a.id_role WHERE a.login_windows='new.agent'"
             ).fetchone()[0], "AGENT")
 
+    def test_admin_agent_csv_import_accepts_multiple_files(self):
+        with self.client("admin.http") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/agents/import-csv",
+                files=[
+                    ("file", ("agents-a.csv", "login_windows;nom;prenom\nnew.agent.a;Nouveau;Alice\n", "text/csv")),
+                    ("file", ("agents-b.csv", "login_windows;nom;prenom\nnew.agent.b;Nouveau;Bob\n", "text/csv")),
+                ],
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["created"], 2)
+        self.assertEqual(response.json()["files_processed"], 2)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM agents WHERE login_windows IN ('new.agent.a','new.agent.b')"
+            ).fetchone()[0], 2)
+
+    def test_admin_agent_csv_multi_file_import_is_atomic(self):
+        with self.client("admin.http") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/agents/import-csv",
+                files=[
+                    ("file", ("agents-valid.csv", "login_windows;nom;prenom\nnew.agent.atomic;Nouveau;Alice\n", "text/csv")),
+                    ("file", ("agents-invalid.csv", "login_windows;nom;prenom;service\nnew.agent.invalid;Nouveau;Bob;SERVICE_INCONNU\n", "text/csv")),
+                ],
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 422, response.text)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM agents WHERE login_windows IN ('new.agent.atomic','new.agent.invalid')"
+            ).fetchone()[0], 0)
+
     def test_agent_csv_import_keeps_existing_values_when_optional_fields_are_blank(self):
         with closing(sqlite3.connect(self.db_path)) as conn:
             service_id = conn.execute(
