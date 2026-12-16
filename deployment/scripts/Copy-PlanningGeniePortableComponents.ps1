@@ -68,9 +68,19 @@ foreach ($item in $targets) {
     if (-not (Test-Path -LiteralPath $item.destination -PathType Container)) {
         throw "Répertoire cible absent : $($item.destination). Initialisez d'abord l'arborescence."
     }
-    $existing = @(Get-ChildItem -LiteralPath $item.destination -Force -ErrorAction Stop)
+    $existing = @(Get-ChildItem -LiteralPath $item.destination -Force -ErrorAction Stop |
+        Where-Object { $item.exclude -notcontains $_.Name })
     if ($existing.Count -gt 0) {
         throw "Destination non vide : $($item.destination). Aucun fichier ne sera écrasé."
+    }
+    foreach ($excludedName in $item.exclude) {
+        $excludedPath = Join-Path $item.destination $excludedName
+        if (Test-Path -LiteralPath $excludedPath) {
+            if (-not (Test-Path -LiteralPath $excludedPath -PathType Container) -or
+                @(Get-ChildItem -LiteralPath $excludedPath -Force).Count -gt 0) {
+                throw "Le répertoire exclu doit être un dossier vide préexistant : $excludedPath"
+            }
+        }
     }
     $files = @(Get-ChildItem -LiteralPath $item.source -Recurse -File -Force)
     $plan += [pscustomobject]@{
