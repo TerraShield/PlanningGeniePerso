@@ -77,6 +77,11 @@ try {
     }
 
     $embeddedPython = Join-Path $stage "python.exe"
+    $embeddedVersionOutput = @(& $embeddedPython -c "import platform; print(platform.python_version())")
+    if ($LASTEXITCODE -ne 0 -or $embeddedVersionOutput.Count -lt 1) {
+        throw "Impossible de lire la version du Python embarque."
+    }
+    $embeddedVersion = $embeddedVersionOutput[0].Trim()
     & $embeddedPython -c "import fastapi, uvicorn, multipart, openpyxl; print('Imports applicatifs OK')"
     if ($LASTEXITCODE -ne 0) {
         throw "Les imports echouent dans le runtime embarque."
@@ -84,7 +89,7 @@ try {
 
     $manifest = @(
         "Runtime Python embarque PlanningGenie"
-        "Python de preparation : $buildVersion (64-bit)"
+        "Python embarque : $embeddedVersion (64-bit)"
         "Archive embeddable : $([System.IO.Path]::GetFileName($archive))"
         "Date de construction UTC : $([DateTime]::UtcNow.ToString('o'))"
         ""
@@ -106,7 +111,7 @@ try {
     }
     Move-Item -LiteralPath $stage -Destination $output
     Write-Output "Runtime portable construit : $output"
-    Write-Output "Version Python : $buildVersion (64-bit)"
+    Write-Output "Version Python embarquee : $embeddedVersion (64-bit)"
 }
 finally {
     if (Test-Path -LiteralPath $stage) {
