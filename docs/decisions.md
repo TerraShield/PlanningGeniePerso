@@ -90,7 +90,7 @@ Il reste à réaliser un POC sur l'environnement Windows cible, à définir le c
 - Forçage encadré de positions.
 - Import/export CSV des agents avec contrôles de format et application transactionnelle ; l'import Admin accepte plusieurs fichiers en une opération atomique.
 - Import/export SPA en CSV et XLSX, avec correspondance configurable des catégories de grade et import Admin multi-fichiers atomique.
-- Import/export du rationnaire en CSV et XLSX, avec import atomique et périmètres Admin/Manager ; l'import Admin accepte plusieurs fichiers en une opération atomique. Le CSV couvre une semaine (semaine suivante), tandis que le classeur XLSX conserve deux semaines.
+- Import/export du rationnaire en CSV et XLSX, avec import atomique et périmètres Admin/Manager ; l'import Admin accepte plusieurs fichiers en une opération atomique. Les exports CSV et XLSX couvrent une seule semaine (semaine suivante) ; les imports restent compatibles avec les anciens fichiers sur deux semaines.
 - Configuration Admin des notifications e-mail, des destinataires et des horaires ; envoi SMTP et tâche Windows planifiée à configurer sur le serveur cible.
 
 Le périmètre exact des routes et de l'interface doit être vérifié dans le code courant avant toute extension. Les fonctionnalités non terminées ou seulement esquissées dans une ancienne branche ne sont pas considérées comme disponibles.
