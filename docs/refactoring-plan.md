@@ -549,7 +549,7 @@ Le test de bout en bout local a confirmé que le cookie de session était bien t
 - [x] Démarrer Kestrel en HTTPS sur 8443 et vérifier `GET /api/auth/session` avec un cookie valide : **HTTP 200**, `authenticated=true`, profil agent et permissions restitués.
 - [x] Vérifier une requête sans cookie : **HTTP 401**, `Session applicative absente.`
 - [x] Vérifier un cookie falsifié : **HTTP 401**, `Session applicative invalide ou expirée.`
-- [x] Vérifier `POST /api/auth/login` sans identité Windows : **HTTP 401` renvoyé par Kestrel.
+- [x] Vérifier `POST /api/auth/login` sans identité Windows : **HTTP 401** renvoyé par Kestrel.
 - [ ] Rejouer les tests ciblés puis la suite complète après stabilisation du lot ; consigner les résultats communiqués par l'utilisateur.
 - [ ] Répéter ces contrôles avec Windows Negotiate réel sur le domaine et le serveur cible.
 
