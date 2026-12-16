@@ -48,16 +48,43 @@ function Get-CertificateDnsNames {
         Select-Object -First 1
     if (-not $extension) { return @() }
 
-    # Parse the Subject Alternative Name DER directly. DNS names are context-
-    # specific tag 2 (0x82); this avoids localized Format() output.
+    # Subject Alternative Name is a DER SEQUENCE (0x30) containing
+    # GeneralName values. Parse the outer sequence before its DNS entries
+    # (context-specific tag 2 / 0x82).
     $bytes = [byte[]]$extension.RawData
-    $names = New-Object System.Collections.Generic.List[string]
-    $index = 0
+    if ($bytes.Length -lt 2 -or $bytes[0] -ne 0x30) {
+        throw "Structure DER SAN invalide : séquence externe absente."
+    }
 
-    while ($index -lt $bytes.Length) {
+    $index = 1
+    $lengthByte = [int]$bytes[$index]
+    $index++
+    if (($lengthByte -band 0x80) -eq 0) {
+        $sequenceLength = $lengthByte
+    }
+    else {
+        $lengthOctets = $lengthByte -band 0x7F
+        if ($lengthOctets -eq 0 -or $lengthOctets -gt 4 -or
+            ($index + $lengthOctets) -gt $bytes.Length) {
+            throw "Longueur DER de la séquence SAN invalide."
+        }
+        $sequenceLength = 0
+        for ($n = 0; $n -lt $lengthOctets; $n++) {
+            $sequenceLength = ($sequenceLength * 256) + [int]$bytes[$index]
+            $index++
+        }
+    }
+
+    $sequenceEnd = $index + $sequenceLength
+    if ($sequenceEnd -ne $bytes.Length) {
+        throw "Longueur DER de la séquence SAN incohérente."
+    }
+
+    $names = New-Object System.Collections.Generic.List[string]
+    while ($index -lt $sequenceEnd) {
         $tag = $bytes[$index]
         $index++
-        if ($index -ge $bytes.Length) { throw "Extension SAN DER tronquée." }
+        if ($index -ge $sequenceEnd) { throw "Extension SAN DER tronquée." }
 
         $lengthByte = [int]$bytes[$index]
         $index++
@@ -67,7 +94,7 @@ function Get-CertificateDnsNames {
         else {
             $lengthOctets = $lengthByte -band 0x7F
             if ($lengthOctets -eq 0 -or $lengthOctets -gt 4 -or
-                ($index + $lengthOctets) -gt $bytes.Length) {
+                ($index + $lengthOctets) -gt $sequenceEnd) {
                 throw "Longueur DER SAN invalide."
             }
             $length = 0
@@ -77,7 +104,7 @@ function Get-CertificateDnsNames {
             }
         }
 
-        if (($index + $length) -gt $bytes.Length) {
+        if (($index + $length) -gt $sequenceEnd) {
             throw "Valeur DER SAN tronquée."
         }
         if ($tag -eq 0x82 -and $length -gt 0) {
