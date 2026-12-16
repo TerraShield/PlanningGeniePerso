@@ -536,3 +536,18 @@ Ce mode n'émule pas Kerberos/NTLM, le ticket, le SPN ou le domaine Windows. Il 
 - [ ] Tester le trajet HTTPS local Kestrel/YARP → FastAPI avec assertion HMAC, Origin conforme et base isolée ; vérifier création de session et rejet du rejeu.
 - [ ] Tester le refus d'une connexion non-loopback.
 - [ ] Garder la recette Negotiate/Kerberos/SPN sur un vrai domaine comme étape distincte avant production.
+
+
+### Lot P3.4 — séparation authentification Windows / session applicative
+
+Le test de bout en bout local a confirmé que le cookie de session était bien transmis au fichier de test et correspondait au hash stocké dans SQLite, mais que `GET /api/auth/session` recevait HTTP 401. L'analyse de la passerelle a identifié la politique d'autorisation par défaut comme cause : elle imposait une authentification Windows à toutes les routes proxy, alors que les requêtes suivantes doivent être validées par la session applicative FastAPI.
+
+- [x] Confirmer que le cookie de session correspond à une session non révoquée et non expirée dans la base SQLite de test.
+- [x] Modifier la passerelle pour exiger un principal Windows authentifié uniquement sur `POST /api/auth/login`.
+- [x] Autoriser le passage des autres requêtes proxy vers FastAPI, qui conserve l'autorité sur les cookies de session, les rôles et les permissions.
+- [ ] Republier la passerelle .NET et vérifier le retour HTTP 200 de `GET /api/auth/session` avec le cookie valide.
+- [ ] Vérifier qu'une requête sans cookie et une requête avec cookie falsifié restent refusées par FastAPI (HTTP 401).
+- [ ] Vérifier que `POST /api/auth/login` sans identité Windows reste refusé par la passerelle (HTTP 401).
+- [ ] Rejouer les tests ciblés puis la suite complète ; consigner les résultats communiqués par l'utilisateur.
+
+Cette correction ne désactive pas l'authentification Windows au login et ne modifie ni le format des cookies, ni le schéma SQLite, ni les règles de session FastAPI.
