@@ -122,6 +122,7 @@ class EmailNotificationTests(unittest.TestCase):
                 conn.execute("UPDATE agents SET email='recipient@example.test' WHERE id_agent=?", (agent_id,))
                 config = json.loads(json.dumps(DEFAULT_CONFIG))
                 config["rationnaire"]["recipient_agent_ids"] = [agent_id]
+                config["rationnaire"]["day_of_week"] = 4
                 config["spa"]["enabled"] = False
                 conn.execute(
                     "INSERT INTO parametres_application(cle_parametre,valeur_parametre,type_donnee,description) VALUES(?,?, 'JSON', '')",
@@ -132,8 +133,10 @@ class EmailNotificationTests(unittest.TestCase):
                 with patch.object(send_scheduled_notification, "DB_PATH", test_db):
                     with patch("jobs.send_scheduled_notification.send_message") as send:
                         from jobs.send_scheduled_notification import run_scheduler_tick
-                        first = run_scheduler_tick(datetime(2026, 12, 16, 9, 0))
-                        second = run_scheduler_tick(datetime(2026, 12, 16, 9, 0))
+                        wrong_day = run_scheduler_tick(datetime(2026, 12, 16, 9, 0))
+                        first = run_scheduler_tick(datetime(2026, 12, 18, 9, 0))
+                        second = run_scheduler_tick(datetime(2026, 12, 18, 9, 0))
+            self.assertEqual(wrong_day["rationnaire"], "not_due")
             self.assertEqual(first["rationnaire"], "ENVOYE")
             self.assertEqual(second["rationnaire"], "already_attempted")
             self.assertEqual(send.call_count, 1)

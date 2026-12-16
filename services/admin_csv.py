@@ -122,7 +122,7 @@ def stage_agent_import(rows: list[dict], conn: sqlite3.Connection) -> tuple[list
 
         key = norm(login)
         if key in seen_logins:
-            errors.append(f"Ligne {line_no} : login dupliqué dans le fichier ({login}).")
+            errors.append(f"Ligne {line_no} : login dupliqué dans la sélection de fichiers ({login}).")
             continue
         seen_logins.add(key)
 

@@ -38,6 +38,7 @@ export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) 
       fileInput.type = "file";
       fileInput.id = "admin-csv-file-input";
       fileInput.accept = ".csv,text/csv";
+      fileInput.multiple = true;
       fileInput.className = "hidden";
       document.body.appendChild(fileInput);
     }
@@ -48,15 +49,15 @@ export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) 
     });
   
     fileInput.addEventListener("change", async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
-  
+      const files = Array.from(fileInput.files || []);
+      if (!files.length) return;
+
       const formData = new FormData();
-      formData.append("file", file);
-  
+      files.forEach((file) => formData.append("file", file, file.name));
+
       btnImport.disabled = true;
       const originalText = btnImport.textContent;
-      btnImport.textContent = "Import en cours...";
+      btnImport.textContent = files.length > 1 ? `Import de ${files.length} fichiers...` : "Import en cours...";
   
       try {
         const resp = await adminFetch(adminApiUrl("/api/admin/agents/import-csv"), {
@@ -70,7 +71,8 @@ export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) 
             typeof data.detail === "string"
               ? data.detail
               : data.detail?.message || `Erreur import CSV (${resp.status}).`;
-          alert(msg);
+          const details = Array.isArray(data.detail?.errors) ? data.detail.errors.slice(0, 8) : [];
+          alert(details.length ? `${msg}\n- ${details.join("\n- ")}` : msg);
           return;
         }
   
@@ -85,7 +87,7 @@ export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) 
             `Import terminé : ${created} ajouté(s), ${updated} mis à jour.\nAvertissements (${errors.length}) :\n- ${errors.slice(0, 8).join("\n- ")}`
           );
         } else {
-          alert(`Import CSV réussi : ${created} agent(s) ajouté(s), ${updated} mis à jour.`);
+          alert(`Import CSV réussi (${files.length} fichier(s)) : ${created} agent(s) ajouté(s), ${updated} mis à jour.`);
         }
       } catch (err) {
         alert(`Erreur réseau pendant l'import CSV : ${err.message}`);

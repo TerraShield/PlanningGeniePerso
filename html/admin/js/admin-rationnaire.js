@@ -47,12 +47,12 @@ export function setupAdminRationnaireExchange({ adminApiUrl, adminFetch }) {
       }
     });
     input?.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      if (!file) return;
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
       const form = new FormData();
-      form.append("file", file);
+      files.forEach((file) => form.append("file", file, file.name));
       importButton.disabled = true;
-      showFeedback("Validation et import atomique en cours...");
+      showFeedback(`Validation et import atomique de ${files.length} fichier(s) en cours...`);
       try {
         const response = await adminFetch(adminApiUrl("/api/admin/rationnaire/import"), {
           method: "POST",
@@ -61,7 +61,7 @@ export function setupAdminRationnaireExchange({ adminApiUrl, adminFetch }) {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.detail || `Erreur d'import (${response.status}).`);
         showFeedback(
-          `Import terminé : ${result.agents_traites} agent(s), ${result.exclusions_creees} exclusion(s) créée(s), ${result.exclusions_retirees} retirée(s).`,
+          `Import terminé (${files.length} fichier(s)) : ${result.agents_traites} agent(s), ${result.exclusions_creees} exclusion(s) créée(s), ${result.exclusions_retirees} retirée(s).`,
         );
       } catch (error) {
         showFeedback(`Import annulé : ${error.message}`, true);

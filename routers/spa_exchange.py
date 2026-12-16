@@ -86,29 +86,52 @@ def build_admin_spa_router(*, get_db_manager: Callable, get_current_agent: Calla
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/api/admin/spa/import")
-    async def import_admin_spa(file: UploadFile = File(...), agent: dict = Depends(get_current_agent),
+    async def import_admin_spa(files: list[UploadFile] = File(..., alias="file"),
+                               agent: dict = Depends(get_current_agent),
                                db: DatabaseConnectionManager = Depends(get_db_manager)):
-        filename = file.filename or ""
-        if not filename.lower().endswith((".csv", ".xlsx")):
-            raise HTTPException(status_code=400, detail="Formats acceptés : .csv ou .xlsx.")
-        raw = await file.read(10 * 1024 * 1024 + 1)
-        if len(raw) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Le fichier SPA dépasse la limite de 10 Mo.")
-        if not raw:
-            raise HTTPException(status_code=400, detail="Le fichier SPA est vide.")
-        try:
-            rows = parse_spa_upload(raw, filename)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        if not rows:
-            raise HTTPException(status_code=422, detail="Aucune ligne agent exploitable dans ce fichier SPA.")
+        max_files = 20
+        max_file_size = 10 * 1024 * 1024
+        max_total_size = 50 * 1024 * 1024
+        if not files:
+            raise HTTPException(status_code=400, detail="Veuillez sélectionner au moins un fichier SPA.")
+        if len(files) > max_files:
+            raise HTTPException(status_code=413, detail=f"Vous pouvez importer au maximum {max_files} fichiers à la fois.")
+
+        rows = []
+        filenames = []
+        total_size = 0
+        for file in files:
+            filename = file.filename or ""
+            if not filename.lower().endswith((".csv", ".xlsx")):
+                raise HTTPException(status_code=400, detail=f"{filename or 'Fichier sans nom'} : formats acceptés .csv ou .xlsx.")
+            raw = await file.read(max_file_size + 1)
+            if len(raw) > max_file_size:
+                raise HTTPException(status_code=413, detail=f"{filename} dépasse la limite de 10 Mo.")
+            total_size += len(raw)
+            if total_size > max_total_size:
+                raise HTTPException(status_code=413, detail="La taille cumulée des fichiers dépasse 50 Mo.")
+            if not raw:
+                raise HTTPException(status_code=400, detail=f"{filename} est vide.")
+            try:
+                parsed = parse_spa_upload(raw, filename)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=f"{filename} : {exc}") from exc
+            if not parsed:
+                raise HTTPException(status_code=422, detail=f"{filename} : aucune ligne agent exploitable dans ce fichier SPA.")
+            for row in parsed:
+                row["row"] = f"{filename}, ligne {row['row']}"
+            rows.extend(parsed)
+            filenames.append(filename)
+
         try:
             with db.connect(immediate=True) as conn:
                 actor_id = _require_admin(conn, agent)
                 staged = stage_spa_import(conn, rows)
-                return apply_spa_import(conn, staged, actor_id, filename)
+                result = apply_spa_import(conn, staged, actor_id, ", ".join(filenames))
+                result["files_processed"] = len(filenames)
+                return result
         except ValueError as exc:
-            raise HTTPException(status_code=422, detail=f"Import annulé : {exc}") from exc
+            raise HTTPException(status_code=422, detail=f"Import SPA annulé : {exc}") from exc
         except sqlite3.IntegrityError as exc:
             raise HTTPException(status_code=409, detail=f"Import SPA annulé : conflit de données. {exc}") from exc
 

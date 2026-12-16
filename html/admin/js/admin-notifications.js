@@ -42,8 +42,10 @@ export function setupAdminNotifications({ adminApiUrl, adminFetch, escapeHtml })
     const minute = String(item.minute ?? 0).padStart(2, "0");
     const enabled = document.getElementById(`notification-${kind}-enabled`);
     const time = document.getElementById(`notification-${kind}-time`);
+    const day = document.getElementById(`notification-${kind}-day`);
     if (enabled) enabled.checked = item.enabled !== false;
     if (time) time.value = `${hour}:${minute}`;
+    if (day) day.value = String(item.day_of_week ?? 2);
     const lastRun = document.getElementById(`notification-${kind}-last-run`);
     if (lastRun) {
       const status = item.last_attempt_status;
@@ -75,12 +77,16 @@ export function setupAdminNotifications({ adminApiUrl, adminFetch, escapeHtml })
     const [hour, minute] = timeValue.split(":").map(Number);
     const recipient_agent_ids = Array.from(document.querySelectorAll(`input[data-notification-kind="${kind}"]:checked`))
       .map((input) => Number(input.dataset.agentId));
-    return {
+    const schedule = {
       enabled: Boolean(document.getElementById(`notification-${kind}-enabled`)?.checked),
       hour,
       minute,
       recipient_agent_ids,
     };
+    if (kind === "rationnaire") {
+      schedule.day_of_week = Number(document.getElementById("notification-rationnaire-day")?.value ?? 2);
+    }
+    return schedule;
   }
 
   async function save() {

@@ -1,4 +1,4 @@
-"""HTTP integration tests for the two-week rationnaire file exchange."""
+"""HTTP integration tests for weekly CSV/XLSX rationnaire exchange."""
 
 import csv
 import io
@@ -151,28 +151,91 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
         by_header.update(values or {})
         return [grade, name, _iso_week_label(week), *[by_header[key] for key in MEAL_HEADERS]]
 
-    def test_admin_csv_export_has_two_weeks_and_all_fourteen_identical_meal_slots(self):
+    def test_admin_csv_export_contains_only_next_week_and_all_fourteen_meal_slots(self):
         with self.client("meal.admin") as client:
             self.login(client)
             response = client.get("/api/admin/rationnaire/export?format=csv")
         self.assertEqual(response.status_code, 200, response.text)
         rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
-        self.assertEqual(len(rows), 16)  # eight active accounts, including Admin/Managers, times two weeks
-        self.assertEqual({row["Semaine"] for row in rows}, {
-            _iso_week_label(self.week1), _iso_week_label(self.week1 + timedelta(days=7))
-        })
-        present = next(row for row in rows if row["Nom"] == "DUPONT" and row["Semaine"] == _iso_week_label(self.week1))
+        self.assertEqual(len(rows), 8)  # one row per active account
+        self.assertEqual({row["Semaine"] for row in rows}, {_iso_week_label(self.week1)})
+        present = next(row for row in rows if row["Nom"] == "DUPONT")
         expected_present = ["1"] * 14
         expected_present[2:4] = ["0", "0"]
         self.assertEqual([present[key.replace("_", " ").title()] for key in MEAL_HEADERS], expected_present)
-        stage = next(row for row in rows if row["Nom"] == "MARTIN" and row["Semaine"] == _iso_week_label(self.week1))
+        stage = next(row for row in rows if row["Nom"] == "MARTIN")
         self.assertEqual([stage[key.replace("_", " ").title()] for key in MEAL_HEADERS], ["1"] * 14)
-        stage_next_week = next(row for row in rows if row["Nom"] == "MARTIN" and row["Semaine"] == _iso_week_label(self.week1 + timedelta(days=7)))
-        self.assertEqual([stage_next_week[key.replace("_", " ").title()] for key in MEAL_HEADERS], ["0"] * 14)
-        mission = next(row for row in rows if row["Nom"] == "BERNARD" and row["Semaine"] == _iso_week_label(self.week1))
+        mission = next(row for row in rows if row["Nom"] == "BERNARD")
         self.assertEqual([mission[key.replace("_", " ").title()] for key in MEAL_HEADERS], ["0"] * 14)
-        day_excluded = next(row for row in rows if row["Nom"] == "PETIT" and row["Semaine"] == _iso_week_label(self.week1))
+        day_excluded = next(row for row in rows if row["Nom"] == "PETIT")
         self.assertEqual((day_excluded["Mardi Midi"], day_excluded["Mardi Soir"]), ("0", "0"))
+
+    def test_single_week_csv_export_can_be_imported_again(self):
+        with self.client("meal.admin") as client:
+            csrf = self.login(client)
+            exported = client.get("/api/admin/rationnaire/export?format=csv")
+            self.assertEqual(exported.status_code, 200, exported.text)
+            imported = client.post(
+                "/api/admin/rationnaire/import",
+                files={"file": ("rationnaire.csv", exported.content, "text/csv")},
+                headers=csrf,
+            )
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(imported.json()["agents_traites"], 8)
+
+    def test_admin_can_import_multiple_single_week_csv_files_atomically(self):
+        first = self.csv_bytes([self.row("CBA", "DUPONT", self.week1, {"lundi_midi": 0, "lundi_soir": 0})])
+        second = self.csv_bytes([self.row("CBA", "PETIT", self.week1, {"mardi_midi": 0, "mardi_soir": 0})])
+        with self.client("meal.admin") as client:
+            csrf = self.login(client)
+            response = client.post(
+                "/api/admin/rationnaire/import",
+                files=[
+                    ("file", ("rationnaire-a.csv", first, "text/csv")),
+                    ("file", ("rationnaire-b.csv", second, "text/csv")),
+                ],
+                headers=csrf,
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["agents_traites"], 2)
+        self.assertEqual(response.json()["files_processed"], 2)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            exclusions = {
+                (int(row[0]), str(row[1]))
+                for row in conn.execute(
+                    "SELECT id_agent,date_jour FROM repas_exclusions WHERE date_jour IN (?,?)",
+                    (self.week1.isoformat(), (self.week1 + timedelta(days=1)).isoformat()),
+                ).fetchall()
+            }
+            # Two exclusions already exist in the fixture; the import adds Monday for DUPONT.
+            self.assertEqual(
+                exclusions,
+                {
+                    (self.present_id, self.week1.isoformat()),
+                    (self.present_id, (self.week1 + timedelta(days=1)).isoformat()),
+                    (self.excluded_id, (self.week1 + timedelta(days=1)).isoformat()),
+                },
+            )
+
+    def test_multiple_rationnaire_files_are_rejected_without_partial_changes(self):
+        valid = self.csv_bytes([self.row("CBA", "DUPONT", self.week1, {"lundi_midi": 0, "lundi_soir": 0})])
+        invalid = self.csv_bytes([self.row("CBA", "AGENT INCONNU", self.week1, {"mardi_midi": 0, "mardi_soir": 0})])
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            before = conn.execute("SELECT COUNT(*) FROM repas_exclusions").fetchone()[0]
+        with self.client("meal.admin") as client:
+            csrf = self.login(client)
+            response = client.post(
+                "/api/admin/rationnaire/import",
+                files=[
+                    ("file", ("rationnaire-valide.csv", valid, "text/csv")),
+                    ("file", ("rationnaire-invalide.csv", invalid, "text/csv")),
+                ],
+                headers=csrf,
+            )
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertIn("rationnaire-invalide.csv", response.text)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM repas_exclusions").fetchone()[0], before)
 
     def test_admin_xlsx_export_uses_template_yellow_cells_and_formulas(self):
         with self.client("meal.admin") as client:
@@ -180,21 +243,21 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
             response = client.get("/api/admin/rationnaire/export?format=xlsx")
         self.assertEqual(response.status_code, 200, response.text)
         workbook = load_workbook(io.BytesIO(response.content), data_only=False)
-        self.assertEqual(len(workbook.worksheets), 2)
-        self.assertEqual(workbook.worksheets[0].title, f"S{self.week1.isocalendar().week:02d}")
-        for index, worksheet in enumerate(workbook.worksheets):
-            expected_start = self.week1 + timedelta(days=index * 7)
-            self.assertEqual(worksheet["H1"].value, "DGF-CDT G7")
-            self.assertEqual(worksheet["S8"].value, "SR")
-            self.assertIn(expected_start.strftime("%d/%m/%Y"), worksheet["B3"].value)
-            roster_row = next(row for row in range(ROSTER_START, 20) if worksheet.cell(row, 3).value == "DUPONT")
-            self.assertEqual(worksheet.cell(roster_row, 2).value, "CBA")
-            self.assertEqual([worksheet.cell(roster_row, col).value for col in range(4, 18)][:2], [1, 1])
-            self.assertTrue(worksheet["H1"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(worksheet["C2"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(worksheet["B3"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(worksheet["S8"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(str(worksheet["D20"].value).startswith("=SUM(D9:D19)"))
+        self.assertEqual(len(workbook.worksheets), 1)
+        worksheet = workbook.worksheets[0]
+        self.assertEqual(worksheet.title, f"S{self.week1.isocalendar().week:02d}")
+        self.assertEqual(worksheet["H1"].value, "DGF-CDT G7")
+        self.assertEqual(worksheet["S8"].value, "SR")
+        self.assertIn(self.week1.strftime("%d/%m/%Y"), worksheet["B3"].value)
+        self.assertIn((self.week1 + timedelta(days=6)).strftime("%d/%m/%Y"), worksheet["B3"].value)
+        roster_row = next(row for row in range(ROSTER_START, 20) if worksheet.cell(row, 3).value == "DUPONT")
+        self.assertEqual(worksheet.cell(roster_row, 2).value, "CBA")
+        self.assertEqual([worksheet.cell(roster_row, col).value for col in range(4, 18)][:2], [1, 1])
+        self.assertTrue(worksheet["H1"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(worksheet["C2"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(worksheet["B3"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(worksheet["S8"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(str(worksheet["D20"].value).startswith("=SUM(D9:D19)"))
         self.assertNotIn("TARTENSON", {sheet.cell(row, 3).value for sheet in workbook.worksheets for row in range(9, 20)})
 
     def test_manager_export_is_limited_to_its_team(self):

@@ -83,7 +83,7 @@ class AdminNotificationsHttpTests(unittest.TestCase):
             self.assertEqual({row["id_agent"] for row in current.json()["agents"]}, {self.admin_id, self.recipient_id, self.no_email_id})
 
             body = {
-                "rationnaire": {"enabled": True, "hour": 8, "minute": 35, "recipient_agent_ids": [self.recipient_id]},
+                "rationnaire": {"enabled": True, "hour": 8, "minute": 35, "day_of_week": 4, "recipient_agent_ids": [self.recipient_id]},
                 "spa": {"enabled": True, "hour": 10, "minute": 5, "recipient_agent_ids": [self.admin_id]},
             }
             saved = client.put("/api/admin/notifications/config", json=body, headers=self.csrf(client))
@@ -91,6 +91,7 @@ class AdminNotificationsHttpTests(unittest.TestCase):
             config = saved.json()["config"]
             self.assertEqual(config["rationnaire"]["hour"], 8)
             self.assertEqual(config["rationnaire"]["minute"], 35)
+            self.assertEqual(config["rationnaire"]["day_of_week"], 4)
             self.assertEqual(config["spa"]["recipient_agent_ids"], [self.admin_id])
 
     def test_config_save_rejects_agent_without_email_atomically(self):

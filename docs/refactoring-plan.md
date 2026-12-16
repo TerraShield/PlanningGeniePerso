@@ -333,7 +333,7 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 
 - L'import CSV des agents existe et exige `login_windows`, `nom` et `prenom` ; le grade est optionnel. Le bouton d'export Admin était sans gestionnaire et son libellé indiquait à tort « Plannings ».
 - Le CSV agents exporté reprend désormais les champs importables et permet un aller-retour testé.
-- Décisions utilisateur : CSV et XLSX sont requis pour SPA et rationnaire ; les sorties XLSX conservent les modèles fournis. Le rationnaire couvre les deux semaines consécutives à partir du lundi suivant et applique la règle repas actuelle à chacun des 14 créneaux, avec une exclusion non-mangeant valable toute la journée.
+- Décisions utilisateur : CSV et XLSX sont requis pour SPA et rationnaire ; les sorties XLSX conservent la mise en forme des modèles fournis. Le rationnaire exporte une seule semaine à partir du lundi suivant et applique la règle repas actuelle aux 14 créneaux de cette semaine, avec une exclusion non-mangeant valable toute la journée.
 - Décisions utilisateur : le SPA exporté par Admin inclut tous les agents actifs ; celui du Manager se limite à son équipe ; les réservistes non identifiables sont omis. Les catégories par grade doivent rester facilement modifiables. Les en-têtes jaunes utilisent `DGF-CDT G7` et le code section/service du périmètre, avec date/semaine calculées.
 - Décision utilisateur : un champ CSV d'agent vide conserve la valeur existante ; une nouvelle ligne sans rôle crée un rôle AGENT, sans service ni responsable N+1.
 - Le CSV agent applique maintenant ces valeurs par défaut/conservation ; un test couvre le rôle par défaut et la conservation des champs optionnels.
@@ -353,7 +353,7 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 - [x] Nettoyer le modèle embarqué des valeurs d'exemple et métadonnées personnelles ; ajouter le grade CBA du modèle par migration.
 - [x] Tester import/export CSV et XLSX, aller-retour, agrandissement du tableau, périmètres, configuration Admin et rejet atomique d'un agent absent.
 
-**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports portent sur les deux semaines à compter du lundi suivant et appliquent la même règle de repas sur les 14 créneaux, avec exclusion non-mangeant valable toute la journée. Le CSV est combiné et identifie chaque semaine. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
+**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports CSV et XLSX portent sur la seule semaine à compter du lundi suivant (une ligne par agent en CSV, un onglet hebdomadaire dans le classeur XLSX). Le modèle XLSX fourni reste la base de mise en forme ; l'onglet de la seconde semaine est retiré à l'export. Les deux formats appliquent la même règle de repas, avec exclusion non-mangeant valable toute la journée. L'import CSV et XLSX accepte le nouveau format d'une semaine ainsi que les anciens fichiers/classeurs de deux semaines. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
 
 
 **Validation du lot agents/SPA/rationnaire (16 décembre 2026) :** la suite complète et les vérifications de syntaxe JavaScript sont consignées dans `docs/validation.md`. Le kit fictif sous `tests/fixtures/import_export_kit/` comprend aussi des CSV/XLSX d'import rationnaire valides et invalides.
@@ -361,10 +361,10 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 ### Lot notifications e-mail — interface Admin et planificateur configurables
 
 - [x] Générer les pièces jointes avec les exports existants : CSV rationnaire hebdomadaire ; SPA CSV et XLSX quotidien.
-- [x] Ajouter une interface Admin pour sélectionner les agents ayant une adresse e-mail, modifier les heures et envoyer un e-mail de test à une adresse saisie.
+- [x] Ajouter une interface Admin pour sélectionner les agents ayant une adresse e-mail, modifier les heures, choisir le jour hebdomadaire du rationnaire et envoyer un e-mail de test à une adresse saisie.
 - [x] Protéger les routes de lecture, modification et test par le contrôle Admin côté serveur ; auditer les changements et essais.
 - [x] Ajouter un transport SMTP configurable, un mode `--dry-run` et des tests avec transport simulé.
-- [x] Ajouter une tâche Windows légère qui vérifie chaque minute les heures configurables (SPA quotidien, rationnaire le mercredi) et évite les doubles envois le même jour.
+- [x] Ajouter une tâche Windows légère qui vérifie chaque minute les horaires configurables (SPA quotidien, rationnaire un jour hebdomadaire configurable, mercredi par défaut) et évite les doubles envois le même jour.
 - [ ] Renseigner l'adresse du relais et l'expéditeur fournis par l'équipe informatique, puis vérifier une livraison réelle.
 - [ ] Enregistrer la tâche sur le serveur cible avec le compte de service et contrôler le premier déclenchement.
 
@@ -378,9 +378,20 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 ### Clôture de la branche `feature/local-work-review` — 16 décembre 2026
 
 - [x] Correction du répertoire de travail de la tâche Windows planifiée afin de permettre l'import du module `jobs` quel que soit le répertoire de démarrage du Planificateur de tâches.
-- [x] Restriction de l'import rationnaire aux deux semaines exactes commençant le lundi suivant ; ajout d'un test HTTP de rejet des périodes non conformes.
+- [x] Historique : l'import rationnaire avait été restreint aux deux semaines exactes commençant le lundi suivant ; l'évolution décrite ci-dessus accepte désormais le CSV hebdomadaire et conserve la compatibilité des anciens CSV à deux semaines.
 - [x] Incrément du cache-busting de `manager-views.js` (`v=6`).
 - [x] Suite complète communiquée par l'utilisateur : 164 tests OK.
 - [x] Contrôles de syntaxe JavaScript et PowerShell confirmés OK.
 - [x] Recettes navigateur des fonctionnalités d'import/export et de configuration des notifications confirmées OK.
 - [ ] Livraison SMTP réelle et enregistrement de la tâche sur le serveur de production, en attente des paramètres et validations de l'équipe informatique.
+
+
+### Évolution des imports de masse et exports rationnaire hebdomadaires
+
+- [x] Limiter les exports CSV et XLSX rationnaire à la seule semaine suivant la date courante ; conserver les anciens imports XLSX à deux semaines.
+- [x] Accepter à l'import CSV rationnaire le nouveau format d'une semaine et conserver la compatibilité avec les anciens CSV de deux semaines.
+- [x] Permettre la sélection de plusieurs fichiers dans les trois parcours d'import Admin : agents CSV, SPA CSV/XLSX et rationnaire CSV/XLSX.
+- [x] Traiter chaque sélection comme une seule opération atomique : validation de tous les fichiers, contrôles croisés entre fichiers, puis application dans une transaction unique.
+- [x] Identifier le fichier et la ligne dans les erreurs de validation ; rejeter les doublons détectés entre fichiers.
+- [x] Limiter chaque sélection à 20 fichiers et 50 Mo cumulés ; conserver les plafonds individuels existants (5 Mo par CSV agents, 10 Mo par fichier SPA/rationnaire).
+- [ ] Vérifier localement les tests HTTP et la recette navigateur des trois imports multi-fichiers.

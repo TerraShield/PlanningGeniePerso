@@ -13,6 +13,7 @@ DEFAULT_CONFIG = {
         "enabled": True,
         "hour": 9,
         "minute": 0,
+        "day_of_week": 2,
         "recipient_agent_ids": [],
         "last_attempt_date": None,
         "last_attempt_status": None,
@@ -99,6 +100,11 @@ def save_notification_config(conn: sqlite3.Connection, submitted: dict, actor_id
                 conn, item["recipient_agent_ids"], allow_empty=not bool(item["enabled"])
             ),
         }
+        if kind == "rationnaire":
+            day_of_week = int(item.get("day_of_week", current[kind]["day_of_week"]))
+            if not 0 <= day_of_week <= 6:
+                raise ValueError("Jour de la semaine invalide pour rationnaire.")
+            updated[kind]["day_of_week"] = day_of_week
     conn.execute(
         """INSERT INTO parametres_application(cle_parametre,valeur_parametre,type_donnee,description)
            VALUES(?,?, 'JSON', ?) ON CONFLICT(cle_parametre) DO UPDATE
@@ -145,7 +151,7 @@ def claim_due_notification(conn: sqlite3.Connection, kind: str, now: datetime) -
         return "disabled", []
     if (int(item["hour"]), int(item["minute"])) > (now.hour, now.minute):
         return "not_due", []
-    if kind == "rationnaire" and now.weekday() != 2:
+    if kind == "rationnaire" and now.weekday() != int(item.get("day_of_week", 2)):
         return "not_due", []
     run_date = now.date().isoformat()
     if item.get("last_attempt_date") == run_date:

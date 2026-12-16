@@ -2,9 +2,9 @@
 
 ## Fonctionnement
 
-- Chaque mercredi à l'heure choisie dans l'Admin (9 h par défaut) : un e-mail avec le CSV rationnaire des deux semaines à venir, pour tous les agents actifs.
+- Chaque semaine, le jour et l'heure choisis dans l'Admin (mercredi à 9 h par défaut) : un e-mail avec le CSV rationnaire de la semaine à venir, pour tous les agents actifs.
 - Tous les jours à l'heure choisie dans l'Admin (9 h par défaut) : un e-mail avec les exports SPA CSV et XLSX selon le périmètre Admin (tous les agents actifs).
-- Le mercredi, les deux notifications partent à leurs heures configurées.
+- Si le rationnaire est programmé le même jour que le SPA, les deux notifications partent à leurs heures configurées.
 - Les fichiers sont générés au moment de l'envoi depuis la base applicative. Aucun fichier temporaire n'est conservé.
 - Les destinataires sont des agents actifs choisis dans l'interface Admin. L'adresse e-mail actuelle de chaque agent est utilisée au moment de l'envoi ; un compte désactivé ou sans adresse n'est pas accepté comme destinataire.
 - Les envois planifiés incluent tous les agents actifs dans les exports, conformément au périmètre actuel des exports Admin. Le choix des agents destinataires ne change que la liste d'envoi.

@@ -1,4 +1,4 @@
-"""CSV/XLSX exchange for the two-week collective catering headcount."""
+"""CSV/XLSX rationnaire exchange: one week per export, legacy multi-week imports supported."""
 
 import csv
 import copy
@@ -72,6 +72,18 @@ def _validate_two_weeks(week_starts: list[date], today: date | None = None) -> l
         raise ValueError(
             "Le fichier rationnaire doit couvrir exactement les deux semaines "
             "à partir du lundi suivant."
+        )
+    return unique
+
+def _validate_csv_weeks(week_starts: list[date], today: date | None = None) -> list[date]:
+    unique = sorted(set(week_starts))
+    expected_start = _next_week_monday(today or date.today())
+    one_week = [expected_start]
+    legacy_two_weeks = [expected_start, expected_start + timedelta(days=7)]
+    if unique not in (one_week, legacy_two_weeks):
+        raise ValueError(
+            "Le CSV rationnaire doit couvrir la semaine à partir du lundi suivant "
+            "(les anciens fichiers de deux semaines restent acceptés)."
         )
     return unique
 
@@ -158,9 +170,23 @@ def _parse_csv(raw: bytes) -> list[dict]:
 
 
 def _legacy_sheet_periods(workbook) -> list[date]:
-    today = date.today()
-    start = _next_week_monday(today)
-    return [start, start + timedelta(days=7)]
+    start = _next_week_monday(date.today())
+    return [start + timedelta(days=7 * index) for index in range(len(workbook.worksheets))]
+
+
+def _validate_xlsx_weeks(week_starts: list[date], today: date | None = None) -> list[date]:
+    unique = sorted(set(week_starts))
+    expected_start = _next_week_monday(today or date.today())
+    accepted_periods = (
+        [expected_start],
+        [expected_start, expected_start + timedelta(days=7)],
+    )
+    if unique not in accepted_periods:
+        raise ValueError(
+            "Le XLSX rationnaire doit couvrir la semaine à partir du lundi suivant "
+            "(les anciens classeurs de deux semaines restent acceptés)."
+        )
+    return unique
 
 
 def _parse_xlsx(raw: bytes) -> list[dict]:
@@ -168,8 +194,8 @@ def _parse_xlsx(raw: bytes) -> list[dict]:
         workbook = load_workbook(io.BytesIO(raw), data_only=False, read_only=False, keep_links=False)
     except Exception as exc:
         raise ValueError("Classeur XLSX invalide ou illisible.") from exc
-    if len(workbook.worksheets) != 2:
-        raise ValueError("Le classeur doit contenir exactement les deux feuilles des semaines.")
+    if len(workbook.worksheets) not in (1, 2):
+        raise ValueError("Le classeur doit contenir une ou deux feuilles hebdomadaires.")
 
     period_by_sheet = {}
     legacy = True
@@ -192,11 +218,13 @@ def _parse_xlsx(raw: bytes) -> list[dict]:
             sheet.title: starts[index]
             for index, sheet in enumerate(workbook.worksheets)
         }
-    elif len(period_by_sheet) != 2:
+    elif len(period_by_sheet) != len(workbook.worksheets):
         raise ValueError("Chaque feuille doit indiquer ses dates du lundi au dimanche.")
 
-    ordered_starts = _validate_two_weeks(list(period_by_sheet.values()))
-    if len(set(period_by_sheet.values())) != 2 or ordered_starts[1] - ordered_starts[0] != timedelta(days=7):
+    ordered_starts = _validate_xlsx_weeks(list(period_by_sheet.values()))
+    if len(period_by_sheet) != len(ordered_starts):
+        raise ValueError("Chaque feuille doit représenter une semaine distincte.")
+    if len(ordered_starts) == 2 and ordered_starts[1] - ordered_starts[0] != timedelta(days=7):
         raise ValueError("Les deux feuilles doivent représenter deux semaines consécutives.")
 
     rows = []
@@ -245,7 +273,7 @@ def parse_rationnaire_upload(raw: bytes, filename: str) -> list[dict]:
     if suffix == ".csv":
         rows = _parse_csv(raw)
         if rows:
-            _validate_two_weeks([row["week_start"] for row in rows])
+            _validate_csv_weeks([row["week_start"] for row in rows])
     elif suffix == ".xlsx":
         rows = _parse_xlsx(raw)
     else:
@@ -436,15 +464,15 @@ def export_rationnaire_csv(conn: sqlite3.Connection, agent_ids: list[int], today
     stream = io.StringIO(newline="")
     writer = csv.writer(stream, delimiter=";", lineterminator="\r\n")
     writer.writerow(["Grade", "Nom", "Semaine", *[header.replace("_", " ").title() for header in MEAL_HEADERS]])
+    week_start = days[0]
     for agent in agents:
         agent_id = int(agent["id_agent"])
-        for week_start in (days[0], days[7]):
-            values = []
-            for offset in range(7):
-                day = (week_start + timedelta(days=offset)).isoformat()
-                eats = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
-                values.extend((eats, eats))
-            writer.writerow([agent.get("code_grade") or "", agent["nom"], _iso_week_label(week_start), *values])
+        values = []
+        for offset in range(7):
+            day = (week_start + timedelta(days=offset)).isoformat()
+            eats = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
+            values.extend((eats, eats))
+        writer.writerow([agent.get("code_grade") or "", agent["nom"], _iso_week_label(week_start), *values])
     return ("\ufeff" + stream.getvalue()).encode("utf-8")
 
 
@@ -454,32 +482,34 @@ def export_rationnaire_xlsx(conn: sqlite3.Connection, agent_ids: list[int], scop
     reference = today or date.today()
     agents, days, eligible, excluded = _agent_meal_data(conn, agent_ids, reference)
     workbook = load_workbook(RATIONNAIRE_TEMPLATE, keep_links=False)
-    starts = (days[0], days[7])
-    for index, worksheet in enumerate(workbook.worksheets):
-        week_start = starts[index]
-        worksheet.title = f"S{week_start.isocalendar().week:02d}"
-        worksheet["H1"] = "DGF-CDT G7"
-        worksheet["C2"] = reference
-        worksheet["C2"].number_format = "dd/mm/yyyy"
-        worksheet["B3"] = _sheet_week_title(week_start)
-        worksheet["S8"] = scope
-        total_row = _expand_sheet_for_agents(worksheet, len(agents))
-        last_data_row = total_row - 1
-        for row_number in range(ROSTER_START, last_data_row + 1):
-            for column in range(2, 18):
-                worksheet.cell(row_number, column).value = None
-        for index_agent, agent in enumerate(agents):
-            row_number = ROSTER_START + index_agent
-            worksheet.cell(row_number, 2, agent.get("code_grade") or "")
-            worksheet.cell(row_number, 3, agent["nom"])
-            agent_id = int(agent["id_agent"])
-            for day_offset in range(7):
-                day = (week_start + timedelta(days=day_offset)).isoformat()
-                value = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
-                column = 4 + day_offset * 2
-                worksheet.cell(row_number, column, value)
-                worksheet.cell(row_number, column + 1, value)
-        worksheet.sheet_view.showGridLines = False
+    # Le modèle historique contient deux onglets : l'export courant n'en conserve qu'un.
+    for extra_sheet in workbook.worksheets[1:]:
+        workbook.remove(extra_sheet)
+    worksheet = workbook.worksheets[0]
+    week_start = days[0]
+    worksheet.title = f"S{week_start.isocalendar().week:02d}"
+    worksheet["H1"] = "DGF-CDT G7"
+    worksheet["C2"] = reference
+    worksheet["C2"].number_format = "dd/mm/yyyy"
+    worksheet["B3"] = _sheet_week_title(week_start)
+    worksheet["S8"] = scope
+    total_row = _expand_sheet_for_agents(worksheet, len(agents))
+    last_data_row = total_row - 1
+    for row_number in range(ROSTER_START, last_data_row + 1):
+        for column in range(2, 18):
+            worksheet.cell(row_number, column).value = None
+    for index_agent, agent in enumerate(agents):
+        row_number = ROSTER_START + index_agent
+        worksheet.cell(row_number, 2, agent.get("code_grade") or "")
+        worksheet.cell(row_number, 3, agent["nom"])
+        agent_id = int(agent["id_agent"])
+        for day_offset in range(7):
+            day = (week_start + timedelta(days=day_offset)).isoformat()
+            value = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
+            column = 4 + day_offset * 2
+            worksheet.cell(row_number, column, value)
+            worksheet.cell(row_number, column + 1, value)
+    worksheet.sheet_view.showGridLines = False
     workbook.calculation.fullCalcOnLoad = True
     workbook.calculation.forceFullCalc = True
     workbook.calculation.calcMode = "auto"

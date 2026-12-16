@@ -5,10 +5,10 @@ import { setupAdminPositions } from "./admin-positions.js";
 import { setupAdminAudit } from "./admin-audit.js";
 import { setupAdminPlaces } from "./admin-places.js";
 import { setupAdminData } from "./admin-data.js";
-import { setupAdminCsvImport } from "./admin-csv-import.js";
-import { setupAdminSpa } from "./admin-spa.js";
-import { setupAdminRationnaireExchange } from "./admin-rationnaire.js";
-import { setupAdminNotifications } from "./admin-notifications.js";
+import { setupAdminCsvImport } from "./admin-csv-import.js?v=2";
+import { setupAdminSpa } from "./admin-spa.js?v=2";
+import { setupAdminRationnaireExchange } from "./admin-rationnaire.js?v=2";
+import { setupAdminNotifications } from "./admin-notifications.js?v=2";
 
 function escapeHtml(val) {
   return String(val ?? "")
