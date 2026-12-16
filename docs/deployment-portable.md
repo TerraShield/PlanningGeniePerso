@@ -390,3 +390,5 @@ Commande ciblée :
 ```powershell
 python -m unittest discover -s tests -p "test_auth_session_contract.py" -v
 ```
+
+**Résultat du 16 décembre 2026 : 29 tests OK en 3,267 secondes.** Cela valide les routes HTTP FastAPI et la session applicative avec une assertion HMAC simulée. La passerelle Kestrel/YARP et Windows Negotiate ne sont pas encore exercés.
