@@ -12,7 +12,7 @@ Commande depuis la racine du dépôt :
 python -m unittest discover -s tests -v
 ```
 
-Dernier résultat vérifié le 16 décembre 2026 dans le dépôt local : **164 tests exécutés, 164 réussis** (`python -m unittest discover -s tests -v`), résultat communiqué par l'utilisateur le 16 décembre 2026. Les tests incluent les exports/imports, les notifications, les droits Admin, les listes d'agents destinataires, les heures configurables, l'envoi de test simulé et la prévention des doublons planifiés. Dix tests couvrent les notifications et leur API Admin. Les scripts `admin-rationnaire.js`, `admin-app.js`, `admin-notifications.js`, `manager-app.js` et `manager-views.js` passent `node --check` ; l'utilisateur a également confirmé le contrôle syntaxique PowerShell du script d'enregistrement de la tâche.
+Dernier résultat communiqué par l'utilisateur le 16 décembre 2026 : **171 tests exécutés, 171 réussis** (`python -m unittest discover -s tests -v`), résultat communiqué par l'utilisateur le 16 décembre 2026. Les tests incluent les exports/imports, les notifications, les droits Admin, les listes d'agents destinataires, les heures configurables, l'envoi de test simulé et la prévention des doublons planifiés. Dix tests couvrent les notifications et leur API Admin. Les scripts `admin-rationnaire.js`, `admin-app.js`, `admin-notifications.js`, `manager-app.js` et `manager-views.js` passent `node --check` ; l'utilisateur a également confirmé le contrôle syntaxique PowerShell du script d'enregistrement de la tâche.
 
 ## Périmètre couvert
 
@@ -27,7 +27,7 @@ Dernier résultat vérifié le 16 décembre 2026 dans le dépôt local : **164 t
 - Routes Admin et export/import CSV des agents.
 - Imports/exports SPA CSV/XLSX et configuration Admin de la correspondance des grades.
 - Imports/exports rationnaire CSV/XLSX, format du modèle, périmètres Admin/Manager et application atomique des exclusions.
-- Imports Admin multi-fichiers pour agents CSV, SPA CSV/XLSX et rationnaire CSV/XLSX : validation croisée, rejet atomique, identification fichier/ligne et limites de taille ; export CSV rationnaire sur une semaine, XLSX sur deux semaines.
+- Imports Admin multi-fichiers pour agents CSV, SPA CSV/XLSX et rationnaire CSV/XLSX : validation croisée, rejet atomique, identification fichier/ligne et limites de taille ; exports CSV et XLSX rationnaire sur une semaine ; imports compatibles avec les anciens fichiers sur deux semaines.
 - Préparation des pièces jointes e-mail rationnaire/SPA, sélection des agents destinataires, configuration horaire Admin et transport SMTP simulé ; aucun envoi réseau réel n'est tenté par les tests.
 - Accès Admin uniquement aux réglages de notification, validation des agents avec e-mail, heures configurées, bouton d'essai par type et envoi planifié au plus une fois par date.
 - Protection contre l'injection HTML dans le tableau de positions Agent.
@@ -75,10 +75,10 @@ Les revues d’architecture et audits de conservation réalisés pendant le refa
 
 ## Évolutions en cours — imports de masse et rationnaire CSV
 
-La branche `feature/bulk-imports-weekly-rationnaire-csv` prépare :
-- un export CSV rationnaire sur une seule semaine (semaine suivante) ; l'export XLSX reste sur deux semaines ;
+Évolution intégrée dans la branche `feature/bulk-imports-weekly-rationnaire-csv` :
+- un export CSV rationnaire sur une seule semaine (semaine suivante) ; l'export XLSX porte également sur une semaine ;
 - la compatibilité de l'import CSV avec le nouveau format hebdomadaire et les anciens fichiers de deux semaines ;
 - la sélection de plusieurs fichiers dans chacun des trois imports Admin (agents, SPA, rationnaire), avec une validation globale et une transaction unique ;
 - un plafond de 20 fichiers et 50 Mo cumulés par import, sans dépasser les plafonds par fichier existants.
 
-Les tests locaux et la recette navigateur de cette évolution restent à exécuter avant clôture.
+La suite locale a été exécutée par l'utilisateur : 171 tests réussis. La recette navigateur reste à confirmer si elle n'a pas déjà été effectuée.
