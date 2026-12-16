@@ -56,3 +56,31 @@ For a local development smoke test, the secret may be placed in the current Powe
 The signed assertion protocol is now implemented on both sides, but it is not yet qualified for production. The gateway has not yet been compiled after the P3.2 transform, and Kerberos/SPN, browser behavior, certificate deployment, service-account permissions, and Windows Server compatibility have not been tested on the target domain/server. Run the Python security tests and rebuild the gateway before proceeding.
 
 The health endpoint is anonymous. All other gateway routes use the authorization fallback policy. Verify Kerberos/SPN, browser intranet-zone behavior, and NTLM policy on the actual domain/server before deployment.
+
+
+## Local-only fake Active Directory identity (P3.3 prototype)
+
+The gateway has an explicit test-only authentication mode. It is not enabled by default; the default remains Windows Negotiate.
+
+To enable the fake identity handler, all three conditions are required:
+
+- ASPNETCORE_ENVIRONMENT=Development;
+- PLANNINGGENIE_GATEWAY_AUTH_MODE=development;
+- PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH=true.
+
+The application refuses this mode if either ASPNETCORE_ENVIRONMENT or APP_ENV is Production. The handler also accepts requests only when the TCP peer address is loopback, and only for the fixed test identities CONTOSO\\j.dupont, CONTOSO\\p.martin, CONTOSO\\s.bernard and CONTOSO\\admin_tartenson. The browser supplies the selected test identity in X-PlanningGenie-Development-Login; arbitrary values are rejected. This is intentionally a local simulation, not a security boundary suitable for a shared network.
+
+Example PowerShell for a local process only:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:APP_ENV = 'development'
+$env:PLANNINGGENIE_GATEWAY_AUTH_MODE = 'development'
+$env:PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH = 'true'
+```
+
+To return to real Windows authentication, remove the two development variables or set PLANNINGGENIE_GATEWAY_AUTH_MODE=negotiate. Never publish a gateway package with development mode enabled.
+
+For an end-to-end gateway/HMAC smoke test, use an isolated test database and a test-only HMAC key shared with FastAPI. FastAPI must select its HMAC provider for this test (currently APP_ENV=production), while the gateway itself runs in the guarded Development authentication mode. Do not expose the test backend or gateway beyond loopback, and never reuse test credentials or keys in a real environment. The existing FastAPI DevelopmentIdentityProvider is a separate local login mechanism and is not the provider used for this gateway/HMAC path.
+
+The fake handler has not yet been compiled or exercised; rebuild and test it before relying on this procedure.
