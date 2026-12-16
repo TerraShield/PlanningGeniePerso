@@ -561,6 +561,15 @@ Cette correction ne désactive pas l'authentification Windows au login et ne mod
 ## Lot P4 — automatisation de l'installation Windows Server
 
 ### P4.1 — contrôle préalable de préparation (première version)
+### P4.2.1 — initialisation non destructive de l'arborescence
+
+- [x] Ajouter `deployment/scripts/Initialize-PlanningGenieInstallRoot.ps1` avec aperçu par défaut et application explicite via `-Apply`.
+- [x] Exiger un chemin absolu local sur volume fixe NTFS ; refuser UNC/SMB et les collisions fichier/répertoire.
+- [x] Prévoir les répertoires app, runtime Python, gateway, configuration, données, journaux, sauvegardes et staging.
+- [x] Préserver tout répertoire déjà présent ; ne copier ni écraser aucun fichier et ne créer aucune base SQLite.
+- [ ] Faire vérifier le parseur PowerShell et exécuter le mode aperçu sur la machine de préparation.
+- [ ] Exécuter `-Apply` uniquement après validation du chemin cible et du plan affiché.
+
 
 - [x] Ajouter `deployment/scripts/Test-PlanningGenieProductionReadiness.ps1`, un contrôle préalable en lecture seule par défaut.
 - [x] Vérifier la détection stricte du profil Windows Server x64 (simulation explicitement marquée et jamais considérée comme prête pour la production).
