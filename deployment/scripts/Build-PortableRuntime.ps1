@@ -30,7 +30,8 @@ if (-not [string]::IsNullOrWhiteSpace($DeploymentProfilePath)) {
     foreach ($requiredProperty in @(
         "schemaVersion", "profileId", "windowsServerVersion",
         "detectedBuildNumber", "detectedArchitecture", "pythonVersionLine",
-        "dotnetTargetFramework", "dotnetRuntimeIdentifier", "dotnetSelfContained"
+        "dotnetTargetFramework", "dotnetRuntimeIdentifier", "dotnetSelfContained",
+        "selectionMode", "qualificationStatus"
     )) {
         if ($null -eq $deploymentProfile.PSObject.Properties[$requiredProperty]) {
             throw "Le profil de déploiement ne contient pas la propriété obligatoire '$requiredProperty'."
@@ -44,8 +45,13 @@ if (-not [string]::IsNullOrWhiteSpace($DeploymentProfilePath)) {
         [string]$deploymentProfile.dotnetRuntimeIdentifier -ne "win-x64") {
         throw "Le profil ne cible pas une architecture x64 compatible."
     }
-    if ([string]$deploymentProfile.profileId -notmatch "^windows-server-(2016|2019|2022|2025)-x64$") {
-        throw "Identifiant de profil Windows Server inconnu : $($deploymentProfile.profileId)."
+    $expectedProfileId = "windows-server-$($deploymentProfile.windowsServerVersion)-x64"
+    if ([string]$deploymentProfile.profileId -ne $expectedProfileId -or
+        [string]$deploymentProfile.profileId -notmatch "^windows-server-(2016|2019|2022|2025)-x64$") {
+        throw "Identifiant de profil incoherent ou inconnu : $($deploymentProfile.profileId)."
+    }
+    if ([string]$deploymentProfile.selectionMode -notin @("detected", "simulation")) {
+        throw "Mode de selection du profil invalide : $($deploymentProfile.selectionMode)."
     }
     if ([string]$deploymentProfile.dotnetTargetFramework -ne "net10.0" -or
         -not [bool]$deploymentProfile.dotnetSelfContained) {
