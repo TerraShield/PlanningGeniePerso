@@ -395,4 +395,20 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [x] Identifier le fichier et la ligne dans les erreurs de validation ; rejeter les doublons détectés entre fichiers.
 - [x] Limiter chaque sélection à 20 fichiers et 50 Mo cumulés ; conserver les plafonds individuels existants (5 Mo par CSV agents, 10 Mo par fichier SPA/rationnaire).
 - [ ] Vérifier localement les tests HTTP et la recette navigateur des trois imports multi-fichiers.
-undefined
+
+### Nouveau chantier — déploiement portable Windows Server / Active Directory
+
+**Branche dédiée :** `architecture/portable-windows-server` (créée depuis `main`). Le cadrage détaillé est dans [deployment-portable.md](deployment-portable.md).
+
+- [x] Confirmer Windows Server membre du domaine AD et port HTTPS interne disponible.
+- [x] Confirmer que Python sera embarqué dans l'environnement applicatif plutôt qu'installé sur les postes.
+- [x] Définir le partage `P:\\PlanningGenie\\index.html` comme lanceur redirigeant vers l'application HTTPS centrale.
+- [x] Maintenir FastAPI et SQLite ; base active prévue sur disque local NTFS du serveur.
+- [x] Définir un package serveur portable et le démarrage via un mécanisme natif Windows comme cible, sans considérer le packaging comme déjà réalisé.
+- [ ] Confirmer URL HTTPS stable, certificat et format de clé privée, port et DNS/IP auprès de l'informatique.
+- [ ] Prototyper le runtime Python embarqué et le démarrage sans installation de paquets sur un Windows Server propre.
+- [ ] Prototyper l'authentification AD intégrée ; ne pas utiliser `USERNAME` / `getpass` du processus serveur comme identité utilisateur.
+- [ ] Auditer les transactions SQLite sous charge, notamment `get_current_agent` qui utilise actuellement `connect(immediate=True)` pour chaque validation de session.
+- [ ] Exécuter un test représentatif de plus de 50 utilisateurs, puis tester sauvegarde/restauration et redémarrage.
+
+Aucun changement du code applicatif, du schéma SQLite ou du mode journal n'est inclus dans ce lot de cadrage. `main` n'est pas modifiée et aucune fusion n'est réalisée.
