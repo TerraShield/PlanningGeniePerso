@@ -377,3 +377,16 @@ dotnet run --project .\deployment\gateway\PlanningGenie.HmacVector\PlanningGenie
 ```
 
 Les deux commandes doivent confirmer la même signature attendue. Le runner C# utilise le helper lié depuis le projet de passerelle. Ce contrôle confirme la sérialisation et le calcul HMAC communs ; il ne remplace pas le test HTTP de bout en bout, le rejeu via la passerelle réelle ni la recette Negotiate/Kerberos.
+
+
+### Tests HTTP d'intégration FastAPI avec assertion HMAC
+
+Le fichier `tests/test_auth_session_contract.py` contient maintenant des tests qui injectent le véritable `HmacWindowsIdentityProvider` et le magasin anti-rejeu SQLite dans l'application FastAPI, puis passent par les routes HTTP réelles avec `TestClient`. Ils couvrent la création d'une session pour l'agent actif, la récupération du profil, l'identité modifiée, la signature invalide, le rejeu du même assertion et un compte valide cryptographiquement mais inconnu de l'application.
+
+Ces tests simulent l'émission d'un assertion par la passerelle avec une clé fictive de test. Ils n'exécutent pas encore Kestrel/YARP et ne prouvent donc ni le handshake Windows Negotiate ni la configuration SPN/Kerberos. Ne jamais utiliser la clé de test en environnement réel.
+
+Commande ciblée :
+
+```powershell
+python -m unittest discover -s tests -p "test_auth_session_contract.py" -v
+```
