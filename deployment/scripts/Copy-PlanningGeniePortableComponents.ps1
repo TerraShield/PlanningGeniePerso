@@ -82,7 +82,12 @@ foreach ($item in $targets) {
             }
         }
     }
-    $files = @(Get-ChildItem -LiteralPath $item.source -Recurse -File -Force)
+    $files = @(Get-ChildItem -LiteralPath $item.source -Recurse -File -Force |
+        Where-Object {
+            $relativePath = $_.FullName.Substring($item.source.Length).TrimStart("\\")
+            $firstSegment = ($relativePath -split "[\\\\/]")[0]
+            $item.exclude -notcontains $firstSegment
+        })
     $plan += [pscustomobject]@{
         component = $item.name
         source = $item.source
