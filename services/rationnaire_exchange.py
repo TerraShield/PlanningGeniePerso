@@ -65,11 +65,14 @@ def _week_start(value: str, row_number: int) -> date:
 
 def _validate_two_weeks(week_starts: list[date], today: date | None = None) -> list[date]:
     unique = sorted(set(week_starts))
-    if len(unique) != 2 or (unique[1] - unique[0]).days != 7:
-        raise ValueError("Le fichier doit contenir exactement deux semaines ISO consécutives.")
-    current_monday = (today or date.today()) - timedelta(days=(today or date.today()).weekday())
-    if unique[0] < current_monday:
-        raise ValueError("Le fichier rationnaire concerne une période déjà passée.")
+    reference_day = today or date.today()
+    expected_start = _next_week_monday(reference_day)
+    expected = [expected_start, expected_start + timedelta(days=7)]
+    if unique != expected:
+        raise ValueError(
+            "Le fichier rationnaire doit couvrir exactement les deux semaines "
+            "à partir du lundi suivant."
+        )
     return unique
 
 
