@@ -156,3 +156,14 @@ La branche de référence est désormais `main`. Les informations opérationnell
 - **Socle initial commun :** Python 3.14, .NET 10 (`net10.0`), publication autonome `win-x64`. Chaque version Windows possède son identifiant de profil, même si les paramètres de runtime sont identiques au démarrage.
 - **Qualification en attente :** le profil sélectionné ne prouve pas la compatibilité des dépendances natives, du navigateur, de Negotiate/Kerberos, du SPN ou du certificat. Une recette sur le Windows Server cible reste obligatoire.
 - Le script de détection ne modifie ni le système, ni le registre, ni les services, ni le pare-feu. Il ne lance pas encore l'application.
+
+
+### Validation du lot P2 — 16 décembre 2026
+
+Le runtime Python 3.14.11 x64 construit avec le profil simulé Windows Server 2022 a été testé avec un PATH système minimal et sans variables Python externes. Les imports applicatifs et la commande Uvicorn ont réussi. Cette validation porte sur le package exécuté depuis Windows 11 ; elle ne qualifie pas encore Windows Server 2022.
+
+### Décision d'architecture — passerelle AD
+
+La cible reste ASP.NET Core/Kestrel en point d'entrée HTTPS, authentification Windows Negotiate et reverse proxy YARP vers FastAPI lié à `127.0.0.1`. La passerelle supprimera les en-têtes d'identité clients et transmettra une assertion HMAC à durée de vie courte ; FastAPI vérifiera signature, destination, horodatage et anti-rejeu via un `IdentityProvider` dédié. Le secret partagé sera fourni par configuration protégée hors dépôt. Aucun login ne sera inféré du compte de service et aucun header libre ne sera accepté.
+
+La publication .NET sera autonome `win-x64` : le runtime .NET sera inclus au package, mais le SDK sera requis sur la machine de préparation. La compatibilité de chaque version Windows Server et le comportement Kerberos/SPN restent à tester sur les serveurs cibles.
