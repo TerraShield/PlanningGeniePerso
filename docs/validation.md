@@ -27,6 +27,7 @@ Dernier résultat vérifié le 16 décembre 2026 dans le dépôt local : **164 t
 - Routes Admin et export/import CSV des agents.
 - Imports/exports SPA CSV/XLSX et configuration Admin de la correspondance des grades.
 - Imports/exports rationnaire CSV/XLSX, format du modèle, périmètres Admin/Manager et application atomique des exclusions.
+- Imports Admin multi-fichiers pour agents CSV, SPA CSV/XLSX et rationnaire CSV/XLSX : validation croisée, rejet atomique, identification fichier/ligne et limites de taille ; export CSV rationnaire sur une semaine, XLSX sur deux semaines.
 - Préparation des pièces jointes e-mail rationnaire/SPA, sélection des agents destinataires, configuration horaire Admin et transport SMTP simulé ; aucun envoi réseau réel n'est tenté par les tests.
 - Accès Admin uniquement aux réglages de notification, validation des agents avec e-mail, heures configurées, bouton d'essai par type et envoi planifié au plus une fois par date.
 - Protection contre l'injection HTML dans le tableau de positions Agent.
@@ -70,3 +71,14 @@ Un test automatisé réussi prouve uniquement le comportement couvert par ses as
 ## Audits et historique
 
 Les revues d’architecture et audits de conservation réalisés pendant le refactoring sont consignés dans [`refactoring-plan.md`](refactoring-plan.md) et les décisions structurantes dans [`decisions.md`](decisions.md). Aucun rapport d’audit autonome supplémentaire n’est présent dans le dépôt. Les résultats `bench-results/` sont des mesures de benchmark, pas des audits, et ne font pas partie des documents publiés.
+
+
+## Évolutions en cours — imports de masse et rationnaire CSV
+
+La branche `feature/bulk-imports-weekly-rationnaire-csv` prépare :
+- un export CSV rationnaire sur une seule semaine (semaine suivante) ; l'export XLSX reste sur deux semaines ;
+- la compatibilité de l'import CSV avec le nouveau format hebdomadaire et les anciens fichiers de deux semaines ;
+- la sélection de plusieurs fichiers dans chacun des trois imports Admin (agents, SPA, rationnaire), avec une validation globale et une transaction unique ;
+- un plafond de 20 fichiers et 50 Mo cumulés par import, sans dépasser les plafonds par fichier existants.
+
+Les tests locaux et la recette navigateur de cette évolution restent à exécuter avant clôture.
