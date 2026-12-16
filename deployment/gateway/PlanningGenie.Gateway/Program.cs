@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Negotiate;
+using PlanningGenie.Gateway;
 using Yarp.ReverseProxy.Transforms;
 
 const string IdentityHeader = "X-PlanningGenie-Identity";
@@ -48,9 +49,49 @@ if (string.IsNullOrWhiteSpace(identityAudience) ||
         "L'audience d'identité PlanningGénie est invalide.");
 }
 
-builder.Services
-    .AddAuthentication(NegotiateDefaults.AuthenticationScheme)
-    .AddNegotiate();
+var gatewayAuthMode = Environment.GetEnvironmentVariable(
+    "PLANNINGGENIE_GATEWAY_AUTH_MODE")?.Trim().ToLowerInvariant() ?? "negotiate";
+var aspnetEnvironment = builder.Environment.EnvironmentName;
+var appEnvironment = Environment.GetEnvironmentVariable("APP_ENV")?.Trim();
+
+var productionRequested =
+    string.Equals(aspnetEnvironment, Environments.Production, StringComparison.OrdinalIgnoreCase) ||
+    string.Equals(appEnvironment, "production", StringComparison.OrdinalIgnoreCase);
+
+if (gatewayAuthMode == "development")
+{
+    var explicitOptIn = string.Equals(
+        Environment.GetEnvironmentVariable("PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH"),
+        "true",
+        StringComparison.OrdinalIgnoreCase);
+
+    if (productionRequested ||
+        !string.Equals(aspnetEnvironment, Environments.Development, StringComparison.OrdinalIgnoreCase) ||
+        !explicitOptIn)
+    {
+        throw new InvalidOperationException(
+            "L'authentification simulée exige ASPNETCORE_ENVIRONMENT=Development, " +
+            "PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH=true et un environnement non-production.");
+    }
+
+    builder.Services
+        .AddAuthentication(DevelopmentWindowsAuthenticationHandler.SchemeName)
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
+            DevelopmentWindowsAuthenticationHandler>(
+            DevelopmentWindowsAuthenticationHandler.SchemeName,
+            _ => { });
+}
+else if (gatewayAuthMode == "negotiate")
+{
+    builder.Services
+        .AddAuthentication(NegotiateDefaults.AuthenticationScheme)
+        .AddNegotiate();
+}
+else
+{
+    throw new InvalidOperationException(
+        "PLANNINGGENIE_GATEWAY_AUTH_MODE doit être 'negotiate' ou 'development'.");
+}
 
 builder.Services.AddAuthorization(options =>
 {
