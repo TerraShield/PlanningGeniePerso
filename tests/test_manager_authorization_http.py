@@ -410,7 +410,7 @@ class ManagerAuthorizationHttpTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn("Espace Manager", page.text)
         self.assertEqual(default_page.status_code, 200)
-        self.assertIn("manager-app.js?v=6", manager_page.text)
+        self.assertIn("manager-app.js?v=7", manager_page.text)
         self.assertIn("Espace Manager", default_page.text)
         self.assertEqual(app_script.status_code, 200)
         self.assertEqual(views_script.status_code, 200)

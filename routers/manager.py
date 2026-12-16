@@ -21,6 +21,7 @@ from routers.manager_bulk_planning import (
     build_manager_bulk_planning_router,
 )
 from routers.spa_exchange import build_manager_spa_router
+from routers.rationnaire_exchange import build_manager_rationnaire_router
 
 
 def build_manager_router(
@@ -57,6 +58,12 @@ def build_manager_router(
     )
     router.include_router(
         build_manager_spa_router(
+            get_db_manager=get_db_manager,
+            get_current_agent=get_current_agent,
+        )
+    )
+    router.include_router(
+        build_manager_rationnaire_router(
             get_db_manager=get_db_manager,
             get_current_agent=get_current_agent,
         )

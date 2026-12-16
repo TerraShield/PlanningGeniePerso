@@ -1,10 +1,10 @@
 # État des validations et recette
 
-Dernière mise à jour : 15 décembre 2026
+Dernière mise à jour : 16 décembre 2026
 
 ## Suite automatisée
 
-La suite se trouve dans `tests/` et utilise `unittest` ainsi que des tests HTTP sur l'application construite avec `create_app()` et une base SQLite temporaire.
+La suite se trouve dans `tests/` et utilise `unittest` ainsi que des tests HTTP sur l'application construite avec `create_app()` et une base SQLite temporaire. Les tests de notification emploient une copie temporaire de la base fictive et un transport SMTP simulé.
 
 Commande depuis la racine du dépôt :
 
@@ -12,7 +12,7 @@ Commande depuis la racine du dépôt :
 python -m unittest discover -s tests -v
 ```
 
-Dernier résultat vérifié le 15 décembre 2026 dans le dépôt local : **142 tests exécutés, 142 réussis** (`python -m unittest discover -s tests -v`). Les tests SPA couvrent les imports/exports CSV et XLSX, les rejets atomiques, les périmètres Admin/Manager et le mapping des grades ; les tests agents couvrent l'import et l'export CSV.
+Dernier résultat vérifié le 16 décembre 2026 dans le dépôt local : **163 tests exécutés, 163 réussis** (`python -m unittest discover -s tests -q`). Les tests incluent les exports/imports, les notifications, les droits Admin, les listes d'agents destinataires, les heures configurables, l'envoi de test simulé et la prévention des doublons planifiés. Dix tests couvrent les notifications et leur API Admin. Les scripts `admin-rationnaire.js`, `admin-app.js`, `admin-notifications.js`, `manager-app.js` et `manager-views.js` passent `node --check`.
 
 ## Périmètre couvert
 
@@ -26,6 +26,9 @@ Dernier résultat vérifié le 15 décembre 2026 dans le dépôt local : **142 t
 - Effectif rationnaire Manager.
 - Routes Admin et export/import CSV des agents.
 - Imports/exports SPA CSV/XLSX et configuration Admin de la correspondance des grades.
+- Imports/exports rationnaire CSV/XLSX, format du modèle, périmètres Admin/Manager et application atomique des exclusions.
+- Préparation des pièces jointes e-mail rationnaire/SPA, sélection des agents destinataires, configuration horaire Admin et transport SMTP simulé ; aucun envoi réseau réel n'est tenté par les tests.
+- Accès Admin uniquement aux réglages de notification, validation des agents avec e-mail, heures configurées, bouton d'essai par type et envoi planifié au plus une fois par date.
 - Protection contre l'injection HTML dans le tableau de positions Agent.
 
 La suite automatisée ne remplace pas une recette navigateur complète, un test d'authentification Windows réelle, un test de charge sur le serveur cible ou un exercice de restauration.
@@ -44,7 +47,9 @@ Les vérifications manuelles rapportées sur l'environnement de développement c
 - affichage de l'effectif rationnaire ;
 - fonctionnement de l'espace Admin.
 
-La recette navigateur dédiée des nouveaux boutons et fichiers SPA n'a pas été effectuée dans ce tour ; les contrats HTTP et le cycle d'import/export sont couverts par tests automatisés et par le kit fictif `tests/fixtures/import_export_kit/`. La gestion des suppléances doit encore être vérifiée avec un véritable scénario de suppléant sur l'environnement de recette.
+La recette navigateur dédiée des boutons d'import/export SPA et rationnaire n'a pas été effectuée dans ce tour ; les contrats HTTP et les cycles d'import/export sont couverts par tests automatisés et par le kit fictif `tests/fixtures/import_export_kit/`. La gestion des suppléances doit encore être vérifiée avec un véritable scénario de suppléant sur l'environnement de recette.
+
+La génération des notifications est testée localement. Le mode CLI `--dry-run` et les envois planifiés simulés ont été exécutés sur une copie de la base fictive, sans connexion SMTP. Aucun envoi réel ni enregistrement de tâche sur le serveur n'a été validé : le relais reste à fournir par l'équipe informatique. La nouvelle interface Admin n'a pas encore eu sa recette visuelle. Voir `docs/notifications.md`.
 
 ## Vérifications préproduction restantes
 

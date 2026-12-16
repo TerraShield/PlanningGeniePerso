@@ -318,7 +318,7 @@ Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-a
 
 Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`, `docs/CODEX_HANDOFF.md`.
 
-### Lot CSV, SPA et effectif rationnaire — en cours
+### Lot CSV, SPA et effectif rationnaire — terminé
 
 **Plan de travail :**
 
@@ -326,8 +326,8 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 2. [x] Cartographier les contrôles d'import/export actuels et leurs autorisations.
 3. [x] Raccorder l'export CSV des agents au même contrat que l'import existant, avec accès Admin et test d'aller-retour.
 4. [x] Confirmer le contrat SPA : rapprochement exact nom/prénom, import atomique Admin, positions VALIDÉES/EN_ATTENTE non terminées, sans création ni désactivation d'agents.
-5. [ ] Implémenter les imports/exports CSV et XLSX du rationnaire selon les règles confirmées, avec tests.
-6. [ ] Exécuter les tests ciblés puis la suite complète après le lot rationnaire ; documenter les limites et le résultat.
+5. [x] Implémenter les imports/exports CSV et XLSX du rationnaire selon les règles confirmées, avec tests.
+6. [x] Exécuter les tests ciblés puis la suite complète après le lot rationnaire ; documenter les limites et le résultat.
 
 **Constats vérifiés :**
 
@@ -353,7 +353,23 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 - [x] Nettoyer le modèle embarqué des valeurs d'exemple et métadonnées personnelles ; ajouter le grade CBA du modèle par migration.
 - [x] Tester import/export CSV et XLSX, aller-retour, agrandissement du tableau, périmètres, configuration Admin et rejet atomique d'un agent absent.
 
-**Décisions rationnaire déjà confirmées, implémentation encore à faire :** deux semaines à compter du lundi prochain, même règle de repas sur les 14 créneaux, exclusion non-mangeant valable toute la journée ; CSV combiné avec la semaine identifiée ; import limité aux agents existants et rejet atomique des valeurs Midi/Soir contradictoires. Les règles de comptage doivent être configurables dans l'Admin.
+**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports portent sur les deux semaines à compter du lundi suivant et appliquent la même règle de repas sur les 14 créneaux, avec exclusion non-mangeant valable toute la journée. Le CSV est combiné et identifie chaque semaine. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
 
 
-**Validation finale du lot agents/SPA (15 décembre 2026) :** `python -m unittest discover -s tests -v` — 142 tests OK. Contrôle syntaxique `node --check` sur `admin-spa.js`, `admin-app.js`, `admin-csv-import.js` et `manager-app.js` — OK. Kit de données fictives et lanceur isolé versionnés sous `tests/fixtures/import_export_kit/`. Les imports/exports fichier du rationnaire restent hors de ce lot et non implémentés.
+**Validation du lot agents/SPA/rationnaire (16 décembre 2026) :** la suite complète et les vérifications de syntaxe JavaScript sont consignées dans `docs/validation.md`. Le kit fictif sous `tests/fixtures/import_export_kit/` comprend aussi des CSV/XLSX d'import rationnaire valides et invalides.
+
+### Lot notifications e-mail — interface Admin et planificateur configurables
+
+- [x] Générer les pièces jointes avec les exports existants : CSV rationnaire hebdomadaire ; SPA CSV et XLSX quotidien.
+- [x] Ajouter une interface Admin pour sélectionner les agents ayant une adresse e-mail, modifier les heures et envoyer un e-mail de test à une adresse saisie.
+- [x] Protéger les routes de lecture, modification et test par le contrôle Admin côté serveur ; auditer les changements et essais.
+- [x] Ajouter un transport SMTP configurable, un mode `--dry-run` et des tests avec transport simulé.
+- [x] Ajouter une tâche Windows légère qui vérifie chaque minute les heures configurables (SPA quotidien, rationnaire le mercredi) et évite les doubles envois le même jour.
+- [ ] Renseigner l'adresse du relais et l'expéditeur fournis par l'équipe informatique, puis vérifier une livraison réelle.
+- [ ] Enregistrer la tâche sur le serveur cible avec le compte de service et contrôler le premier déclenchement.
+
+La configuration opérationnelle et les étapes de recette sont décrites dans `docs/notifications.md`. Tant que le relais SMTP et l'expéditeur ne sont pas fournis, le bouton d'essai ne peut pas livrer de courriel et la tâche ne doit pas être activée. Les listes de destinataires sont configurées par l'Admin depuis la liste des agents actifs.
+
+La configuration des destinataires et horaires est conservée en JSON dans `parametres_application` ; les essais et changements d'Admin sont écrits dans l'audit. Le compte destinataire est validé comme actif et doté d'une adresse lors de l'enregistrement, puis son e-mail courant est relu à chaque envoi.
+
+**Validation locale du lot notifications (16 décembre 2026) :** `python -m unittest discover -s tests -q` — 163 tests OK, dont 10 tests notification/API Admin. Contrôle `node --check` de `admin-notifications.js` et `admin-app.js`, analyse syntaxique du script PowerShell et `git diff --check` OK. Le test SMTP réel, l'enregistrement de la tâche serveur et la recette visuelle Admin restent à faire après réception des paramètres IT.

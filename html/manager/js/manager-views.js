@@ -219,7 +219,12 @@ export function renderRationnaire(rows = []) {
           <h2 class="text-sm font-bold text-marianne-blue">Restauration collective — effectifs prévisionnels S+1</h2>
           <p class="mt-1 text-xs text-slate-500">Prévision du lundi au vendredi, selon les positions de l'équipe et les déclarations « non mangeant ».</p>
         </div>
+        <div class="flex gap-2">
+          <button type="button" data-manager-rationnaire-export="csv" class="rounded border border-emerald-300 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50">Exporter CSV (2 semaines)</button>
+          <button type="button" data-manager-rationnaire-export="xlsx" class="rounded bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800">Exporter XLSX</button>
+        </div>
       </div>
+      <p id="manager-rationnaire-export-feedback" role="status" class="mb-2 min-h-[1rem] text-[11px]"></p>
       <div class="overflow-x-auto">
         <table class="w-full border-collapse text-left text-xs">
           <thead>
