@@ -406,8 +406,9 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [x] Ajouter un modèle HTML autonome et un script PowerShell de configuration du lanceur, sans URL d'environnement inventée.
 - [x] Maintenir FastAPI et SQLite ; base active prévue sur disque local NTFS du serveur.
 - [x] Définir un package serveur portable et le démarrage via un mécanisme natif Windows comme cible, sans considérer le packaging comme déjà réalisé.
+- [x] Ajouter les scripts de construction du runtime Python embeddable, de démarrage HTTPS Uvicorn et d'enregistrement/arrêt de la tâche Windows (prototype non encore exécuté).
 - [ ] Confirmer URL HTTPS stable, certificat et format de clé privée, port et DNS/IP auprès de l'informatique.
-- [ ] Prototyper le runtime Python embarqué et le démarrage sans installation de paquets sur un Windows Server propre.
+- [ ] Exécuter et valider le prototype runtime/démarrage sur Windows x64 propre ; vérifier notamment le cycle de vie du processus enfant via le Planificateur de tâches.
 - [ ] Prototyper l'authentification AD intégrée ; ne pas utiliser `USERNAME` / `getpass` du processus serveur comme identité utilisateur.
 - [ ] Auditer les transactions SQLite sous charge, notamment `get_current_agent` qui utilise actuellement `connect(immediate=True)` pour chaque validation de session.
 - [ ] Exécuter un test représentatif de plus de 50 utilisateurs, puis tester sauvegarde/restauration et redémarrage.
