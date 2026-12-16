@@ -75,6 +75,8 @@ class AdminHttpTests(unittest.TestCase):
             script = client.get("/html/admin/js/admin-app.js")
         self.assertEqual(page.status_code, 200)
         self.assertIn("admin-app.js", page.text)
+        self.assertIn('id="admin-spa-file-input" type="file" accept=".csv,.xlsx" multiple', page.text)
+        self.assertIn('id="admin-rationnaire-file-input" type="file" accept=".csv,.xlsx" multiple', page.text)
         self.assertEqual(script.status_code, 200)
         self.assertNotIn("as_login", script.text)
 
