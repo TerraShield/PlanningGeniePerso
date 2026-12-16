@@ -486,9 +486,9 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [ ] Ajouter tests automatisés et recette multi-postes avant toute qualification.
 
 
-### Lot P3.2 — assertion d'identité HMAC entre passerelle et FastAPI (implémenté, validation locale en attente)
+### Lot P3.2 — assertion d'identité HMAC entre passerelle et FastAPI (tests Python et publication .NET validés)
 
-**Ajustement de composition après la première suite complète :** `create_app()` distingue désormais l'absence de paramètre (composition automatique du fournisseur selon l'environnement) d'un `identity_provider=None` explicitement fourni (aucun fournisseur, notamment pour tester le contrat HTTP 503). Cela conserve l'initialisation HMAC obligatoire de l'instance de production par défaut, sans empêcher les tests d'isoler volontairement l'absence de fournisseur. La suite complète a révélé ce cas ; correction publiée, revalidation locale en attente.
+**Ajustement de composition après la première suite complète :** `create_app()` distingue désormais l'absence de paramètre (composition automatique du fournisseur selon l'environnement) d'un `identity_provider=None` explicitement fourni (aucun fournisseur, notamment pour tester le contrat HTTP 503). Cela conserve l'initialisation HMAC obligatoire de l'instance de production par défaut, sans empêcher les tests d'isoler volontairement l'absence de fournisseur. La suite complète a révélé ce cas ; correction publiée et validée par la suite complète de 180 tests.
 
 
 - [x] Ajouter `HmacWindowsIdentityProvider` : validation stricte des en-têtes, signature HMAC-SHA256, audience, horodatage (fenêtre 60 s), format nonce et normalisation du login AD.
@@ -497,9 +497,9 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [x] Ajouter au transform YARP la suppression des en-têtes fournis par le client et la création d'un assertion signé uniquement pour `POST /api/auth/login`, à partir du principal Negotiate authentifié.
 - [x] Définir l'audience commune `planninggenie-api` et la configuration du secret partagé Base64 hors dépôt.
 - [x] Ajouter des tests Python pour signature invalide, assertion expiré, audience incorrecte, nonce rejoué, en-tête dupliqué, nonce malformé et login avec caractère de contrôle.
-- [ ] Exécuter les nouveaux tests et la suite Python complète sur la machine de préparation ; corriger toute régression.
-- [ ] Compiler et publier le transform C# mis à jour avec .NET 10 ; corriger toute erreur ou avertissement.
-- [ ] Vérifier la parité exacte du payload HMAC C#/Python et réaliser un test d'intégration de connexion de bout en bout.
+- [x] Exécuter les 9 tests ciblés HMAC puis la suite Python complète sur la machine de préparation : **180 tests OK** après correction de composition.
+- [x] Restaurer, compiler en Release et publier le transform C# mis à jour avec .NET 10.0.405 en autonome `win-x64` : zéro avertissement ; sortie locale `deployment/artifacts/gateway/win-x64-p3.2`.
+- [ ] Confirmer la parité exacte par un vecteur de test commun exécuté des deux côtés et réaliser un test d'intégration de connexion de bout en bout.
 - [ ] Tester les en-têtes falsifiés, assertions altérés/expirés/rejoués et les refus d'identité absente.
 - [ ] Qualifier Negotiate/Kerberos, SPN, compte de service et comportement navigateur sur le domaine et le Windows Server cible.
 
