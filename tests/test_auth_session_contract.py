@@ -122,6 +122,7 @@ class AuthSessionContractTests(unittest.TestCase):
         manager = DatabaseConnectionManager(self.db_path)
         secret = b"planninggenie-integration-test-key-32-bytes"
         replay_store = SQLiteAssertionReplayStore(manager)
+        replay_store.ensure_schema()
         provider = HmacWindowsIdentityProvider(
             secret=secret,
             replay_store=replay_store,
