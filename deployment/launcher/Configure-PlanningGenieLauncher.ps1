@@ -39,12 +39,12 @@ if ((Test-Path -LiteralPath $destinationPath) -and -not $Force) {
 }
 
 $template = [System.IO.File]::ReadAllText($templatePath, [System.Text.Encoding]::UTF8)
-if (-not $template.Contains("__PLANNINGGENIE_URL_JSON__")) {
+if (-not $template.Contains("__PLANNINGGENIE_URL__")) {
     throw "Le marqueur d'URL est absent du modèle."
 }
 
 $urlLiteral = ConvertTo-Json -InputObject $parsedUri.AbsoluteUri -Compress
-$content = $template.Replace("__PLANNINGGENIE_URL_JSON__", $urlLiteral)
+$content = $template.Replace("__PLANNINGGENIE_URL__", $urlLiteral)
 
 if (Test-Path -LiteralPath $destinationPath) {
     $backupPath = "$destinationPath.$(Get-Date -Format 'yyyyMMdd-HHmmss').bak"
