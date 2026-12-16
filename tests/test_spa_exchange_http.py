@@ -308,6 +308,7 @@ class SpaExchangeHttpTests(unittest.TestCase):
             manager_tools=client.get("/html/manager/partials/tools.html")
         self.assertEqual(admin_page.status_code,200)
         self.assertIn('id="btn-import-spa"',admin_page.text)
+        self.assertIn('id="admin-spa-file-input" type="file" accept=".csv,.xlsx" multiple',admin_page.text)
         self.assertIn('id="btn-export-spa-xlsx"',admin_page.text)
         self.assertEqual(admin_script.status_code,200)
         self.assertIn("/api/admin/spa/import",admin_script.text)
