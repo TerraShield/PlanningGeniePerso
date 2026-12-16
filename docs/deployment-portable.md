@@ -464,3 +464,21 @@ Le contrôle vérifie le profil Windows Server x64, le domaine AD, l'élévation
 **Essai de simulation du 16 décembre 2026 :** depuis un poste Windows 11 non joint au domaine et sans élévation administrateur, le profil Windows Server 2022 a été simulé. Le rapport complet a été produit. Le runtime Python portable, les imports applicatifs, la passerelle .NET autonome avec backend YARP limité à `127.0.0.1:8000`, la présence du PFX, la base SQLite locale NTFS et la disponibilité du port de test ont été validés. Les contrôles domaine, élévation, origine loopback et mode simulation ont émis les avertissements attendus ; `productionReady=false` et `simulation=true` sont donc le résultat correct. Deux défauts de construction du rapport PowerShell ont été corrigés avant cet essai (commits `c9c5658` et `0335ab3`). Cet essai ne qualifie pas un serveur de production.
 
 **Limites connues de cette première version :** le certificat est seulement contrôlé en présence ; mot de passe, SAN, EKU, validité et chaîne de confiance restent à vérifier. Le compte de service, SPN/Kerberos, ACL, pare-feu, sauvegarde/restauration et supervision ne sont pas encore qualifiés. Le script est publié mais doit encore être exécuté et validé par l'utilisateur sur la machine de préparation avant d'ajouter des actions d'installation.
+
+
+### P4.3.1 — copier les composants portables (runtime et passerelle)
+
+Le script `deployment/scripts/Copy-PlanningGeniePortableComponents.ps1` copie uniquement les deux artefacts déjà construits : runtime Python embeddable et publication autonome de la passerelle .NET. Il exige une arborescence cible initialisée et des répertoires de destination vides. Le dossier `gateway\\config` peut exister s'il est vide ; il est toujours exclu de la copie.
+
+Exemple d'aperçu (adapter les chemins aux artefacts réellement construits) :
+
+```powershell
+.\\deployment\\scripts\\Copy-PlanningGeniePortableComponents.ps1 \\
+    -InstallRoot "D:\\PlanningGenie-P4.2-test" \\
+    -PythonRuntimeSourcePath ".\\deployment\\artifacts\\runtime\\windows-server-2022\\python" \\
+    -GatewaySourcePath ".\\deployment\\artifacts\\gateway\\win-x64-p3.4"
+```
+
+Le script vérifie la présence de `python.exe`, du manifeste et du profil Python, de l'exécutable gateway et de `appsettings.json`. Il contrôle le profil x64 autonome et impose la destination YARP `http://127.0.0.1:8000/`. Il refuse toute destination non vide plutôt que d'écraser un composant existant. Après inspection du rapport, la copie est déclenchée uniquement en ajoutant `-Apply`.
+
+La copie exclut `gateway\\config` et ne touche pas aux répertoires `app`, `config`, `data`, `logs` et `backups`. Les certificats et secrets doivent être provisionnés séparément avec des ACL adaptées. Cette première version ne copie pas encore le code FastAPI : un paquet applicatif dédié sera défini séparément plutôt que de recopier la racine Git. Le script ne crée aucun service, ne modifie pas le pare-feu et ne réalise pas de retour arrière transactionnel ; valider d'abord aperçu et copie sur une arborescence de test isolée.
