@@ -122,3 +122,18 @@ Le POC doit vérifier : navigateur/domaine, SPN si nécessaire, délégation non
 - Politique de sauvegarde, rétention, stockage indépendant et exercice de restauration.
 - Version Windows Server et architecture CPU (x64).
 - Méthode AD autorisée (Kerberos/Negotiate, contraintes NTLM, SPN et navigateurs).
+
+
+## 2.1. Lanceur réseau fourni dans le dépôt
+
+Le modèle `deployment/launcher/index.html` est une page autonome sans module ES ni appel réseau depuis `file://`. Le script `deployment/launcher/Configure-PlanningGenieLauncher.ps1` génère le fichier final dans le répertoire du partage. Il exige une origine HTTPS explicite, refuse les URL avec identifiants, chemin, paramètres ou fragment, et sauvegarde l'ancien lanceur avant remplacement avec `-Force`.
+
+Exemple à exécuter par l'administrateur depuis le dépôt ou le package :
+
+```powershell
+.\deployment\launcher\Configure-PlanningGenieLauncher.ps1 `
+  -SharePath 'P:\PlanningGenie' `
+  -ApplicationUrl 'https://nom-dns-ou-ip:port/'
+```
+
+L'exemple d'URL est un placeholder : remplacer par l'origine réelle et certifiée fournie par l'informatique. Le fichier final du partage n'est pas commité, car il dépend de l'environnement de déploiement.
