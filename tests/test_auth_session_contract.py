@@ -347,6 +347,7 @@ class AuthSessionContractTests(unittest.TestCase):
         ):
             application = create_app(
                 db_manager_override=DatabaseConnectionManager(self.db_path),
+                identity_provider=None,
                 public_origin_override="https://127.0.0.1",
             )
             with TestClient(
