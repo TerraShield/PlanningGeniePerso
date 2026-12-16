@@ -395,3 +395,4 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [x] Identifier le fichier et la ligne dans les erreurs de validation ; rejeter les doublons détectés entre fichiers.
 - [x] Limiter chaque sélection à 20 fichiers et 50 Mo cumulés ; conserver les plafonds individuels existants (5 Mo par CSV agents, 10 Mo par fichier SPA/rationnaire).
 - [ ] Vérifier localement les tests HTTP et la recette navigateur des trois imports multi-fichiers.
+undefined
