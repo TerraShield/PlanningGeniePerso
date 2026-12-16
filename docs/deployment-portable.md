@@ -370,7 +370,7 @@ Un vecteur commun non-secret est versionné dans `tests/fixtures/hmac/identity-v
 Après récupération du lot, exécuter depuis la racine du dépôt :
 
 ```powershell
-python -m unittest tests.test_hmac_identity_provider -v
+python -m unittest discover -s tests -p "test_hmac_identity_provider.py" -v
 dotnet run --project .\deployment\gateway\PlanningGenie.HmacVector\PlanningGenie.HmacVector.csproj -- .\tests\fixtures\hmac\identity-vector.json
 ```
 
