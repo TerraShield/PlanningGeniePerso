@@ -499,7 +499,8 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [x] Ajouter des tests Python pour signature invalide, assertion expiré, audience incorrecte, nonce rejoué, en-tête dupliqué, nonce malformé et login avec caractère de contrôle.
 - [x] Exécuter les 9 tests ciblés HMAC puis la suite Python complète sur la machine de préparation : **180 tests OK** après correction de composition.
 - [x] Restaurer, compiler en Release et publier le transform C# mis à jour avec .NET 10.0.405 en autonome `win-x64` : zéro avertissement ; sortie locale `deployment/artifacts/gateway/win-x64-p3.2`.
-- [ ] Confirmer la parité exacte par un vecteur de test commun exécuté des deux côtés et réaliser un test d'intégration de connexion de bout en bout.
+- [x] Ajouter un vecteur JSON HMAC fixe partagé et un helper C# utilisé par la passerelle ; le runner .NET compare la signature C# à la valeur attendue et le test Python vérifie le même vecteur.
+- [ ] Exécuter le test Python du vecteur et le runner .NET sur la machine de préparation ; réaliser ensuite un test d'intégration de connexion de bout en bout.
 - [ ] Tester les en-têtes falsifiés, assertions altérés/expirés/rejoués et les refus d'identité absente.
 - [ ] Qualifier Negotiate/Kerberos, SPN, compte de service et comportement navigateur sur le domaine et le Windows Server cible.
 
