@@ -266,3 +266,36 @@ Pour tester un profil depuis une machine de préparation (simulation uniquement)
 Le mode simulation ne valide pas l'OS courant ; il sert uniquement à vérifier le contenu d'un profil. Sur un serveur, la détection réelle est le comportement par défaut. Une version ou architecture inconnue entraîne un arrêt explicite, sans sélection de secours.
 
 **Important :** cette étape ne fait que détecter et décrire le profil. Elle ne modifie pas Windows et ne démarre aucun service. Le script actuel `Start-PlanningGenie.ps1` correspond encore au prototype historique Uvicorn en HTTPS direct ; il ne constitue pas le démarrage cible de production, qui devra passer par Kestrel en HTTPS et Uvicorn en HTTP sur loopback. La compatibilité finale de chaque profil reste à confirmer par une recette sur l'OS cible, notamment les dépendances natives Python et l'authentification AD.
+
+
+## 12. Associer le runtime Python au profil Windows Server
+
+Le script `Build-PortableRuntime.ps1` accepte désormais le paramètre facultatif `-DeploymentProfilePath`. Il vérifie la cohérence du profil (schéma, identifiant/version, x64, cible .NET autonome) et refuse de construire si le Python de préparation ou l'archive embeddable ne correspond pas à la ligne Python déclarée.
+
+Sur la machine de préparation, générer d'abord un profil simulé correspondant au serveur cible. Exemple pour Windows Server 2022 :
+
+```powershell
+$profilePath = '.\deployment\artifacts\windows-server-2022-profile.json'
+
+.\deployment\scripts\Get-PlanningGenieDeploymentProfile.ps1 -TargetVersion 2022 |
+    ConvertTo-Json -Depth 5 |
+    Set-Content -LiteralPath $profilePath -Encoding UTF8
+```
+
+Puis construire le runtime en lui associant ce profil :
+
+```powershell
+.\deployment\scripts\Build-PortableRuntime.ps1 `
+  -PythonBuildExecutable 'C:\Python314\python.exe' `
+  -PythonEmbeddableZip 'C:\Packages\python-3.14.x-embed-amd64.zip' `
+  -OutputRuntimePath '.\deployment\artifacts\runtime\windows-server-2022\python' `
+  -DeploymentProfilePath $profilePath
+```
+
+Adapter les chemins et la version de correctif à l'archive réellement téléchargée. Le Python de préparation et l'archive embeddable doivent partager la même version majeure et mineure, ici 3.14. Le profil de simulation sert à préparer le package sur un poste de build ; il ne constitue pas une détection ni une qualification du serveur final.
+
+Le runtime construit contient alors :
+- `runtime-manifest.txt`, avec le profil cible et les versions utilisées ;
+- `deployment-profile.json`, copie normalisée des métadonnées de déploiement utiles au package.
+
+Sans `-DeploymentProfilePath`, le comportement générique historique est conservé et le manifeste indique qu'aucun profil Windows Server n'a été associé. Le paramètre `-Force` conserve son comportement existant : il remplace le dossier runtime de sortie s'il existe déjà. Ne l'utiliser que lorsque le chemin de sortie est bien un artefact de build remplaçable.
