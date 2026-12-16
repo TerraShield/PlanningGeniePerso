@@ -556,3 +556,20 @@ Le test de bout en bout local a confirmé que le cookie de session était bien t
 **Résultat du test de bout en bout local du 16 décembre 2026 :** Kestrel → YARP → FastAPI → SQLite valide correctement la session applicative. Le cookie valide est transmis au backend et le profil agent est retourné. L'absence de cookie et le cookie falsifié sont refusés par FastAPI ; un login sans principal Windows est refusé par Kestrel. La simulation CONTOSO ne remplace pas la qualification Negotiate/Kerberos, SPN, compte de service et navigateur sur un vrai domaine.
 
 Cette correction ne désactive pas l'authentification Windows au login et ne modifie ni le format des cookies, ni le schéma SQLite, ni les règles de session FastAPI.
+
+
+## Lot P4 — automatisation de l'installation Windows Server
+
+### P4.1 — contrôle préalable de préparation (première version)
+
+- [x] Ajouter `deployment/scripts/Test-PlanningGenieProductionReadiness.ps1`, un contrôle préalable en lecture seule par défaut.
+- [x] Vérifier la détection stricte du profil Windows Server x64 (simulation explicitement marquée et jamais considérée comme prête pour la production).
+- [x] Vérifier l'adhésion au domaine, l'élévation administrateur, l'origine HTTPS et la résolution DNS.
+- [x] Vérifier les artefacts FastAPI, les imports du runtime Python portable, la publication autonome .NET et la destination YARP limitée à `127.0.0.1:8000`.
+- [x] Vérifier la présence du certificat, de la base SQLite existante sur disque fixe NTFS et la disponibilité du port HTTPS.
+- [ ] Faire relire et exécuter le script sur la machine de préparation ; corriger les écarts PowerShell 5.1 avant d'ajouter des opérations d'installation.
+- [ ] Étendre le contrôle du certificat : mot de passe PFX, SAN correspondant au DNS, EKU serveur, dates et chaîne de confiance.
+- [ ] Ajouter les contrôles AD/SPN/compte de service, ACL NTFS, pare-feu, sauvegarde/restauration et supervision.
+- [ ] Construire ensuite l'installation transactionnelle, la configuration protégée du secret HMAC, le service Windows, les mises à jour et le retour arrière.
+
+Garde-fous P4 : le précontrôle ne crée pas de base SQLite, ne copie pas les artefacts, ne modifie ni service ni pare-feu, ne génère pas de secret et ne configure pas AD. Le rapport JSON est facultatif. Aucun contrôle exécuté en simulation ne peut déclarer la production prête.
