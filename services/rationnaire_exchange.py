@@ -485,28 +485,28 @@ def export_rationnaire_xlsx(conn: sqlite3.Connection, agent_ids: list[int], scop
         workbook.remove(extra_sheet)
     worksheet = workbook.worksheets[0]
     week_start = days[0]
-        worksheet.title = f"S{week_start.isocalendar().week:02d}"
-        worksheet["H1"] = "DGF-CDT G7"
-        worksheet["C2"] = reference
-        worksheet["C2"].number_format = "dd/mm/yyyy"
-        worksheet["B3"] = _sheet_week_title(week_start)
-        worksheet["S8"] = scope
-        total_row = _expand_sheet_for_agents(worksheet, len(agents))
-        last_data_row = total_row - 1
-        for row_number in range(ROSTER_START, last_data_row + 1):
-            for column in range(2, 18):
-                worksheet.cell(row_number, column).value = None
-        for index_agent, agent in enumerate(agents):
-            row_number = ROSTER_START + index_agent
-            worksheet.cell(row_number, 2, agent.get("code_grade") or "")
-            worksheet.cell(row_number, 3, agent["nom"])
-            agent_id = int(agent["id_agent"])
-            for day_offset in range(7):
-                day = (week_start + timedelta(days=day_offset)).isoformat()
-                value = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
-                column = 4 + day_offset * 2
-                worksheet.cell(row_number, column, value)
-                worksheet.cell(row_number, column + 1, value)
+    worksheet.title = f"S{week_start.isocalendar().week:02d}"
+    worksheet["H1"] = "DGF-CDT G7"
+    worksheet["C2"] = reference
+    worksheet["C2"].number_format = "dd/mm/yyyy"
+    worksheet["B3"] = _sheet_week_title(week_start)
+    worksheet["S8"] = scope
+    total_row = _expand_sheet_for_agents(worksheet, len(agents))
+    last_data_row = total_row - 1
+    for row_number in range(ROSTER_START, last_data_row + 1):
+        for column in range(2, 18):
+            worksheet.cell(row_number, column).value = None
+    for index_agent, agent in enumerate(agents):
+        row_number = ROSTER_START + index_agent
+        worksheet.cell(row_number, 2, agent.get("code_grade") or "")
+        worksheet.cell(row_number, 3, agent["nom"])
+        agent_id = int(agent["id_agent"])
+        for day_offset in range(7):
+            day = (week_start + timedelta(days=day_offset)).isoformat()
+            value = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
+            column = 4 + day_offset * 2
+            worksheet.cell(row_number, column, value)
+            worksheet.cell(row_number, column + 1, value)
     worksheet.sheet_view.showGridLines = False
     workbook.calculation.fullCalcOnLoad = True
     workbook.calculation.forceFullCalc = True
