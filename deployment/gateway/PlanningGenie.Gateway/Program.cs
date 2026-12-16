@@ -42,8 +42,10 @@ if (identityKey.Length < 32)
 var identityAudience = builder.Configuration[
     "PlanningGenieIdentity:Audience"] ?? "planninggenie-api";
 if (string.IsNullOrWhiteSpace(identityAudience) ||
-    identityAudience.Contains('\n') ||
-    identityAudience.Contains('\r'))
+    identityAudience.Length > 128 ||
+    identityAudience.Any(character =>
+        !(char.IsAsciiLetterOrDigit(character) ||
+          character == '.' || character == '_' || character == '-')))
 {
     throw new InvalidOperationException(
         "L'audience d'identité PlanningGénie est invalide.");
