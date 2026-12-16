@@ -353,7 +353,7 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 - [x] Nettoyer le modèle embarqué des valeurs d'exemple et métadonnées personnelles ; ajouter le grade CBA du modèle par migration.
 - [x] Tester import/export CSV et XLSX, aller-retour, agrandissement du tableau, périmètres, configuration Admin et rejet atomique d'un agent absent.
 
-**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports portent sur les deux semaines à compter du lundi suivant et appliquent la même règle de repas sur les 14 créneaux, avec exclusion non-mangeant valable toute la journée. Le CSV est combiné et identifie chaque semaine. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
+**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. L'export CSV porte sur la semaine à compter du lundi suivant (une ligne par agent, 14 créneaux Midi/Soir) ; l'export XLSX conserve les deux semaines et le classeur à deux feuilles. Les deux formats appliquent la même règle de repas, avec exclusion non-mangeant valable toute la journée. L'import CSV accepte la semaine suivante ainsi que les anciens fichiers de deux semaines ; l'import XLSX conserve le modèle à deux semaines. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
 
 
 **Validation du lot agents/SPA/rationnaire (16 décembre 2026) :** la suite complète et les vérifications de syntaxe JavaScript sont consignées dans `docs/validation.md`. Le kit fictif sous `tests/fixtures/import_export_kit/` comprend aussi des CSV/XLSX d'import rationnaire valides et invalides.
@@ -384,3 +384,14 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [x] Contrôles de syntaxe JavaScript et PowerShell confirmés OK.
 - [x] Recettes navigateur des fonctionnalités d'import/export et de configuration des notifications confirmées OK.
 - [ ] Livraison SMTP réelle et enregistrement de la tâche sur le serveur de production, en attente des paramètres et validations de l'équipe informatique.
+
+
+### Évolution des imports de masse et export CSV rationnaire hebdomadaire
+
+- [x] Limiter l'export CSV rationnaire à la seule semaine suivant la date courante ; conserver le classeur XLSX sur deux semaines.
+- [x] Accepter à l'import CSV rationnaire le nouveau format d'une semaine et conserver la compatibilité avec les anciens CSV de deux semaines.
+- [x] Permettre la sélection de plusieurs fichiers dans les trois parcours d'import Admin : agents CSV, SPA CSV/XLSX et rationnaire CSV/XLSX.
+- [x] Traiter chaque sélection comme une seule opération atomique : validation de tous les fichiers, contrôles croisés entre fichiers, puis application dans une transaction unique.
+- [x] Identifier le fichier et la ligne dans les erreurs de validation ; rejeter les doublons détectés entre fichiers.
+- [x] Limiter chaque sélection à 20 fichiers et 50 Mo cumulés ; conserver les plafonds individuels existants (5 Mo par CSV agents, 10 Mo par fichier SPA/rationnaire).
+- [ ] Vérifier localement les tests HTTP et la recette navigateur des trois imports multi-fichiers.
