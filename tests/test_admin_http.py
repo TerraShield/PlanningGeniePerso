@@ -178,6 +178,7 @@ class AdminHttpTests(unittest.TestCase):
                 headers=self.csrf(client),
             )
         self.assertEqual(response.status_code, 422, response.text)
+        self.assertIn("agents-invalid.csv", response.text)
         with closing(sqlite3.connect(self.db_path)) as conn:
             self.assertEqual(conn.execute(
                 "SELECT COUNT(*) FROM agents WHERE login_windows IN ('new.agent.atomic','new.agent.invalid')"
