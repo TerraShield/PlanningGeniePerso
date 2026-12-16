@@ -488,6 +488,9 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 
 ### Lot P3.2 — assertion d'identité HMAC entre passerelle et FastAPI (implémenté, validation locale en attente)
 
+**Ajustement de composition après la première suite complète :** `create_app()` distingue désormais l'absence de paramètre (composition automatique du fournisseur selon l'environnement) d'un `identity_provider=None` explicitement fourni (aucun fournisseur, notamment pour tester le contrat HTTP 503). Cela conserve l'initialisation HMAC obligatoire de l'instance de production par défaut, sans empêcher les tests d'isoler volontairement l'absence de fournisseur. La suite complète a révélé ce cas ; correction publiée, revalidation locale en attente.
+
+
 - [x] Ajouter `HmacWindowsIdentityProvider` : validation stricte des en-têtes, signature HMAC-SHA256, audience, horodatage (fenêtre 60 s), format nonce et normalisation du login AD.
 - [x] Ajouter un magasin de rejeu SQLite avec consommation atomique et persistance après redémarrage ; initialiser sa table au démarrage de FastAPI.
 - [x] Activer ce fournisseur uniquement en production lorsque le mode de développement local n'est pas actif ; refuser une clé absente, invalide ou inférieure à 32 octets.
