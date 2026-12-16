@@ -494,3 +494,31 @@ La copie exclut `gateway\\config` et ne touche pas aux répertoires `app`, `conf
 
 
 **Inspection P4.3.4/P4.3.5 — installation de test, 16 décembre 2026 :** configuration statique confirmée : Kestrel HTTPS `0.0.0.0:8443`, chemin du certificat `config/gateway.pfx` (certificat volontairement absent), YARP `http://127.0.0.1:8000/`, audience `planninggenie-api`. `AllowedHosts: *` reste à restreindre au DNS prévu avant production. Aucune variable `PLANNINGGENIE_*` n'était définie. Les dossiers `config` et `gateway\config` sont vides. Aucun certificat ni secret n'a été copié ; l'unique résultat du filtre de noms est `Microsoft.Extensions.Configuration.UserSecrets.dll`, DLL du framework et non un secret. Ne pas démarrer la gateway avant configuration d'un certificat de test dédié et des variables requises.
+
+
+### P4.4 — démarrage local et validation E2E de l'authentification, des sessions et du CSRF (16 décembre 2026)
+
+Sur l'installation isolée `D:\PlanningGenie-P4.2-test`, le runtime Python embarqué, FastAPI/Uvicorn et la passerelle .NET autonome ont été démarrés ensemble. Uvicorn écoute uniquement sur `127.0.0.1:8000`; Kestrel HTTPS répond sur le port local 8443 et YARP cible `http://127.0.0.1:8000/`. Les tests ont été exécutés via `https://localhost:8443`, avec le mode d'identité fictive limité au loopback.
+
+**Tests automatisés ciblés :** les groupes AUTH HTTP, contrat authentification/CSRF, signatures HMAC/anti-rejeu et sessions/expiration ont tous terminé avec ExitCode 0.
+
+**Campagne E2E authentification et session — 8/8 réussis :**
+- Connexion et session valides : HTTP 200.
+- Déconnexion sans CSRF : HTTP 403 ; session toujours valide : HTTP 200.
+- Déconnexion avec jeton CSRF erroné : HTTP 403 ; session toujours valide : HTTP 200.
+- Déconnexion avec jeton CSRF valide : HTTP 200 ; réutilisation de la session révoquée : HTTP 401.
+
+**Campagne E2E routes métier et origine — 8/8 réussis :**
+- Connexion : HTTP 200.
+- `POST /api/positions` sans CSRF : HTTP 403.
+- `PATCH /api/agent/settings/colors` sans CSRF : HTTP 403.
+- `DELETE /api/agent/settings/colors/1` sans CSRF : HTTP 403.
+- Origine étrangère avec jeton CSRF valide : HTTP 403.
+- Session conservée après les refus : HTTP 200.
+- Déconnexion valide : HTTP 200 ; session révoquée : HTTP 401.
+
+Les réponses de refus sont produites par le middleware transversal avant les traitements métier ; aucun corps de requête valide accompagné d'un jeton CSRF n'a été envoyé aux routes de mutation métier. Les deux campagnes ont utilisé des cookie jars séparés, conservés localement dans les journaux ; leurs valeurs ne doivent pas être publiées.
+
+**Limites impératives :** cette recette valide le trajet local Kestrel → YARP → FastAPI → SQLite et les contrôles HTTP testés, pas l'authentification Windows réelle. Le certificat PFX de recette est auto-signé, avec SAN `localhost`, EKU client et serveur, chaîne non approuvée par une autorité de confiance et durée courte ; il est exclusivement local et ne doit pas être réutilisé. Le mode d'authentification utilisé est le handler fictif CONTOSO, strictement loopback. Aucun résultat ne qualifie Kerberos/Negotiate, SPN, DNS de production, certificat de production, ACL, compte de service, Windows Server réel ni charge multi-utilisateur.
+
+**Étape suivante :** finaliser les contrôles de certificat (SAN/EKU/validité/chaîne et gestion de mot de passe PFX), restreindre `AllowedHosts` au DNS approuvé, puis préparer la recette AD/SPN et compte de service sur le véritable Windows Server. Ne pas activer la production avec le certificat ou le mode de développement de cette campagne.
