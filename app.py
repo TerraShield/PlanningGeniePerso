@@ -11,6 +11,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from auth.identity_provider import IdentityProvider
+from auth.hmac_identity_provider import (
+    HmacWindowsIdentityProvider,
+    SQLiteAssertionReplayStore,
+)
 from auth.development_identity_provider import DevelopmentIdentityProvider
 from auth.session_service import SessionService
 from auth.dependencies import (
@@ -99,6 +103,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         ensure_agent_color_preferences_table(application.state.db_manager)
+        replay_store = getattr(application.state, "identity_assertion_replay_store", None)
+        if replay_store is not None:
+            replay_store.ensure_schema()
         yield
 
     application = FastAPI(
@@ -117,8 +124,16 @@ def create_app(
         and _is_loopback_hostname(urlsplit(dev_origin or "").hostname)
     )
     application.state.dev_test_login_enabled = dev_test_login_enabled
+    application.state.identity_assertion_replay_store = None
     if identity_provider is None and dev_test_login_enabled:
         identity_provider = DevelopmentIdentityProvider()
+    elif (
+        identity_provider is None
+        and os.environ.get("APP_ENV", "").strip().lower() == "production"
+    ):
+        replay_store = SQLiteAssertionReplayStore(application.state.db_manager)
+        identity_provider = HmacWindowsIdentityProvider.from_environment(replay_store)
+        application.state.identity_assertion_replay_store = replay_store
     application.state.identity_provider = identity_provider
     application.state.session_service_factory = session_service_factory or build_session_service
     application.state.session_resolver = session_resolver_override or WindowsSessionResolver()
