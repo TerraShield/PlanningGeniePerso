@@ -660,10 +660,10 @@ L'audit est statique et ciblé ; il ne prouve pas encore l'absence exhaustive de
 
 - [x] Ajouter une configuration Tailwind CLI 3.4.17 commune avec palettes Marianne par variables CSS.
 - [x] Ajouter une feuille d'entrée Tailwind.
-- [x] Ajouter un script PowerShell de compilation réservé à la machine de préparation, avec vérification de sortie et absence de références réseau externes.
+- [x] Ajouter un script PowerShell de compilation réservé à la machine de préparation, avec vérification de sortie et détection des ressources réseau externes dans `url()`/`@import` (commentaires CSS ignorés).
 - [x] Documenter la sortie attendue html/assets/css/planninggenie.css et le fait que Node/npm ne sera jamais requis sur le serveur.
-- [ ] Exécuter le parseur PowerShell sur le nouveau script.
-- [ ] Compiler le CSS sur le poste de préparation et vérifier la couverture des classes statiques/dynamiques.
+- [x] Exécuter le parseur PowerShell sur le script de compilation.
+- [ ] Recompiler le CSS avec le contrôle corrigé et vérifier la couverture des classes statiques/dynamiques. La première compilation a produit 31 046 caractères, mais le contrôle initial a signalé à tort l'URL de licence MIT présente dans un commentaire.
 - [ ] Lier le CSS local dans les pages puis retirer les scripts CDN Tailwind après validation visuelle et fonctionnelle.
 - [ ] Tester l'application avec accès Internet bloqué.
 
