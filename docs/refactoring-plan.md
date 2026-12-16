@@ -403,6 +403,7 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [x] Confirmer Windows Server membre du domaine AD et port HTTPS interne disponible.
 - [x] Confirmer que Python sera embarqué dans l'environnement applicatif plutôt qu'installé sur les postes.
 - [x] Définir le partage `P:\\PlanningGenie\\index.html` comme lanceur redirigeant vers l'application HTTPS centrale.
+- [x] Ajouter un modèle HTML autonome et un script PowerShell de configuration du lanceur, sans URL d'environnement inventée.
 - [x] Maintenir FastAPI et SQLite ; base active prévue sur disque local NTFS du serveur.
 - [x] Définir un package serveur portable et le démarrage via un mécanisme natif Windows comme cible, sans considérer le packaging comme déjà réalisé.
 - [ ] Confirmer URL HTTPS stable, certificat et format de clé privée, port et DNS/IP auprès de l'informatique.
