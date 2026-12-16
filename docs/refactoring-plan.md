@@ -665,6 +665,7 @@ L'audit est statique et ciblé ; il ne prouve pas encore l'absence exhaustive de
 - [x] Exécuter le parseur PowerShell sur le script de compilation.
 - [x] Recompiler le CSS avec le contrôle corrigé : 31 046 octets, sans ressource externe réelle détectée dans `url()`/`@import` ; le CSS est versionné (commit `7213173`).
 - [x] Lier le CSS local dans les cinq pages et retirer leurs scripts CDN Tailwind ; conserver les palettes distinctes par variables CSS.
+- [x] Revue statique des modules JavaScript et fragments HTML : les classes dynamiques examinées sont présentes sous forme de chaînes littérales dans les sources et couvertes par les motifs de scan Tailwind (`html/**/*.{html,js}`). Vérification ciblée de sélecteurs de navigation, grilles, badges, couleurs et états interactifs dans le CSS compilé.
 - [ ] Vérifier visuellement et fonctionnellement les cinq pages ainsi que les fragments et classes générés dynamiquement.
 - [ ] Tester l'application avec accès Internet bloqué.
 
