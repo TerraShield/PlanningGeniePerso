@@ -394,7 +394,7 @@ def stage_spa_import(conn: sqlite3.Connection, rows: list[dict]) -> list[dict]:
                 period["motif"] = re.sub(re.escape(matching_places[0]), "", row.get("observation", ""), flags=re.I).strip(" \t\r\n-–—,;:")
             key = (agent_id,period["code"],period["start"],period["end"],period["start_half"],period["end_half"])
             if key in seen:
-                raise ValueError(f"Ligne {row['row']} : période dupliquée dans le fichier.")
+                raise ValueError(f"Ligne {row['row']} : période dupliquée dans la sélection de fichiers.")
             seen.add(key)
             period["key"] = key
         staged.append({**row,"id_agent":agent_id,"id_grade":grade_id})
