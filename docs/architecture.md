@@ -80,3 +80,4 @@ Le fournisseur Windows de production n'est pas encore validé en conditions rée
 - Sauvegardes testées et restaurables, distinctes de la base active.
 - Aucun secret, identifiant SMB ou chemin personnel dans le dépôt.
 - Packaging autonome à valider sur une machine Windows propre ; ne pas supposer qu'il est déjà finalisé.
+undefined
