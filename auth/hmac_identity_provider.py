@@ -159,7 +159,7 @@ class HmacWindowsIdentityProvider(IdentityProvider):
         # has been validated. SQLite makes consumption atomic across restarts.
         if not self.replay_store.consume(
             nonce,
-            timestamp + self.max_clock_skew_seconds,
+            timestamp + self.max_clock_skew_seconds + 1,
             now,
         ):
             return None
