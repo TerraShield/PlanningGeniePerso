@@ -434,3 +434,14 @@ Branche dédiée : `architecture/portable-windows-server`.
 - [ ] Qualifier sur chaque version la passerelle Kestrel, Negotiate/Kerberos, les dépendances natives Python, le certificat et le cycle de vie du service.
 
 Le catalogue décrit des cibles de packaging ; il ne certifie pas à lui seul l'environnement. Le script de détection est en lecture seule et ne configure ni Windows, ni AD, ni service, ni pare-feu. Aucun changement de `main`, de base SQLite ou de données n'est inclus.
+
+
+### Lot P2 — runtime Python associé au profil
+
+- [x] Ajouter `-DeploymentProfilePath` à `Build-PortableRuntime.ps1`.
+- [x] Vérifier le schéma, la version Windows Server, l'identifiant du profil, l'architecture x64, la cible .NET autonome et le mode de sélection.
+- [x] Vérifier que Python de préparation et runtime embeddable correspondent à la ligne Python du profil.
+- [x] Écrire `deployment-profile.json` et compléter `runtime-manifest.txt` dans le runtime construit.
+- [x] Conserver la construction générique existante lorsque le paramètre profil n'est pas fourni.
+- [ ] Contrôler la syntaxe PowerShell et exécuter une construction réelle avec le profil simulé 2022 ; vérifier les métadonnées produites.
+- [ ] Tester le rejet d'un profil incompatible (par exemple Python 3.13 face à un profil 3.14) sans remplacer un runtime existant.
