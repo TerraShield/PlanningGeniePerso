@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 if (args.Length != 1)
 {
@@ -35,9 +36,9 @@ Console.WriteLine("Vecteur HMAC commun validé côté C#.");
 return 0;
 
 internal sealed record HmacVector(
-    string KeyBase64,
-    string Audience,
-    string Login,
-    string Timestamp,
-    string Nonce,
-    string ExpectedSignature);
+    [property: JsonPropertyName("key_base64")] string KeyBase64,
+    [property: JsonPropertyName("audience")] string Audience,
+    [property: JsonPropertyName("login")] string Login,
+    [property: JsonPropertyName("timestamp")] string Timestamp,
+    [property: JsonPropertyName("nonce")] string Nonce,
+    [property: JsonPropertyName("expected_signature")] string ExpectedSignature);
