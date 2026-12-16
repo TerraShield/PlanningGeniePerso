@@ -607,3 +607,6 @@ Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni par
 
 
 **Résultat P4.3.2 — intégrité des copies, 16 décembre 2026 :** contrôle SHA-256 local des fichiers copiés vers `D:\PlanningGenie-P4.2-test`. Python : 1 563 fichiers vérifiés, 0 erreur. Gateway : 342 fichiers vérifiés (répertoire `config` exclu), 0 erreur. Total : 1 905 fichiers, aucune absence ni différence d'empreinte. Le runtime copié n'a pas encore été exécuté ; la passerelle n'a pas été démarrée.
+
+
+**Résultat P4.3.3 — test du runtime copié, 16 décembre 2026 :** l'interpréteur exécuté depuis `D:\PlanningGenie-P4.2-test\runtime\python\python.exe` retourne Python 3.14.11 x64 et `sys.prefix` pointe vers ce runtime. Imports FastAPI, Uvicorn, multipart et openpyxl réussis. SSL opérationnel avec OpenSSL 3.5.10 ; SQLite 3.50.4. Le test a été exécuté sans démarrer l'application ni la gateway.
