@@ -68,18 +68,18 @@ export function setupAdminSpa({ adminApiUrl, adminFetch, loadAdminData }) {
       if (input) { input.value = ""; input.click(); }
     });
     input?.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      if (!file) return;
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
       const data = new FormData();
-      data.append("file", file);
+      files.forEach((file) => data.append("file", file, file.name));
       const button = document.getElementById("btn-import-spa");
       button.disabled = true;
       try {
         const response = await adminFetch(adminApiUrl("/api/admin/spa/import"), { method: "POST", body: data });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.detail || `Erreur d'import (${response.status}).`);
+        if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : result.detail?.message || `Erreur d'import (${response.status}).`);
         await loadAdminData();
-        alert(`SPA importé : ${result.agents_processed} agent(s), ${result.positions_created} position(s) créée(s), ${result.positions_updated} mise(s) à jour, ${result.grades_updated} grade(s) mis à jour.`);
+        alert(`SPA importé (${files.length} fichier(s)) : ${result.agents_processed} agent(s), ${result.positions_created} position(s) créée(s), ${result.positions_updated} mise(s) à jour, ${result.grades_updated} grade(s) mis à jour.`);
       } catch (error) { alert(`Import SPA annulé : ${error.message}`); }
       finally { button.disabled = false; }
     });
