@@ -21,6 +21,7 @@ class NotificationScheduleUpdate(BaseModel):
     enabled: bool
     hour: int = Field(ge=0, le=23)
     minute: int = Field(ge=0, le=59)
+    day_of_week: int | None = Field(default=None, ge=0, le=6)
     recipient_agent_ids: list[int]
 
 
