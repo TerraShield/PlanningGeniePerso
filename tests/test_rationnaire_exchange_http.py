@@ -1,4 +1,4 @@
-"""HTTP integration tests for weekly CSV and two-week XLSX rationnaire exchange."""
+"""HTTP integration tests for weekly CSV/XLSX rationnaire exchange."""
 
 import csv
 import io
@@ -243,21 +243,21 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
             response = client.get("/api/admin/rationnaire/export?format=xlsx")
         self.assertEqual(response.status_code, 200, response.text)
         workbook = load_workbook(io.BytesIO(response.content), data_only=False)
-        self.assertEqual(len(workbook.worksheets), 2)
-        self.assertEqual(workbook.worksheets[0].title, f"S{self.week1.isocalendar().week:02d}")
-        for index, worksheet in enumerate(workbook.worksheets):
-            expected_start = self.week1 + timedelta(days=index * 7)
-            self.assertEqual(worksheet["H1"].value, "DGF-CDT G7")
-            self.assertEqual(worksheet["S8"].value, "SR")
-            self.assertIn(expected_start.strftime("%d/%m/%Y"), worksheet["B3"].value)
-            roster_row = next(row for row in range(ROSTER_START, 20) if worksheet.cell(row, 3).value == "DUPONT")
-            self.assertEqual(worksheet.cell(roster_row, 2).value, "CBA")
-            self.assertEqual([worksheet.cell(roster_row, col).value for col in range(4, 18)][:2], [1, 1])
-            self.assertTrue(worksheet["H1"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(worksheet["C2"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(worksheet["B3"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(worksheet["S8"].fill.fgColor.rgb.endswith("FFFF00"))
-            self.assertTrue(str(worksheet["D20"].value).startswith("=SUM(D9:D19)"))
+        self.assertEqual(len(workbook.worksheets), 1)
+        worksheet = workbook.worksheets[0]
+        self.assertEqual(worksheet.title, f"S{self.week1.isocalendar().week:02d}")
+        self.assertEqual(worksheet["H1"].value, "DGF-CDT G7")
+        self.assertEqual(worksheet["S8"].value, "SR")
+        self.assertIn(self.week1.strftime("%d/%m/%Y"), worksheet["B3"].value)
+        self.assertIn((self.week1 + timedelta(days=6)).strftime("%d/%m/%Y"), worksheet["B3"].value)
+        roster_row = next(row for row in range(ROSTER_START, 20) if worksheet.cell(row, 3).value == "DUPONT")
+        self.assertEqual(worksheet.cell(roster_row, 2).value, "CBA")
+        self.assertEqual([worksheet.cell(roster_row, col).value for col in range(4, 18)][:2], [1, 1])
+        self.assertTrue(worksheet["H1"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(worksheet["C2"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(worksheet["B3"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(worksheet["S8"].fill.fgColor.rgb.endswith("FFFF00"))
+        self.assertTrue(str(worksheet["D20"].value).startswith("=SUM(D9:D19)"))
         self.assertNotIn("TARTENSON", {sheet.cell(row, 3).value for sheet in workbook.worksheets for row in range(9, 20)})
 
     def test_manager_export_is_limited_to_its_team(self):
