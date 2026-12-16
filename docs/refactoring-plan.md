@@ -479,7 +479,8 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [x] Appliquer une politique d'autorisation par défaut, avec endpoint de santé explicitement anonyme.
 - [x] Retirer les en-têtes d'identité/assertion fournis par le client et l'en-tête Authorization avant proxy.
 - [x] Documenter restauration, compilation et publication autonome.
-- [ ] Compiler/restaurer avec le SDK .NET 10 sur machine de préparation.
+- [x] Restaurer et compiler avec le SDK .NET 10.0.405 sur machine de préparation, sans avertissement.
+- [x] Publier en autonome `win-x64` dans `deployment/artifacts/gateway/win-x64`, sans avertissement.
 - [ ] Vérifier le handshake Negotiate/Kerberos et la configuration SPN sur domaine.
 - [ ] Implémenter assertion HMAC côté passerelle et vérification anti-rejeu côté FastAPI. Le prototype actuel n'est pas une authentification AD complète pour l'application.
 - [ ] Ajouter tests automatisés et recette multi-postes avant toute qualification.
