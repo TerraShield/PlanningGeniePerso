@@ -240,6 +240,9 @@ if ($null -ne $profile) {
     $selectionModeValue = [string]$profile.selectionMode
 }
 
+$checkArray = [object[]]::new($checks.Count)
+$checks.CopyTo($checkArray)
+
 $report = [pscustomobject]@{
     schemaVersion = 1
     generatedAtUtc = [DateTime]::UtcNow.ToString("o")
@@ -249,7 +252,7 @@ $report = [pscustomobject]@{
     simulation = [bool]$simulationDetected
     productionReady = [bool]$productionReady
     failedRequiredChecks = [int]$failedRequired
-    checks = @($checks)
+    checks = $checkArray
 }
 
 if ($OutputPath) {
