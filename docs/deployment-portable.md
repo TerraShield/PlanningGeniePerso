@@ -485,3 +485,6 @@ La copie exclut `gateway\\config` et ne touche pas aux répertoires `app`, `conf
 
 
 **Validation locale P4.3.1 — 16 décembre 2026 :** le script de copie a été exécuté avec `-Apply` sur l'arborescence isolée `D:\\PlanningGenie-P4.2-test`. Il a copié les 1 563 fichiers runtime Python et les 342 fichiers gateway prévus. L'utilisateur a confirmé que les exécutables et `appsettings.json` sont présents, que `gateway\\config` reste vide et que le fichier témoin de données conserve son contenu. Le script n'a pas copié les certificats, secrets ni données persistantes. La validation de hash de tous les fichiers et le démarrage des composants copiés restent des étapes distinctes.
+
+
+**P4.3.2 — contrôle d'intégrité réussi, 16 décembre 2026 :** comparaison SHA-256 source/cible sur l'installation de test `D:\PlanningGenie-P4.2-test`. Les 1 563 fichiers Python et les 342 fichiers gateway (hors `config`) sont présents et identiques : 1 905 vérifications, 0 erreur. Étape suivante : tester l'interpréteur Python depuis le runtime copié. Aucun démarrage de gateway à ce stade.
