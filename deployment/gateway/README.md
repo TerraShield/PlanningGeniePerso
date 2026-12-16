@@ -13,11 +13,11 @@ Prototype ASP.NET Core/Kestrel + Windows Negotiate + YARP.
 From the repository root:
 
 ```powershell
-dotnet restore .\\deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj
+dotnet restore .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj
 
-dotnet build .\\deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj -c Release --no-restore
+dotnet build .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release --no-restore
 
-dotnet publish .\\deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\\deployment\\artifacts\\gateway\\win-x64
+dotnet publish .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\deployment\artifacts\gateway\win-x64
 ```
 
 The .NET runtime is included in the publish output; the .NET SDK is required only on the preparation machine.
@@ -38,8 +38,8 @@ Generate a key on a trusted preparation machine without printing it to a transcr
 $keyBytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try { $rng.GetBytes($keyBytes) } finally { $rng.Dispose() }
-$identityKey = [Convert]::ToBase64String($keyBytes)
-Set-Clipboard -Value $identityKey
+$env:PLANNINGGENIE_IDENTITY_HMAC_KEY = [Convert]::ToBase64String($keyBytes)
+[Array]::Clear($keyBytes, 0, $keyBytes.Length)
 Remove-Variable keyBytes, rng
 ```
 
