@@ -681,3 +681,15 @@ Le pipeline et la feuille CSS sont publiés. Les cinq pages identifiées ne char
 - [ ] Test d'isolement réseau complet du backend (incluant UDP/DNS) sans privilèges administrateur, ou validation par l'administrateur du serveur de la politique sortante en production.
 
 Ces contrôles de recette ont été réalisés sans élévation de privilèges et sans modifier le pare-feu. Ils constituent des indices concordants, pas une certification complète d'absence de trafic externe. Le relais SMTP devra être interne et approuvé, ou les notifications devront rester désactivées.
+
+
+#### Audit statique étendu des communications (17 décembre 2026)
+
+- [x] Inspection ciblée des modules Python applicatifs, de la passerelle C#/.NET, des scripts de déploiement et des ressources HTML/JavaScript/CSS à la révision `6cc051a59f9d662d2857b14948b86d7d1eaeb897`.
+- [x] Aucun appel HTTP externe, WebSocket externe, script CDN ou ressource CSS distante active identifié dans les fichiers frontend examinés ; l'URL documentaire du commentaire de licence Tailwind n'est pas chargée.
+- [x] Aucun client HTTP sortant générique identifié dans les modules backend examinés. Le seul transport réseau sortant applicatif identifié est SMTP (`smtplib`), à laisser désactivé tant qu'un relais interne approuvé n'est pas fourni.
+- [x] Rappel de l'exception d'infrastructure : Negotiate/SSPI et DNS/AD peuvent communiquer avec les contrôleurs de domaine internes.
+- [ ] Examiner localement les journaux DNS accessibles sans élévation et les endpoints UDP pendant la recette.
+- [ ] Qualifier les dépendances transitives et valider la politique sortante finale sur le serveur cible.
+
+Cet audit statique n'est pas une preuve d'absence exhaustive de trafic. Les vérifications locales DNS/UDP ne doivent pas nécessiter de privilèges administrateur ; si les journaux ne sont pas activés ou accessibles, documenter cette limite plutôt que demander une élévation pour la recette.
