@@ -597,3 +597,12 @@ Inspection complémentaire de la révision `6cc051a59f9d662d2857b14948b86d7d1eae
 - Les scripts d'audit/configuration peuvent effectuer une résolution DNS du nom de serveur ; cette vérification est une opération d'administration/qualification et non une dépendance d'exécution Internet.
 
 **Limites :** cet audit est statique sur les sources du commit indiqué et ne couvre pas toutes les dépendances binaires transitives ni les comportements de Windows/SSPI. La capture TCP précédente n'a détecté aucune destination publique pendant 60 secondes, mais ne couvre pas UDP/DNS ni les tentatives très brèves. Une vérification locale des journaux DNS disponibles et des endpoints UDP est donc la prochaine étape sans élévation de privilèges. Aucune règle pare-feu, donnée ou configuration d'exécution n'a été modifiée.
+
+
+### Verrouillage des dépendances Python de production — 17 décembre 2026
+
+Le fichier `requirements.txt` est désormais épinglé à des versions exactes issues du runtime Python 3.14.11 x64 qualifié localement. La dépendance `uvicorn[standard]` a été remplacée par `uvicorn` sans extras : l'application ne déclare pas de routes WebSocket et le démarrage de production ne doit pas utiliser `--reload`. Les composants facultatifs `watchfiles`, `websockets`, `httptools`, `python-dotenv` et `PyYAML` ne sont donc plus demandés par le manifeste de production. Les outils de test restent dans `requirements-dev.txt`.
+
+**Validation encore requise sur le poste de préparation :** reconstruire un runtime dans un nouveau répertoire d'artefacts (ne pas remplacer le runtime déjà qualifié), vérifier le manifeste et les imports, puis exécuter la suite complète de tests et une recette HTTP/HTTPS. Ne pas lancer `Build-PortableRuntime.ps1 -Force` sur un répertoire contenant un runtime ou des données à préserver.
+
+**Blocage d'exploitation à résoudre avant de déclarer la portabilité terminée :** `Start-PlanningGenie.ps1` est encore le prototype historique Uvicorn HTTPS direct. Il ne doit pas être utilisé en production. Le script cible devra orchestrer Uvicorn HTTP sur loopback et la passerelle Kestrel HTTPS, injecter les secrets par un mécanisme protégé propre au compte de service, gérer proprement les deux processus et leurs journaux, et être testé avec un compte non administrateur. La tâche de démarrage automatique et les droits d'installation initiale resteront une opération ponctuelle de préparation/administration.
