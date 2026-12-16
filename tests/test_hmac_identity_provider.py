@@ -1,6 +1,7 @@
 """Security tests for signed identity assertions received from the gateway."""
 
 import hashlib
+import json
 import hmac
 import time
 import unittest
@@ -63,6 +64,27 @@ class HmacIdentityProviderTests(unittest.TestCase):
 
     def _request(self, headers):
         return Request({"type": "http", "headers": headers})
+
+    def test_shared_cross_language_vector_matches_expected_signature(self):
+        vector_path = (
+            Path(__file__).resolve().parent
+            / "fixtures"
+            / "hmac"
+            / "identity-vector.json"
+        )
+        vector = json.loads(vector_path.read_text(encoding="utf-8"))
+        key = __import__("base64").b64decode(vector["key_base64"], validate=True)
+        payload = "\\n".join(
+            (
+                PROTOCOL_VERSION,
+                vector["audience"],
+                vector["login"],
+                vector["timestamp"],
+                vector["nonce"],
+            )
+        ).encode("utf-8")
+        actual = hmac.new(key, payload, hashlib.sha256).hexdigest()
+        self.assertEqual(actual, vector["expected_signature"])
 
     def test_valid_assertion_returns_normalized_windows_login(self):
         login = self.provider.get_authenticated_login(
