@@ -445,3 +445,27 @@ Le catalogue décrit des cibles de packaging ; il ne certifie pas à lui seul l'
 - [x] Conserver la construction générique existante lorsque le paramètre profil n'est pas fourni.
 - [ ] Contrôler la syntaxe PowerShell et exécuter une construction réelle avec le profil simulé 2022 ; vérifier les métadonnées produites.
 - [ ] Tester le rejet d'un profil incompatible (par exemple Python 3.13 face à un profil 3.14) sans remplacer un runtime existant.
+
+
+### Chantier portable Windows Server — lot P2 validé
+
+- [x] Contrôle syntaxique PowerShell de `Get-PlanningGenieDeploymentProfile.ps1` et `Build-PortableRuntime.ps1`.
+- [x] Génération du profil simulé Windows Server 2022 depuis Windows 11.
+- [x] Construction du runtime Python 3.14.11 x64 associé au profil `windows-server-2022-x64`.
+- [x] Vérification du manifeste, du profil embarqué et de l'inventaire des dépendances.
+- [x] Test d'autonomie avec PATH système minimal, sans PYTHONHOME/PYTHONPATH : imports FastAPI/Uvicorn/multipart/openpyxl et lancement de la commande Uvicorn réussis.
+- [ ] Qualification sur un véritable Windows Server 2022 ; le profil simulé ne constitue pas une preuve de compatibilité OS.
+
+### Lot P3 — passerelle Windows / Active Directory (à réaliser)
+
+1. [ ] Créer une passerelle ASP.NET Core/Kestrel publiée en autonome x64, avec authentification Negotiate et YARP.
+2. [ ] Terminer HTTPS sur Kestrel ; faire écouter Uvicorn uniquement sur `127.0.0.1` en HTTP.
+3. [ ] Supprimer systématiquement les en-têtes d'identité reçus du client et générer côté passerelle un assertion HMAC signé à partir de l'identité authentifiée.
+4. [ ] Ajouter dans FastAPI un `IdentityProvider` qui vérifie la signature, l'horodatage, la destination et la protection anti-rejeu avant de retourner le login.
+5. [ ] Garder le fournisseur de test uniquement en développement ; refuser tout mode de repli basé sur `USERNAME` ou `getpass` en production.
+6. [ ] Ajouter des tests de signature invalide, assertion expiré, rejeu, absence d'identité et en-têtes falsifiés ; conserver les tests de session/CSRF existants.
+7. [ ] Ajouter les scripts de publication autonome et de démarrage/arrêt/supervision adaptés à la passerelle ; ne pas réutiliser le script historique Uvicorn HTTPS direct comme cible.
+8. [ ] Compiler et tester la passerelle sur la machine de préparation, puis qualifier Kerberos/SPN, NTLM selon politique IT, certificat et navigateur sur chaque Windows Server cible.
+9. [ ] Ne déclarer aucun profil qualifié avant validation réelle sur l'OS et le domaine cibles.
+
+Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible depuis le réseau ; Kestrel point d'entrée direct pour préserver les connexions Negotiate ; aucun changement de schéma SQLite dans ce lot sans nécessité démontrée.
