@@ -1,4 +1,4 @@
-"""HTTP integration tests for the two-week rationnaire file exchange."""
+"""HTTP integration tests for weekly CSV and two-week XLSX rationnaire exchange."""
 
 import csv
 import io
