@@ -693,3 +693,17 @@ Ces contrôles de recette ont été réalisés sans élévation de privilèges e
 - [ ] Qualifier les dépendances transitives et valider la politique sortante finale sur le serveur cible.
 
 Cet audit statique n'est pas une preuve d'absence exhaustive de trafic. Les vérifications locales DNS/UDP ne doivent pas nécessiter de privilèges administrateur ; si les journaux ne sont pas activés ou accessibles, documenter cette limite plutôt que demander une élévation pour la recette.
+
+
+### Portabilité — verrouillage des dépendances et démarrage cible (17 décembre 2026)
+
+- [x] Épingler à des versions exactes les dépendances Python de production dans `requirements.txt`, à partir du runtime Python 3.14.11 x64 qualifié.
+- [x] Retirer les extras Uvicorn `standard` du runtime de production : aucun endpoint WebSocket applicatif n'a été identifié et le rechargement automatique est réservé au développement.
+- [ ] Reconstruire un runtime dans un nouveau dossier d'artefacts sans écraser le runtime de test existant ; contrôler le manifeste et les imports.
+- [ ] Exécuter la suite complète des tests et la recette fonctionnelle avec ce runtime réduit.
+- [ ] Remplacer le prototype historique `Start-PlanningGenie.ps1` (Uvicorn HTTPS direct) par un orchestrateur de production : FastAPI/Uvicorn HTTP loopback + Kestrel HTTPS/YARP, contrôle de santé, arrêt propre et journaux distincts.
+- [ ] Définir le chargement DPAPI des secrets sous l'identité du compte de service, sans secret en argument, dans `appsettings.json`, dans le dépôt ou dans une variable machine lisible par tous.
+- [ ] Valider l'exécution quotidienne des deux composants sous un compte non administrateur ; séparer clairement cette exploitation de l'installation initiale (certificat, ACL, pare-feu, tâche/service Windows).
+- [ ] Valider le cycle de vie au redémarrage du serveur, la sauvegarde/restauration SQLite, la mise à jour et le retour arrière.
+
+**État :** le verrouillage des dépendances est publié, mais la portabilité opérationnelle n'est pas déclarée terminée tant que le runtime réduit, l'orchestrateur Kestrel/Uvicorn et son cycle de vie n'ont pas été testés localement puis sur le Windows Server cible. Le script de démarrage actuel reste explicitement un prototype historique.
