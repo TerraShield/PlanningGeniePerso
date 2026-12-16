@@ -80,7 +80,7 @@ Il reste à réaliser un POC sur l'environnement Windows cible, à définir le c
 - Consultation et traitement des demandes : validation, refus, modification et suppression selon les droits.
 - Transfert de positions et opérations groupées.
 - Gestion des suppléances, avec droits de validation et de planning séparés, contrôle des chevauchements et historique.
-- Effectif rationnaire de la semaine S+1, du lundi au vendredi, avec les règles métier décrites dans le code et les tests.
+- Effectif rationnaire de la semaine S+1, du lundi au vendredi, avec les règles métier décrites dans le code et les tests. Le CSV rationnaire couvre une semaine (semaine suivante), tandis que le classeur XLSX conserve deux semaines.
 
 ### Admin
 
