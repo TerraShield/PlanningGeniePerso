@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Yarp.ReverseProxy.Transforms;
 
@@ -110,18 +108,12 @@ builder.Services
                 .ToUnixTimeSeconds()
                 .ToString(CultureInfo.InvariantCulture);
             var nonce = Guid.NewGuid().ToString("N").ToLowerInvariant();
-            var signedPayload = string.Join(
-                "\n",
-                ProtocolVersion,
+            var signature = HmacIdentityProtocol.CreateSignature(
+                identityKey,
                 identityAudience,
                 login,
                 timestamp,
                 nonce);
-            var signature = Convert.ToHexString(
-                HMACSHA256.HashData(
-                    identityKey,
-                    Encoding.UTF8.GetBytes(signedPayload)))
-                .ToLowerInvariant();
 
             headers.TryAddWithoutValidation(IdentityHeader, login);
             headers.TryAddWithoutValidation(TimestampHeader, timestamp);
