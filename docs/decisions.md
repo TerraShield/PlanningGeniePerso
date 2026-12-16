@@ -143,6 +143,16 @@ La branche de référence est désormais `main`. Les informations opérationnell
 - **Hébergement :** Windows Server membre du domaine AD ; HTTPS accessible sur le réseau interne ; IIS non prévu à ce stade. Le backend sera exécuté sous un compte de service et démarré par un mécanisme natif Windows.
 - **Stockage :** SQLite sur disque local NTFS. Le mode journal actuel DELETE et les paramètres actuels restent inchangés jusqu'à qualification.
 - **Concurrence :** un worker initial ; charge de plus de 50 utilisateurs à mesurer. La validation de capacité n'est pas acquise par la seule présence de SQLite.
-- **Authentification :** le fournisseur Windows actuel basé sur l'identité du processus n'est pas adapté au serveur central. Un mécanisme Negotiate/Kerberos de confiance reste à prototyper via `IdentityProvider`.
+- **Authentification :** le fournisseur Windows actuel basé sur l'identité du processus n'est pas adapté au serveur central. La cible est une passerelle ASP.NET Core/Kestrel avec Negotiate/Kerberos et assertion signé vérifié par FastAPI via `IdentityProvider`.
 - **Détails, arborescence cible, critères d'acceptation et questions IT :** [deployment-portable.md](deployment-portable.md).
 - **Non décidé :** URL HTTPS finale, DNS/IP, port, format du certificat, stratégie de sauvegarde, runtime Python exact et mécanisme de surveillance/redémarrage.
+
+
+### Profils de déploiement Windows Server — 16 décembre 2026
+
+- [x] Ajouter un catalogue de profils x64 pour Windows Server 2016, 2019, 2022 et 2025.
+- [x] Ajouter `deployment/scripts/Get-PlanningGenieDeploymentProfile.ps1` : détection du build Windows Server, refus des systèmes clients / versions inconnues / architectures non x64, sortie objet et export JSON facultatif.
+- [x] Ajouter `-TargetVersion` pour simuler un profil pendant les tests sur une machine de préparation ; ce paramètre ne doit pas être utilisé pour contourner la détection sur le serveur de production.
+- **Socle initial commun :** Python 3.14, .NET 10 (`net10.0`), publication autonome `win-x64`. Chaque version Windows possède son identifiant de profil, même si les paramètres de runtime sont identiques au démarrage.
+- **Qualification en attente :** le profil sélectionné ne prouve pas la compatibilité des dépendances natives, du navigateur, de Negotiate/Kerberos, du SPN ou du certificat. Une recette sur le Windows Server cible reste obligatoire.
+- Le script de détection ne modifie ni le système, ni le registre, ni les services, ni le pare-feu. Il ne lance pas encore l'application.
