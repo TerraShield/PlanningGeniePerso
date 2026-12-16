@@ -81,7 +81,7 @@ Aucune modification de contrat ou correction métier opportuniste dans un commit
 | Régression | Suite complète `python -m unittest discover -s tests -v` |
 | Manuel | Recette ciblée si l'interface ou le parcours utilisateur change |
 
-Référence actuelle confirmée par l'utilisateur : **103 tests OK** après les extractions Agent, Manager et Admin déjà validées. Chaque nouveau lot reste soumis à une nouvelle exécution locale de la suite complète.
+Référence historique des lots d'extraction : 103 tests OK. La suite a depuis progressé ; dernier résultat communiqué par l'utilisateur le 16 décembre 2026 : **164 tests OK**. Chaque nouveau lot reste soumis à une nouvelle exécution locale de la suite complète.
 
 ### F. Dimension Git / livraison
 
@@ -137,7 +137,7 @@ Ordre strict :
 
 ### Lot 5 – Frontend
 
-**État au 15 décembre 2026 :** lots 5.1 à 5.9 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit, lieux, chargement des données, import CSV, bootstrap) extraits ; initialisateurs Admin raccordés et revue statique effectuée. L'audit Agent/Manager confirme les modules dédiés déjà en place, les parcours de suppléance et planning distincts, et cache-busting actualisé pour le retour M4. Recette navigateur M4 à faire. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
+**État au 15 décembre 2026 :** lots 5.1 à 5.9 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit, lieux, chargement des données, import CSV, bootstrap) extraits ; initialisateurs Admin raccordés et revue statique effectuée. L'audit Agent/Manager confirme les modules dédiés déjà en place, les parcours de suppléance et planning distincts, et cache-busting actualisé pour le retour M4. Recette navigateur M4 confirmée par l'utilisateur. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
 1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
 2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
 3. [x] Extraire préférences/navigation dans `html/admin/js/admin-preferences.js`, avec injection explicite de l'état et des helpers UI.
@@ -372,4 +372,15 @@ La configuration opérationnelle et les étapes de recette sont décrites dans `
 
 La configuration des destinataires et horaires est conservée en JSON dans `parametres_application` ; les essais et changements d'Admin sont écrits dans l'audit. Le compte destinataire est validé comme actif et doté d'une adresse lors de l'enregistrement, puis son e-mail courant est relu à chaque envoi.
 
-**Validation locale du lot notifications (16 décembre 2026) :** `python -m unittest discover -s tests -q` — 163 tests OK, dont 10 tests notification/API Admin. Contrôle `node --check` de `admin-notifications.js` et `admin-app.js`, analyse syntaxique du script PowerShell et `git diff --check` OK. Le test SMTP réel, l'enregistrement de la tâche serveur et la recette visuelle Admin restent à faire après réception des paramètres IT.
+**Validation du lot notifications et échanges (16 décembre 2026) :** suite complète communiquée par l'utilisateur — `python -m unittest discover -s tests -v` : **164 tests OK**. Contrôles de syntaxe JavaScript et PowerShell confirmés OK par l'utilisateur. Recettes navigateur des parcours d'import/export et de l'interface de notifications confirmées OK par l'utilisateur. Le test SMTP réel et l'enregistrement de la tâche sur le serveur cible restent à faire après réception des paramètres IT.
+
+
+### Clôture de la branche `feature/local-work-review` — 16 décembre 2026
+
+- [x] Correction du répertoire de travail de la tâche Windows planifiée afin de permettre l'import du module `jobs` quel que soit le répertoire de démarrage du Planificateur de tâches.
+- [x] Restriction de l'import rationnaire aux deux semaines exactes commençant le lundi suivant ; ajout d'un test HTTP de rejet des périodes non conformes.
+- [x] Incrément du cache-busting de `manager-views.js` (`v=6`).
+- [x] Suite complète communiquée par l'utilisateur : 164 tests OK.
+- [x] Contrôles de syntaxe JavaScript et PowerShell confirmés OK.
+- [x] Recettes navigateur des fonctionnalités d'import/export et de configuration des notifications confirmées OK.
+- [ ] Livraison SMTP réelle et enregistrement de la tâche sur le serveur de production, en attente des paramètres et validations de l'équipe informatique.
