@@ -1,6 +1,6 @@
 # Décisions et état d'architecture — PlanningGenie
 
-Dernière mise à jour : 15 décembre 2026  
+Dernière mise à jour : 16 décembre 2026  
 Branche de référence : `main`
 
 Ce document distingue les décisions déjà matérialisées dans le code, les choix d'exploitation retenus comme cible et les points qui restent à valider avant la mise en production.
@@ -80,7 +80,7 @@ Il reste à réaliser un POC sur l'environnement Windows cible, à définir le c
 - Consultation et traitement des demandes : validation, refus, modification et suppression selon les droits.
 - Transfert de positions et opérations groupées.
 - Gestion des suppléances, avec droits de validation et de planning séparés, contrôle des chevauchements et historique.
-- Effectif rationnaire de la semaine S+1, du lundi au vendredi, avec les règles métier décrites dans le code et les tests. Le CSV rationnaire couvre une semaine (semaine suivante), tandis que le classeur XLSX conserve deux semaines.
+- Effectif rationnaire de la semaine S+1, du lundi au vendredi, avec les règles métier décrites dans le code et les tests.
 
 ### Admin
 
@@ -88,9 +88,9 @@ Il reste à réaliser un POC sur l'environnement Windows cible, à définir le c
 - Gestion des lieux autorisés.
 - Mise à jour des rôles et permissions.
 - Forçage encadré de positions.
-- Import/export CSV des agents avec contrôles de format et application transactionnelle.
-- Import/export SPA en CSV et XLSX, avec correspondance configurable des catégories de grade.
-- Import/export du rationnaire en CSV et XLSX, avec import atomique et périmètres Admin/Manager.
+- Import/export CSV des agents avec contrôles de format et application transactionnelle ; l'import Admin accepte plusieurs fichiers en une opération atomique.
+- Import/export SPA en CSV et XLSX, avec correspondance configurable des catégories de grade et import Admin multi-fichiers atomique.
+- Import/export du rationnaire en CSV et XLSX, avec import atomique et périmètres Admin/Manager ; l'import Admin accepte plusieurs fichiers en une opération atomique. Le CSV couvre une semaine (semaine suivante), tandis que le classeur XLSX conserve deux semaines.
 - Configuration Admin des notifications e-mail, des destinataires et des horaires ; envoi SMTP et tâche Windows planifiée à configurer sur le serveur cible.
 
 Le périmètre exact des routes et de l'interface doit être vérifié dans le code courant avant toute extension. Les fonctionnalités non terminées ou seulement esquissées dans une ancienne branche ne sont pas considérées comme disponibles.
