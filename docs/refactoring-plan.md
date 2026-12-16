@@ -545,9 +545,14 @@ Le test de bout en bout local a confirmé que le cookie de session était bien t
 - [x] Confirmer que le cookie de session correspond à une session non révoquée et non expirée dans la base SQLite de test.
 - [x] Modifier la passerelle pour exiger un principal Windows authentifié uniquement sur `POST /api/auth/login`.
 - [x] Autoriser le passage des autres requêtes proxy vers FastAPI, qui conserve l'autorité sur les cookies de session, les rôles et les permissions.
-- [ ] Republier la passerelle .NET et vérifier le retour HTTP 200 de `GET /api/auth/session` avec le cookie valide.
-- [ ] Vérifier qu'une requête sans cookie et une requête avec cookie falsifié restent refusées par FastAPI (HTTP 401).
-- [ ] Vérifier que `POST /api/auth/login` sans identité Windows reste refusé par la passerelle (HTTP 401).
-- [ ] Rejouer les tests ciblés puis la suite complète ; consigner les résultats communiqués par l'utilisateur.
+- [x] Republier la passerelle .NET P3.4 en autonome `win-x64` : compilation/publication réussie sans avertissement ni erreur ; certificat de test copié depuis P3.3.1 dans le dossier de publication P3.4 (hors dépôt).
+- [x] Démarrer Kestrel en HTTPS sur 8443 et vérifier `GET /api/auth/session` avec un cookie valide : **HTTP 200**, `authenticated=true`, profil agent et permissions restitués.
+- [x] Vérifier une requête sans cookie : **HTTP 401**, `Session applicative absente.`
+- [x] Vérifier un cookie falsifié : **HTTP 401**, `Session applicative invalide ou expirée.`
+- [x] Vérifier `POST /api/auth/login` sans identité Windows : **HTTP 401` renvoyé par Kestrel.
+- [ ] Rejouer les tests ciblés puis la suite complète après stabilisation du lot ; consigner les résultats communiqués par l'utilisateur.
+- [ ] Répéter ces contrôles avec Windows Negotiate réel sur le domaine et le serveur cible.
+
+**Résultat du test de bout en bout local du 16 décembre 2026 :** Kestrel → YARP → FastAPI → SQLite valide correctement la session applicative. Le cookie valide est transmis au backend et le profil agent est retourné. L'absence de cookie et le cookie falsifié sont refusés par FastAPI ; un login sans principal Windows est refusé par Kestrel. La simulation CONTOSO ne remplace pas la qualification Negotiate/Kerberos, SPN, compte de service et navigateur sur un vrai domaine.
 
 Cette correction ne désactive pas l'authentification Windows au login et ne modifie ni le format des cookies, ni le schéma SQLite, ni les règles de session FastAPI.
