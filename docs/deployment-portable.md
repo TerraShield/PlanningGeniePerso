@@ -611,3 +611,12 @@ Le fichier `requirements.txt` est désormais épinglé à des versions exactes i
 ### Isolation du runtime Python embeddable — 17 décembre 2026
 
 La première reconstruction avec les 17 versions épinglées a révélé que import site dans python314._pth ajoutait le répertoire utilisateur %APPDATA%\\Python\\PythonXY\\site-packages au sys.path. Le runtime chargeait donc les versions locales épinglées, mais exposait aussi les anciens paquets du profil Windows (dont watchfiles, websockets et httptools). Le script Build-PortableRuntime.ps1 a été corrigé : il ajoute explicitement Lib\\site-packages au _pth sans importer site, et vérifie que le site utilisateur n'est pas dans sys.path. Les fichiers du runtime déjà construit ne sont pas modifiés ; reconstruire dans un nouveau dossier après récupération du correctif.
+
+
+### Suite complète de tests avec dépendances verrouillées — 17 décembre 2026
+
+La suite a été exécutée dans un worktree Git détaché et un répertoire de dépendances temporaires, sans utiliser ni modifier le dossier de travail courant, ses fichiers non suivis ou sa fixture SQLite locale. Les dépendances applicatives correspondent aux 17 versions épinglées de `requirements.txt` ; `httpx==0.28.1` a été ajouté uniquement à l'environnement temporaire de test.
+
+**Résultat : 185 tests exécutés, 185 réussis, 0 échec, 0 erreur, en 20,897 secondes (code retour 0).** La première tentative avait échoué à l'import de 13 modules car le mode `APP_ENV=test` n'autorise pas HTTP ; la relance a utilisé explicitement `APP_ENV=development`, `APP_ALLOW_LOCAL_HTTP=true`, `APP_PUBLIC_ORIGIN=http://localhost:8001`, le test login désactivé et un `APP_DB_PATH` temporaire. Aucun test SMTP réel n'a été déclenché ; les transports SMTP sont simulés par les tests.
+
+**Limite :** cette suite a utilisé l'interpréteur système Python 3.14.2 avec les paquets exacts dans un répertoire temporaire, et non le Python embeddable 3.14.11. Le runtime portable embeddable a été vérifié séparément (versions verrouillées et exclusion du site utilisateur). Il reste à exécuter la suite depuis ce runtime portable, puis à construire et tester l'orchestrateur de production Kestrel HTTPS + Uvicorn HTTP loopback. Cette validation ne qualifie pas encore un vrai Windows Server, Kerberos/SPN, certificat de production, ACL ou service Windows.
