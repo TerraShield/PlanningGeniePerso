@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Ouverture de PlanningGénie</title>
+  <style>
+    :root { color-scheme: light dark; font-family: "Segoe UI", sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    main { max-width: 34rem; margin: 2rem; padding: 2rem; border: 1px solid #8886; border-radius: 12px; }
+    p { line-height: 1.5; }
+    a { overflow-wrap: anywhere; }
+    #error { color: #b42318; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>PlanningGénie</h1>
+    <p id="status">Ouverture de l'application sécurisée…</p>
+    <p id="error" hidden>Le lanceur n'a pas encore été configuré par l'administrateur.</p>
+    <p><a id="manual-link" hidden>Ouvrir PlanningGénie</a></p>
+  </main>
+  <script>
+    "use strict";
+
+    // Cette valeur est remplacée par Configure-PlanningGenieLauncher.ps1.
+    // Ne pas utiliser d'appel fetch depuis cette page file://.
+    const APPLICATION_URL = __PLANNINGGENIE_URL_JSON__;
+
+    const status = document.getElementById("status");
+    const error = document.getElementById("error");
+    const link = document.getElementById("manual-link");
+
+    try {
+      const target = new URL(APPLICATION_URL);
+      if (target.protocol !== "https:" || target.username || target.password ||
+          target.search || target.hash || target.pathname !== "/") {
+        throw new Error("URL HTTPS de base invalide.");
+      }
+
+      status.textContent = "Redirection vers PlanningGénie…";
+      link.href = target.href;
+      link.hidden = false;
+      window.location.replace(target.href);
+    } catch (exception) {
+      status.textContent = "Configuration requise.";
+      error.hidden = false;
+      console.error("Configuration du lanceur PlanningGénie invalide.", exception);
+    }
+  </script>
+</body>
+</html>
