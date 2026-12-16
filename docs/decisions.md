@@ -167,3 +167,7 @@ Le runtime Python 3.14.11 x64 construit avec le profil simulé Windows Server 20
 La cible reste ASP.NET Core/Kestrel en point d'entrée HTTPS, authentification Windows Negotiate et reverse proxy YARP vers FastAPI lié à `127.0.0.1`. La passerelle supprimera les en-têtes d'identité clients et transmettra une assertion HMAC à durée de vie courte ; FastAPI vérifiera signature, destination, horodatage et anti-rejeu via un `IdentityProvider` dédié. Le secret partagé sera fourni par configuration protégée hors dépôt. Aucun login ne sera inféré du compte de service et aucun header libre ne sera accepté.
 
 La publication .NET sera autonome `win-x64` : le runtime .NET sera inclus au package, mais le SDK sera requis sur la machine de préparation. La compatibilité de chaque version Windows Server et le comportement Kerberos/SPN restent à tester sur les serveurs cibles.
+
+### Résultat P3.4 — session applicative derrière la passerelle
+
+Le test local de bout en bout confirme que Kestrel/YARP transmet le cookie de session à FastAPI après le login initial : cookie valide = HTTP 200 et profil agent ; absence de cookie et cookie falsifié = HTTP 401 côté FastAPI ; login sans identité Windows = HTTP 401 côté Kestrel. L'authentification Windows est donc requise à l'établissement de la session, tandis que FastAPI reste l'autorité pour les sessions, rôles et permissions des appels suivants. Cette validation utilise le mode d'identité fictive en loopback et ne remplace pas la recette Negotiate/Kerberos sur le domaine et le Windows Server réels.
