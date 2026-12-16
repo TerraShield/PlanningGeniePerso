@@ -613,3 +613,16 @@ Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni par
 
 
 **P4.3.4/P4.3.5 — inspection statique de la gateway copiée, 16 décembre 2026 :** `appsettings.json` confirme Kestrel HTTPS sur `0.0.0.0:8443`, certificat attendu sous `config/gateway.pfx`, YARP vers `http://127.0.0.1:8000/` et audience `planninggenie-api`. Le dossier `gateway\config` est vide, comme prévu par l'exclusion de copie. `AllowedHosts` vaut `*` et devra être restreint au DNS approuvé avant production. Aucun environnement `PLANNINGGENIE_*` n'était défini dans la session PowerShell. Le scan de fichiers sensibles n'a trouvé aucun certificat ou fichier de secret ; la seule correspondance est `Microsoft.Extensions.Configuration.UserSecrets.dll`, bibliothèque .NET normale. Le répertoire `config` de l'installation est également vide. Gateway non démarrée.
+
+
+## Mise à jour du 16 décembre 2026 — validation locale P4.4 et sécurité HTTP
+
+- [x] Démarrer ensemble le runtime Python portable, FastAPI/Uvicorn sur loopback et la passerelle .NET autonome en HTTPS sur l'installation isolée.
+- [x] Exécuter les groupes AUTH HTTP, contrat authentification/CSRF, signatures HMAC/anti-rejeu et sessions/expiration : quatre groupes terminés avec ExitCode 0.
+- [x] Recette E2E session/CSRF : connexion 200, session 200, refus logout sans CSRF 403, session maintenue 200, refus avec faux CSRF 403, session maintenue 200, logout valide 200, session révoquée 401 (8 contrôles).
+- [x] Recette E2E routes métier : création position sans CSRF 403, modification couleur sans CSRF 403, suppression couleur sans CSRF 403, origine étrangère avec CSRF valide 403, session maintenue 200, logout 200, session révoquée 401, en plus de la connexion 200 (8 contrôles).
+- [ ] Qualifier l'authentification Windows Negotiate/Kerberos sur un serveur membre du domaine et des postes clients réels.
+- [ ] Obtenir et valider le certificat de production (SAN DNS, EKU serveur, validité, chaîne approuvée), puis définir la protection de la clé privée et du PFX.
+- [ ] Restreindre `AllowedHosts` au DNS réel ; valider DNS, SPN, compte de service, ACL NTFS, pare-feu, sauvegarde/restauration, supervision et charge.
+
+Ces tests ont été exécutés sur Windows 11 avec profil Windows Server 2022 simulé, certificat auto-signé localhost et identité fictive strictement loopback. Ils ne constituent pas une qualification de production ni une validation Kerberos/SPN. Le certificat et les secrets de test sont temporaires et ne doivent pas être réutilisés.
