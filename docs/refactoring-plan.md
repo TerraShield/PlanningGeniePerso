@@ -509,3 +509,26 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [ ] Qualifier Negotiate/Kerberos, SPN, compte de service et comportement navigateur sur le domaine et le Windows Server cible.
 
 Garde-fous : secret partagé hors dépôt et protégé par ACL ; assertion émis uniquement pour la route de login ; Uvicorn exclusivement sur loopback ; un seul worker avec SQLite locale tant que le magasin de rejeu n'est pas distribué.
+
+
+### Lot P3.3 — simulation locale d'identité Active Directory côté passerelle
+
+Le mode de développement existant dans FastAPI (DevelopmentIdentityProvider) reste inchangé : il autorise uniquement des identités applicatives prédéfinies depuis loopback, avec opt-in explicite et origine locale. Il ne simule pas le principal Windows authentifié par Kestrel.
+
+Un mode distinct vient d'être ajouté à la passerelle .NET :
+- le mode par défaut reste negotiate ;
+- le mode development exige simultanément ASPNETCORE_ENVIRONMENT=Development, PLANNINGGENIE_GATEWAY_AUTH_MODE=development et PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH=true ;
+- le démarrage refuse le mode si ASPNETCORE_ENVIRONMENT ou APP_ENV vaut Production ;
+- l'identité simulée est limitée à une liste fixe de comptes CONTOSO ;
+- le handler refuse toute connexion dont l'adresse TCP distante n'est pas loopback ;
+- l'identité est matérialisée en principal ASP.NET Core authentifié, puis le transform YARP existant produit l'assertion HMAC habituelle.
+
+Ce mode n'émule pas Kerberos/NTLM, le ticket, le SPN ou le domaine Windows. Il sert à tester localement le trajet Kestrel → YARP → assertion HMAC → FastAPI. Le mécanisme FastAPI de connexion de développement reste séparé ; pour tester ce trajet HMAC, le backend doit utiliser le fournisseur HMAC avec une base isolée et une clé exclusivement réservée au test.
+
+- [x] Ajouter un handler d'identité AD fictive, limité à loopback et aux comptes de test.
+- [x] Protéger l'activation par trois opt-in et refuser explicitement tout environnement Production.
+- [x] Conserver Negotiate comme mode par défaut.
+- [ ] Restaurer, compiler et publier la passerelle après ajout du handler.
+- [ ] Tester refus du mode en Production, refus d'une connexion non-loopback et refus d'un login hors liste.
+- [ ] Tester le trajet HTTPS local Kestrel/YARP → FastAPI avec assertion HMAC et base isolée.
+- [ ] Garder la recette Kerberos/SPN sur un vrai domaine comme étape distincte avant production.
