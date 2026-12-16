@@ -361,10 +361,10 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 ### Lot notifications e-mail — interface Admin et planificateur configurables
 
 - [x] Générer les pièces jointes avec les exports existants : CSV rationnaire hebdomadaire ; SPA CSV et XLSX quotidien.
-- [x] Ajouter une interface Admin pour sélectionner les agents ayant une adresse e-mail, modifier les heures et envoyer un e-mail de test à une adresse saisie.
+- [x] Ajouter une interface Admin pour sélectionner les agents ayant une adresse e-mail, modifier les heures, choisir le jour hebdomadaire du rationnaire et envoyer un e-mail de test à une adresse saisie.
 - [x] Protéger les routes de lecture, modification et test par le contrôle Admin côté serveur ; auditer les changements et essais.
 - [x] Ajouter un transport SMTP configurable, un mode `--dry-run` et des tests avec transport simulé.
-- [x] Ajouter une tâche Windows légère qui vérifie chaque minute les heures configurables (SPA quotidien, rationnaire le mercredi) et évite les doubles envois le même jour.
+- [x] Ajouter une tâche Windows légère qui vérifie chaque minute les horaires configurables (SPA quotidien, rationnaire un jour hebdomadaire configurable, mercredi par défaut) et évite les doubles envois le même jour.
 - [ ] Renseigner l'adresse du relais et l'expéditeur fournis par l'équipe informatique, puis vérifier une livraison réelle.
 - [ ] Enregistrer la tâche sur le serveur cible avec le compte de service et contrôler le premier déclenchement.
 
