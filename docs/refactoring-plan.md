@@ -570,7 +570,8 @@ Cette correction ne désactive pas l'authentification Windows au login et ne mod
 - [x] Faire vérifier le parseur PowerShell et exécuter le mode aperçu sur Windows 11 ; les dix chemins prévus ont été affichés et validés.
 - [x] Exécuter `-Apply` sur le répertoire isolé `D:\PlanningGenie-P4.2-test` ; les répertoires ont été créés sans fichier, base SQLite, certificat, secret ou service.
 - [x] Vérifier la structure créée avec `Get-ChildItem -Recurse -Directory`.
-- [ ] Tester l'idempotence et la préservation d'un répertoire/fichier témoin avant d'utiliser ce script sur le chemin d'installation réel.
+- [x] Tester l'idempotence : les dix répertoires existants sont reconnus `EXISTS` lors d'une seconde exécution.
+- [x] Vérifier la préservation d'un fichier témoin (`data\temoin.txt`) après une nouvelle exécution avec `-Apply` ; contenu inchangé.
 - [ ] Exécuter `-Apply` uniquement après validation du chemin cible et du plan affiché.
 
 
