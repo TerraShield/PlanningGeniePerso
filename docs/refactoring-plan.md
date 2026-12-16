@@ -502,7 +502,7 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [x] Ajouter un vecteur JSON HMAC fixe partagé et un helper C# utilisé par la passerelle ; le runner .NET compare la signature C# à la valeur attendue et le test Python vérifie le même vecteur.
 - [x] Exécuter le test Python ciblé : 10 tests OK, dont le vecteur commun.
 - [x] Exécuter le runner .NET : signature identique au vecteur attendu `f2f14ab521ff809fcba9f3765ac5940569de5fd3b884336a788005cc90b1d3c6`.
-- [ ] Exécuter les nouveaux tests HTTP d'intégration HMAC sur la machine de préparation.
+- [x] Exécuter les tests HTTP d'intégration HMAC sur la machine de préparation : **29 tests OK en 3,267 s**.
 - [ ] Réaliser ensuite un test de bout en bout incluant Kestrel/YARP réel ; les tests FastAPI seuls ne valident pas encore la passerelle ni Negotiate.
 - [ ] Tester les en-têtes falsifiés, assertions altérés/expirés/rejoués et les refus d'identité absente.
 - [ ] Qualifier Negotiate/Kerberos, SPN, compte de service et comportement navigateur sur le domaine et le Windows Server cible.
