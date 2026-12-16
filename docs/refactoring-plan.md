@@ -587,3 +587,17 @@ Cette correction ne désactive pas l'authentification Windows au login et ne mod
 - [ ] Construire ensuite l'installation transactionnelle, la configuration protégée du secret HMAC, le service Windows, les mises à jour et le retour arrière.
 
 Garde-fous P4 : le précontrôle ne crée pas de base SQLite, ne copie pas les artefacts, ne modifie ni service ni pare-feu, ne génère pas de secret et ne configure pas AD. Le rapport JSON est facultatif. Aucun contrôle exécuté en simulation ne peut déclarer la production prête.
+
+
+### P4.3.1 — copie contrôlée du runtime Python et de la passerelle
+
+- [x] Ajouter `deployment/scripts/Copy-PlanningGeniePortableComponents.ps1` avec aperçu par défaut et copie explicite via `-Apply`.
+- [x] Exiger un runtime Python avec manifeste/profil et une passerelle publiée contenant son exécutable et `appsettings.json`.
+- [x] Vérifier le profil x64 autonome et refuser toute destination YARP autre que `http://127.0.0.1:8000/`.
+- [x] Refuser toute destination contenant déjà des fichiers ; autoriser uniquement le dossier `gateway\\config` précréé et vide.
+- [x] Exclure explicitement `gateway\\config` de la copie afin de préserver certificats et secrets ; ne pas toucher à `app`, `config`, `data`, `logs` ou `backups`.
+- [ ] Vérifier la syntaxe et le mode aperçu sur le poste de préparation avec les artefacts Python Windows Server 2022 et la publication gateway P3.4.
+- [ ] Exécuter `-Apply` sur une arborescence de test dédiée, puis vérifier les fichiers copiés et l'absence de certificat/secret/base de données.
+- [ ] Ajouter ensuite le packaging applicatif FastAPI séparément ; ne pas copier directement la racine du dépôt.
+
+Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni pare-feu. Il ne constitue pas encore un installateur transactionnel et ne doit pas être utilisé sur un répertoire de production avant validation locale.
