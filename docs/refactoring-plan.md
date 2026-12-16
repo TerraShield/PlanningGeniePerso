@@ -604,3 +604,6 @@ Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni par
 
 
 **Résultat de validation locale P4.3.1 — 16 décembre 2026 :** sur Windows 11, le parseur PowerShell a accepté le script. Les sources runtime Windows Server 2022 et gateway P3.4 étaient présentes. L'aperçu a annoncé 1 563 fichiers Python et 342 fichiers gateway (hors `config`). L'application sur `D:\\PlanningGenie-P4.2-test` a réussi. Les vérifications utilisateur ont confirmé la présence de `python.exe`, `PlanningGenie.Gateway.exe` et `appsettings.json`, l'absence de contenu dans `gateway\\config`, et la préservation exacte du témoin `data\\temoin.txt`. La vérification cryptographique exhaustive des fichiers et l'exécution depuis l'arborescence copiée restent à faire.
+
+
+**Résultat P4.3.2 — intégrité des copies, 16 décembre 2026 :** contrôle SHA-256 local des fichiers copiés vers `D:\PlanningGenie-P4.2-test`. Python : 1 563 fichiers vérifiés, 0 erreur. Gateway : 342 fichiers vérifiés (répertoire `config` exclu), 0 erreur. Total : 1 905 fichiers, aucune absence ni différence d'empreinte. Le runtime copié n'a pas encore été exécuté ; la passerelle n'a pas été démarrée.
