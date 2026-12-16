@@ -135,3 +135,4 @@ Dernière validation communiquée le 16 décembre 2026 : **164 tests réussis**.
 La baseline du 13 décembre 2026 a été réalisée sur l'ancienne branche `feature/server-architecture`. Elle documentait une étape précoce : compilation syntaxique et premiers contrôles d'une base temporaire. Ses constats sur l'absence de tests et de manifeste de dépendances sont historiques et ne décrivent plus l'état actuel du dépôt.
 
 La branche de référence est désormais `main`. Les informations opérationnelles et les validations récentes de ce document prévalent sur cette baseline historique.
+undefined
