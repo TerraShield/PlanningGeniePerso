@@ -707,3 +707,7 @@ Cet audit statique n'est pas une preuve d'absence exhaustive de trafic. Les vér
 - [ ] Valider le cycle de vie au redémarrage du serveur, la sauvegarde/restauration SQLite, la mise à jour et le retour arrière.
 
 **État :** le verrouillage des dépendances est publié, mais la portabilité opérationnelle n'est pas déclarée terminée tant que le runtime réduit, l'orchestrateur Kestrel/Uvicorn et son cycle de vie n'ont pas été testés localement puis sur le Windows Server cible. Le script de démarrage actuel reste explicitement un prototype historique.
+
+
+- [x] Identifier et corriger l'injection du site utilisateur Python par import site dans python314._pth : le constructeur n'importe plus site, ajoute explicitement le site-packages portable et vérifie l'absence du chemin %APPDATA%.
+- [ ] Reconstruire dans un nouveau dossier après ce correctif et vérifier les 17 versions, l'absence de watchfiles/websockets/httptools et l'absence du site utilisateur dans sys.path.
