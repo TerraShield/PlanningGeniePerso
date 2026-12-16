@@ -7,7 +7,6 @@ const string TimestampHeader = "X-PlanningGenie-Timestamp";
 const string NonceHeader = "X-PlanningGenie-Nonce";
 const string SignatureHeader = "X-PlanningGenie-Signature";
 const string AudienceHeader = "X-PlanningGenie-Audience";
-const string ProtocolVersion = "planninggenie-identity-v1";
 
 var builder = WebApplication.CreateBuilder(args);
 
