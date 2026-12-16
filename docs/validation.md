@@ -69,4 +69,4 @@ Un test automatisé réussi prouve uniquement le comportement couvert par ses as
 
 ## Audits et historique
 
-Les revues d’architecture et audits de conservation réalisés pendant le refactoring sont consignés dans [`refactoring-plan.md`](refactoring-plan.md) et [`CODEX_HANDOFF.md`](CODEX_HANDOFF.md). Aucun rapport d’audit autonome supplémentaire n’est présent dans le dépôt. Les résultats `bench-results/` sont des mesures de benchmark, pas des audits, et ne font pas partie des documents publiés.
+Les revues d’architecture et audits de conservation réalisés pendant le refactoring sont consignés dans [`refactoring-plan.md`](refactoring-plan.md) et les décisions structurantes dans [`decisions.md`](decisions.md). Aucun rapport d’audit autonome supplémentaire n’est présent dans le dépôt. Les résultats `bench-results/` sont des mesures de benchmark, pas des audits, et ne font pas partie des documents publiés.
