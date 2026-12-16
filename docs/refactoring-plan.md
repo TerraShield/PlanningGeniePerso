@@ -622,7 +622,8 @@ Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni par
 - [x] Recette E2E session/CSRF : connexion 200, session 200, refus logout sans CSRF 403, session maintenue 200, refus avec faux CSRF 403, session maintenue 200, logout valide 200, session révoquée 401 (8 contrôles).
 - [x] Recette E2E routes métier : création position sans CSRF 403, modification couleur sans CSRF 403, suppression couleur sans CSRF 403, origine étrangère avec CSRF valide 403, session maintenue 200, logout 200, session révoquée 401, en plus de la connexion 200 (8 contrôles).
 - [ ] Qualifier l'authentification Windows Negotiate/Kerberos sur un serveur membre du domaine et des postes clients réels.
-- [ ] Obtenir et valider le certificat de production (SAN DNS, EKU serveur, validité, chaîne approuvée), puis définir la protection de la clé privée et du PFX.
+- [x] Implémenter et tester en simulation les contrôles PFX (clé privée, validité, EKU serveur, SAN DNS, chaîne et protection par mot de passe) : SAN `localhost` reconnu, certificat PASS, chaîne auto-signée WARN et PFX sans mot de passe WARN ; `failedRequiredChecks=0`, `simulation=True`, `productionReady=False`.
+- [ ] Obtenir et valider le certificat de production (SAN DNS réel, EKU serveur, validité, chaîne approuvée), puis définir la protection de la clé privée et du PFX.
 - [ ] Restreindre `AllowedHosts` au DNS réel ; valider DNS, SPN, compte de service, ACL NTFS, pare-feu, sauvegarde/restauration, supervision et charge.
 
 Ces tests ont été exécutés sur Windows 11 avec profil Windows Server 2022 simulé, certificat auto-signé localhost et identité fictive strictement loopback. Ils ne constituent pas une qualification de production ni une validation Kerberos/SPN. Le certificat et les secrets de test sont temporaires et ne doivent pas être réutilisés.
