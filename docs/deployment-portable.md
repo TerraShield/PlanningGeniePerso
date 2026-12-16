@@ -19,8 +19,9 @@ Le partage réseau est le point d'entrée utilisateur et le lieu de distribution
 
 1. L'utilisateur ouvre `P:\PlanningGenie\index.html`.
 2. Cette page statique effectue une redirection de navigation vers l'origine HTTPS configurée de PlanningGénie. Elle n'effectue aucun appel API depuis l'origine `file://`.
-3. Le navigateur charge ensuite l'interface et ses ressources depuis FastAPI en HTTPS.
-4. FastAPI authentifie l'utilisateur par un mécanisme Windows/AD fiable, puis crée/valide la session applicative existante.
+3. Le navigateur se connecte en HTTPS à une passerelle ASP.NET Core/Kestrel, qui authentifie l'utilisateur par Windows Negotiate (Kerberos prioritaire).
+4. La passerelle relaie les requêtes vers FastAPI sur `127.0.0.1`, supprime tout en-tête d'identité fourni par le client et transmet uniquement l'identité authentifiée via un assertion signé.
+5. FastAPI vérifie cet assertion avec un secret partagé conservé hors du dépôt, puis son `IdentityProvider` fournit le login AD au parcours de session applicative existant.
 5. Tous les accès métier passent par l'API et les repositories.
 6. SQLite reste sur un volume local NTFS du serveur, jamais ouvert directement depuis les postes ni placé sur le partage SMB pour la base active.
 
@@ -66,8 +67,11 @@ Le package Python devra être construit sur une machine de préparation avec une
 
 ## 4. Exécution du backend
 
-- FastAPI/Uvicorn est lancé localement sur le serveur et écoute sur l'interface réseau prévue.
-- HTTPS est terminé directement par Uvicorn dans la cible sans IIS, sous réserve de valider la gestion du certificat et de sa clé privée.
+- ASP.NET Core/Kestrel est le point d'entrée HTTPS exposé au réseau interne et réalise l'authentification Windows Negotiate.
+- FastAPI/Uvicorn écoute uniquement sur `127.0.0.1` et n'est jamais directement accessible depuis le réseau.
+- La passerelle relaie les requêtes vers FastAPI et transmet l'identité authentifiée au moyen d'un assertion signé avec un secret partagé. Elle doit écraser/supprimer les éventuels en-têtes d'identité entrants avant d'en créer un nouveau.
+- Le certificat HTTPS est installé/configuré sur Kestrel ; Uvicorn ne termine plus le HTTPS public.
+- La passerelle est publiée en déploiement autonome (*self-contained*) x64 : le runtime .NET est embarqué dans le package et aucun runtime .NET ne doit être installé sur le serveur. Le SDK .NET reste nécessaire uniquement sur la machine de préparation.
 - Le port est limité par le pare-feu au réseau interne autorisé.
 - Le processus tourne sous un compte de service dédié, avec droits minimaux.
 - Le Planificateur de tâches Windows, composant natif, peut démarrer le backend au démarrage du serveur et le lancer avec le répertoire de travail attendu. La politique de redémarrage/surveillance doit être testée ; une tâche planifiée n'est pas, à elle seule, une supervision complète.
@@ -88,7 +92,11 @@ Point d'audit prioritaire : `auth/dependencies.py::get_current_agent` ouvre actu
 
 Le serveur est membre du domaine, mais l'identité du compte de service Python ne représente pas l'utilisateur du navigateur. `USERNAME`, `getpass.getuser()` ou l'identité du processus ne doivent donc jamais servir à identifier les agents.
 
-Il faut un mécanisme d'authentification Windows intégré (par exemple Negotiate/Kerberos, avec NTLM uniquement si la politique de sécurité l'autorise) qui authentifie le navigateur et transmet une identité vérifiée au backend par un canal de confiance. FastAPI ne doit jamais accepter un nom d'utilisateur provenant d'un en-tête libre accessible directement depuis le réseau. Le fournisseur `IdentityProvider` existant est le point d'intégration à conserver.
+La passerelle ASP.NET Core/Kestrel utilise `Microsoft.AspNetCore.Authentication.Negotiate` pour authentifier le navigateur (Kerberos prioritaire ; NTLM uniquement selon la politique IT). Kestrel est le point d'entrée direct : aucun proxy supplémentaire ne doit se trouver entre le navigateur et Kestrel. Les connexions clientes doivent conserver l'affinité de connexion nécessaire à Negotiate.
+
+La passerelle retire les en-têtes d'identité fournis par le client, puis transmet au backend un assertion d'identité signé avec un secret partagé. FastAPI écoute exclusivement sur la boucle locale, vérifie la signature et la fraîcheur de l'assertion, puis l'implémentation de `IdentityProvider` extrait le login. Ne jamais faire confiance à un en-tête libre ni à `USERNAME` / `getpass` du processus serveur.
+
+Le POC doit vérifier : version Windows Server compatible, navigateur/domaine, SPN HTTP associé au compte qui exécute la passerelle, Kerberos réellement négocié, NTLM autorisé ou non, mapping du login AD vers `agents.login_windows`, refus des identités non authentifiées et tests depuis plusieurs postes. La délégation Kerberos n'est pas nécessaire pour simplement authentifier l'utilisateur et ne doit pas être activée sans besoin démontré.
 
 Le POC doit vérifier : navigateur/domaine, SPN si nécessaire, délégation non requise sauf justification, canal proxy-vers-application si un composant intermédiaire est finalement retenu, mapping du login AD vers `agents.login_windows`, refus des identités non authentifiées et tests depuis plusieurs postes.
 
@@ -121,7 +129,8 @@ Le POC doit vérifier : navigateur/domaine, SPN si nécessaire, délégation non
 - Chemin local NTFS réservé aux données, espace disque et ACL.
 - Politique de sauvegarde, rétention, stockage indépendant et exercice de restauration.
 - Version Windows Server et architecture CPU (x64).
-- Méthode AD autorisée (Kerberos/Negotiate, contraintes NTLM, SPN et navigateurs).
+- Méthode AD autorisée (Kerberos/Negotiate, contraintes NTLM, SPN et navigateurs), compte de service dédié et version exacte de Windows Server.
+- Autorisation d'un exécutable ASP.NET Core/Kestrel publié en autonome x64 ; aucun runtime .NET ne sera installé sur le serveur.
 
 
 ## 2.1. Lanceur réseau fourni dans le dépôt
