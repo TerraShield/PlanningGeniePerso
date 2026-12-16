@@ -670,3 +670,14 @@ L'audit est statique et ciblé ; il ne prouve pas encore l'absence exhaustive de
 - [ ] Tester l'application avec accès Internet bloqué et contrôler les connexions sortantes.
 
 Le pipeline et la feuille CSS sont publiés. Les cinq pages identifiées ne chargent plus Tailwind depuis le CDN. La recette visuelle et fonctionnelle est validée ; la preuve d'autonomie hors ligne reste en attente du test distinct avec accès Internet bloqué.
+
+
+#### Complément — recette réseau sans administrateur (17 décembre 2026)
+
+- [x] Recette des cinq pages dans une instance Edge isolée utilisant un proxy local inaccessible, avec exceptions localhost ; confirmation utilisateur positive.
+- [x] Observation en lecture seule des connexions TCP établies des processus Uvicorn/reloader pendant 60 secondes de navigation : aucune destination publique observée.
+- [x] Revue statique ciblée du backend à la révision `20cab421eaf5940b12ecbfc521ce5ce8c982a1eb` : pas de client HTTP sortant générique identifié dans les modules applicatifs examinés ; SMTP via `smtplib` reste le mécanisme de sortie explicite des notifications planifiées.
+- [ ] Inspection exhaustive de tous les points d'entrée réseau, y compris UDP/DNS et dépendances transitives.
+- [ ] Test d'isolement réseau complet du backend (incluant UDP/DNS) sans privilèges administrateur, ou validation par l'administrateur du serveur de la politique sortante en production.
+
+Ces contrôles de recette ont été réalisés sans élévation de privilèges et sans modifier le pare-feu. Ils constituent des indices concordants, pas une certification complète d'absence de trafic externe. Le relais SMTP devra être interne et approuvé, ou les notifications devront rester désactivées.
