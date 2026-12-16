@@ -416,7 +416,7 @@ Résultats observés depuis le client local :
 - `GET /api/auth/session` avec le cookie de session valide : **HTTP 200**, `authenticated=true`, profil agent et permissions présents.
 - Même route sans cookie : **HTTP 401**, session absente.
 - Même route avec cookie falsifié : **HTTP 401**, session invalide ou expirée.
-- `POST /api/auth/login` sans identité Windows : **HTTP 401` émis par Kestrel.
+- `POST /api/auth/login` sans identité Windows : **HTTP 401** émis par Kestrel.
 - La publication .NET P3.4 a compilé et été publiée sans avertissement ni erreur.
 
 Cela valide le trajet local Kestrel → YARP → FastAPI → SQLite ainsi que la séparation entre authentification Windows au login et session applicative sur les requêtes suivantes. Les essais ont utilisé l'identité fictive CONTOSO en loopback ; ils ne qualifient pas encore Negotiate/Kerberos, SPN, le compte de service, le certificat de production, le Windows Server cible ni la charge de plus de 50 utilisateurs. Le certificat PFX et la clé HMAC de test sont temporaires et ne doivent pas être réutilisés en production.
