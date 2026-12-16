@@ -48,6 +48,7 @@ from routers.secretariat_dashboard import build_secretariat_dashboard_router
 from routers.pages import router as pages_router
 
 BASE_DIR = Path(__file__).resolve().parent
+_DEFAULT_IDENTITY_PROVIDER = object()
 PROJECT_ROOT = BASE_DIR.parent
 HTML_DIR = BASE_DIR / "html"
 DB_PATH = Path(
@@ -90,7 +91,7 @@ def ensure_agent_color_preferences_table(db_manager: DatabaseConnectionManager) 
 def create_app(
     *,
     db_manager_override: Optional[DatabaseConnectionManager] = None,
-    identity_provider: Optional[IdentityProvider] = None,
+    identity_provider: Optional[IdentityProvider] = _DEFAULT_IDENTITY_PROVIDER,
     session_service_factory: Optional[Callable[[sqlite3.Connection], SessionService]] = None,
     session_resolver_override: Optional[WindowsSessionResolver] = None,
     public_origin_override: Optional[str] = None,
@@ -125,15 +126,16 @@ def create_app(
     )
     application.state.dev_test_login_enabled = dev_test_login_enabled
     application.state.identity_assertion_replay_store = None
-    if identity_provider is None and dev_test_login_enabled:
-        identity_provider = DevelopmentIdentityProvider()
-    elif (
-        identity_provider is None
-        and os.environ.get("APP_ENV", "").strip().lower() == "production"
-    ):
-        replay_store = SQLiteAssertionReplayStore(application.state.db_manager)
-        identity_provider = HmacWindowsIdentityProvider.from_environment(replay_store)
-        application.state.identity_assertion_replay_store = replay_store
+    # Distinguish the default composition from an explicit None supplied by
+    # tests or callers that intentionally require the "no identity provider" state.
+    if identity_provider is _DEFAULT_IDENTITY_PROVIDER:
+        identity_provider = None
+        if dev_test_login_enabled:
+            identity_provider = DevelopmentIdentityProvider()
+        elif os.environ.get("APP_ENV", "").strip().lower() == "production":
+            replay_store = SQLiteAssertionReplayStore(application.state.db_manager)
+            identity_provider = HmacWindowsIdentityProvider.from_environment(replay_store)
+            application.state.identity_assertion_replay_store = replay_store
     application.state.identity_provider = identity_provider
     application.state.session_service_factory = session_service_factory or build_session_service
     application.state.session_resolver = session_resolver_override or WindowsSessionResolver()
