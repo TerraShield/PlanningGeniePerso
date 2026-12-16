@@ -61,8 +61,19 @@ if ($output.Length -lt 1000) {
 }
 
 $cssText = Get-Content -LiteralPath $outputPath -Raw
-if ($cssText -match '(?i)https?://|@import\s+url') {
-    throw "Le CSS généré contient une référence réseau externe ; génération refusée."
+
+# Ignore CSS comments (including Tailwind's MIT license URL): they are not
+# fetched by browsers and therefore are not network dependencies.
+$cssWithoutComments = [regex]::Replace($cssText, '(?s)/\*.*?\*/', '')
+
+# Reject external URLs only when they are used as CSS resources/imports.
+# This avoids false positives from documentation URLs inside comments.
+$externalUrlPattern = '(?i)url\(\s*["'']?\s*(?:https?:)?//'
+$externalImportPattern = '(?i)@import\s+(?:url\(\s*)?["'']?\s*(?:https?:)?//'
+
+if ($cssWithoutComments -match $externalUrlPattern -or
+    $cssWithoutComments -match $externalImportPattern) {
+    throw "Le CSS généré contient une ressource réseau externe (url() ou @import) ; génération refusée."
 }
 
 [PSCustomObject]@{
@@ -71,5 +82,6 @@ if ($cssText -match '(?i)https?://|@import\s+url') {
     OutputPath = $outputPath
     SizeBytes = $output.Length
     ExternalReferences = 0
+    CommentsIgnoredForNetworkCheck = $true
     Note = "Compilation effectuée sur la machine de préparation ; le CSS est destiné à être servi localement."
 }
