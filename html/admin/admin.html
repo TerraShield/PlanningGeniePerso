@@ -423,7 +423,7 @@
                 </button>
               </div>
               <div class="border-t border-slate-200 pt-3 space-y-2">
-                <p class="font-semibold text-slate-700">Échange des effectifs rationnaires (2 semaines)</p>
+                <p class="font-semibold text-slate-700">Échange des effectifs rationnaires (CSV : 1 semaine · XLSX : 2 semaines)</p>
                 <div class="flex flex-wrap gap-2">
                   <button type="button" id="btn-import-rationnaire" class="rounded bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white">Importer CSV / XLSX</button>
                   <button type="button" id="btn-export-rationnaire-csv" class="rounded border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800">Exporter CSV</button>
@@ -584,8 +584,8 @@
     </main>
   </div>
 
-  <input id="admin-spa-file-input" type="file" accept=".csv,.xlsx" class="hidden">
-  <input id="admin-rationnaire-file-input" type="file" accept=".csv,.xlsx" class="hidden">
+  <input id="admin-spa-file-input" type="file" accept=".csv,.xlsx" multiple class="hidden">
+  <input id="admin-rationnaire-file-input" type="file" accept=".csv,.xlsx" multiple class="hidden">
 
   <!-- Modale : Éditer rôle -->
   <div id="admin-role-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
@@ -635,6 +635,6 @@
     </div>
   </div>
 
-  <script type="module" src="/html/admin/js/admin-app.js?v=2"></script>
+  <script type="module" src="/html/admin/js/admin-app.js?v=3"></script>
 </body>
 </html>
