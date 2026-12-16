@@ -567,6 +567,7 @@ Cette correction ne désactive pas l'authentification Windows au login et ne mod
 - [x] Vérifier l'adhésion au domaine, l'élévation administrateur, l'origine HTTPS et la résolution DNS.
 - [x] Vérifier les artefacts FastAPI, les imports du runtime Python portable, la publication autonome .NET et la destination YARP limitée à `127.0.0.1:8000`.
 - [x] Vérifier la présence du certificat, de la base SQLite existante sur disque fixe NTFS et la disponibilité du port HTTPS.
+- [x] Exécuter le précontrôle en simulation Windows Server 2022 depuis Windows 11 : rapport complet généré, contrôles runtime Python, imports, passerelle autonome/YARP loopback, présence PFX, SQLite locale NTFS et port TCP réussis ; simulation correctement marquée non prête pour la production. Deux défauts PowerShell de génération du rapport ont été corrigés (commits `c9c5658` et `0335ab3`).
 - [ ] Faire relire et exécuter le script sur la machine de préparation ; corriger les écarts PowerShell 5.1 avant d'ajouter des opérations d'installation.
 - [ ] Étendre le contrôle du certificat : mot de passe PFX, SAN correspondant au DNS, EKU serveur, dates et chaîne de confiance.
 - [ ] Ajouter les contrôles AD/SPN/compte de service, ACL NTFS, pare-feu, sauvegarde/restauration et supervision.
