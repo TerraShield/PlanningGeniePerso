@@ -491,3 +491,6 @@ La copie exclut `gateway\\config` et ne touche pas aux répertoires `app`, `conf
 
 
 **P4.3.3 — runtime portable copié validé, 16 décembre 2026 :** exécution directe de `D:\PlanningGenie-P4.2-test\runtime\python\python.exe` : Python 3.14.11 x64 ; `sys.executable` et `sys.prefix` confirment l'utilisation du runtime de destination. Imports FastAPI/Uvicorn/python-multipart/openpyxl OK ; OpenSSL 3.5.10 et SQLite 3.50.4 disponibles. Aucun serveur n'a été lancé.
+
+
+**Inspection P4.3.4/P4.3.5 — installation de test, 16 décembre 2026 :** configuration statique confirmée : Kestrel HTTPS `0.0.0.0:8443`, chemin du certificat `config/gateway.pfx` (certificat volontairement absent), YARP `http://127.0.0.1:8000/`, audience `planninggenie-api`. `AllowedHosts: *` reste à restreindre au DNS prévu avant production. Aucune variable `PLANNINGGENIE_*` n'était définie. Les dossiers `config` et `gateway\config` sont vides. Aucun certificat ni secret n'a été copié ; l'unique résultat du filtre de noms est `Microsoft.Extensions.Configuration.UserSecrets.dll`, DLL du framework et non un secret. Ne pas démarrer la gateway avant configuration d'un certificat de test dédié et des variables requises.
