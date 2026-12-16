@@ -25,13 +25,15 @@ builder.Services
             headers.Remove("X-PlanningGenie-Timestamp");
             headers.Remove("X-PlanningGenie-Signature");
             headers.Remove("X-PlanningGenie-Nonce");
+            headers.Remove("Authorization");
+            headers.Remove("X-Remote-User");
+            headers.Remove("X-Authenticated-User");
             return ValueTask.CompletedTask;
         });
     });
 
 var app = builder.Build();
 
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
