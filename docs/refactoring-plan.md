@@ -633,3 +633,23 @@ Ces tests ont été exécutés sur Windows 11 avec profil Windows Server 2022 si
 Le script `deployment/scripts/Test-PlanningGenieProductionReadiness.ps1` a été étendu pour charger le PFX et contrôler la clé privée, les dates de validité, l'EKU Server Authentication, le SAN DNS face à l'hôte de `PublicOrigin`, la chaîne de confiance et la protection du PFX par mot de passe fourni via `Kestrel__Endpoints__Https__Certificate__Password`. Le secret n'est jamais inclus dans le rapport. L'analyse SAN lit les valeurs DNS dans l'extension DER, sans dépendre de la langue de Windows.
 
 En simulation, un certificat auto-signé/non approuvé et un PFX sans mot de passe génèrent des avertissements ; en mode réel ces conditions sont bloquantes. La validation PowerShell et les essais fonctionnels de ces nouveaux contrôles restent à exécuter localement. `AllowedHosts: *` dans la configuration Gateway reste à restreindre au DNS approuvé avant production. Aucun changement n'a été apporté au certificat local, à l'installation de test, aux secrets ou aux processus.
+
+
+
+### P4.6 — audit de confinement réseau interne (16 décembre 2026)
+
+- [x] Confirmer la contrainte : aucun accès Internet ni service tiers requis à l'exécution ; aucun DNS applicatif dédié ; accès prévu via le nom réseau existant du serveur Windows.
+- [x] Inspecter les pages principales : cinq pages chargent actuellement Tailwind via cdn.tailwindcss.com (index, agent, admin, manager, délégations). C'est une dépendance Internet bloquante à supprimer.
+- [x] Vérifier les scripts JS principaux examinés : appels API relatifs à la même origine ; aucun endpoint HTTP externe observé dans cet échantillon.
+- [x] Vérifier le lanceur : redirection HTTPS, aucun fetch depuis file:// ; validation actuelle de l'URL limitée à la syntaxe HTTPS.
+- [x] Vérifier Gateway : Kestrel 0.0.0.0:8443, YARP FastAPI sur 127.0.0.1:8000, AllowedHosts=* à restreindre au nom machine réel.
+- [x] Identifier SMTP configurable comme flux potentiellement externe tant qu'un relais interne n'est pas imposé.
+- [x] Distinguer pip install du script de construction (machine de préparation) de toute exécution sur le serveur ; les dépendances doivent être préassemblées.
+- [ ] Remplacer Tailwind CDN par une feuille CSS compilée et distribuée localement ; préserver l'apparence et vérifier toutes les vues.
+- [ ] Restreindre la configuration du lanceur à l'adresse interne autorisée et utiliser le nom réseau existant du serveur, sans créer de DNS applicatif.
+- [ ] Restreindre AllowedHosts au nom machine réellement utilisé après relevé sur le serveur cible ; aligner certificat SAN et APP_PUBLIC_ORIGIN.
+- [ ] Imposer un relais SMTP interne approuvé ou désactiver les notifications tant qu'il n'est pas configuré.
+- [ ] Réaliser une recherche exhaustive de destinations externes dans tout le dépôt, puis une recette réseau isolée avec journalisation des connexions sortantes.
+- [ ] Définir les règles pare-feu minimales : entrée depuis les sous-réseaux internes autorisés ; sortie Internet bloquée ; flux internes AD/DNS et relais SMTP explicitement autorisés si requis.
+
+L'audit est statique et ciblé ; il ne prouve pas encore l'absence exhaustive de trafic sortant. Aucun changement de code d'exécution, de certificat, de pare-feu, de DNS, de service ou de données n'a été effectué dans ce lot.
