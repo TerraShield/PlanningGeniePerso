@@ -36,10 +36,11 @@ Le schéma est conceptuel : il ne représente pas une configuration de productio
 | `app.py` | Fabrique d'application `create_app()`, configuration, middleware HTTP/CSRF, routes communes et assemblage des routeurs |
 | `auth/` | Contrat du fournisseur d'identité, fournisseur de développement, gestion des sessions et résolution Windows |
 | `routers/` | Endpoints HTTP Agent, Admin, Manager et suppléances |
-| `services/` | Règles métier, validation des positions et contrôle des accès Manager |
+| `services/` | Règles métier, validation des positions, contrôle des accès Manager, échanges de fichiers et notifications |
 | `repositories/` | Accès SQL aux entités et sessions |
 | `db/` | Gestionnaire de connexions SQLite et transactions |
 | `SQL/` | Schéma initial, moteur de migration et migrations versionnées |
+| `jobs/` | Tâches planifiées, notamment l'orchestration des notifications e-mail |
 | `html/` | Pages, scripts et fragments d'interface |
 | `tests/` | Tests unitaires et tests HTTP via une base SQLite temporaire |
 | `bench/` | POC de charge HTTP isolé |

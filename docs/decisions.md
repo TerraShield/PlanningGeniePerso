@@ -88,7 +88,10 @@ Il reste à réaliser un POC sur l'environnement Windows cible, à définir le c
 - Gestion des lieux autorisés.
 - Mise à jour des rôles et permissions.
 - Forçage encadré de positions.
-- Import CSV avec contrôles de format et validation avant application transactionnelle.
+- Import/export CSV des agents avec contrôles de format et application transactionnelle.
+- Import/export SPA en CSV et XLSX, avec correspondance configurable des catégories de grade.
+- Import/export du rationnaire en CSV et XLSX, avec import atomique et périmètres Admin/Manager.
+- Configuration Admin des notifications e-mail, des destinataires et des horaires ; envoi SMTP et tâche Windows planifiée à configurer sur le serveur cible.
 
 Le périmètre exact des routes et de l'interface doit être vérifié dans le code courant avant toute extension. Les fonctionnalités non terminées ou seulement esquissées dans une ancienne branche ne sont pas considérées comme disponibles.
 
@@ -114,7 +117,7 @@ Le dépôt contient une suite automatisée sous `tests/` couvrant notamment :
 - endpoints Admin ;
 - sécurité du tableau de positions Agent.
 
-Dernière validation communiquée sur la branche intégrée : **103 tests réussis** (`python -m unittest discover -s tests -v`, à confirmer localement après chaque mise à jour). Ce résultat est une validation locale rapportée, pas une preuve d'exécution par une CI GitHub.
+Dernière validation communiquée le 16 décembre 2026 : **164 tests réussis**. Le détail du périmètre, de la recette et des validations encore nécessaires est tenu à jour dans [`validation.md`](validation.md) ; relancer la suite après chaque modification. Ce résultat est une validation locale rapportée, pas une preuve d'exécution par une CI GitHub.
 
 ## 7. Points restant à traiter avant production
 

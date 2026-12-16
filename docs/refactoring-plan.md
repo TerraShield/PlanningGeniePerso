@@ -170,7 +170,7 @@ Fichiers modifiés : `html/agent/partials/tab-demandes.html`, `html/agent/js/age
 - [x] Contrôle syntaxique des 61 fichiers Python et import de l'application ; vérification OpenAPI des routes Agent/Manager/Admin/Secrétariat.
 - [x] Vérification des contrats couverts par la suite HTTP complète : statuts, permissions, sessions/CSRF, versions et journaux.
 - [x] Suite complète : 126 tests OK. Recette visuelle non réalisée : IAB isolé du loopback ; l'inspection native du navigateur n'a pas rendu d'état exploitable.
-- [x] Mise à jour du handoff et du plan ; aucune évolution de schéma pour le tableau Secrétariat.
+- [x] Mise à jour du plan de refactoring ; aucune évolution de schéma pour le tableau Secrétariat.
 - [ ] Préparer une PR ; aucune fusion automatique.
 
 ## 4. Journal des lots et état courant
@@ -316,7 +316,7 @@ Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-a
 - [x] Ajouter des tests HTTP couvrant la clôture, la conservation de la ligne et des deux événements d'audit, le refus d'une double clôture et le refus de clôture par un suppléant.
 - [x] Tests ciblés : 8 OK ; suite complète : 119 OK.
 
-Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`, `docs/CODEX_HANDOFF.md`.
+Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`.
 
 ### Lot CSV, SPA et effectif rationnaire — terminé
 
