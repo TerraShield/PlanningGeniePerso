@@ -231,3 +231,38 @@ L'arrêt via le Planificateur de tâches doit être validé avec le processus en
 6. Confirmer que le serveur n'accepte pas les identités de test ni un login fourni librement par le navigateur.
 7. Réaliser les tests de charge et de sauvegarde/restauration décrits plus haut.
 
+
+
+## 11. Profils Windows Server et sélection automatique
+
+Le catalogue versionné se trouve dans `deployment/profiles/windows-server-profiles.json`. Le script `deployment/scripts/Get-PlanningGenieDeploymentProfile.ps1` détecte le build Windows Server via `Win32_OperatingSystem`, vérifie l'architecture x64 et sélectionne le profil correspondant.
+
+Profils déclarés :
+- Windows Server 2016 — build 14393 ;
+- Windows Server 2019 — build 17763 ;
+- Windows Server 2022 — build 20348 ;
+- Windows Server 2025 — build 26100.
+
+Le premier catalogue conserve volontairement le même socle pour ces quatre profils : Python 3.14 et passerelle .NET 10 publiée en autonome `win-x64`. Les profils distincts constituent des points d'extension ; nous ne créons pas artificiellement quatre runtimes différents tant qu'aucune incompatibilité mesurée ne le justifie.
+
+Exécution sur le serveur cible :
+
+```powershell
+.\deployment\scripts\Get-PlanningGenieDeploymentProfile.ps1
+```
+
+Pour écrire le profil sélectionné dans un fichier de diagnostic :
+
+```powershell
+.\deployment\scripts\Get-PlanningGenieDeploymentProfile.ps1 -OutputPath '.\deployment-profile.json'
+```
+
+Pour tester un profil depuis une machine de préparation (simulation uniquement) :
+
+```powershell
+.\deployment\scripts\Get-PlanningGenieDeploymentProfile.ps1 -TargetVersion 2022
+```
+
+Le mode simulation ne valide pas l'OS courant ; il sert uniquement à vérifier le contenu d'un profil. Sur un serveur, la détection réelle est le comportement par défaut. Une version ou architecture inconnue entraîne un arrêt explicite, sans sélection de secours.
+
+**Important :** cette étape ne fait que détecter et décrire le profil. Elle ne modifie pas Windows et ne démarre aucun service. Le script actuel `Start-PlanningGenie.ps1` correspond encore au prototype historique Uvicorn en HTTPS direct ; il ne constitue pas le démarrage cible de production, qui devra passer par Kestrel en HTTPS et Uvicorn en HTTP sur loopback. La compatibilité finale de chaque profil reste à confirmer par une recette sur l'OS cible, notamment les dépendances natives Python et l'authentification AD.
