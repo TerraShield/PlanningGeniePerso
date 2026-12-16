@@ -645,7 +645,7 @@ En simulation, un certificat auto-signé/non approuvé et un PFX sans mot de pas
 - [x] Vérifier Gateway : Kestrel 0.0.0.0:8443, YARP FastAPI sur 127.0.0.1:8000, AllowedHosts=* à restreindre au nom machine réel.
 - [x] Identifier SMTP configurable comme flux potentiellement externe tant qu'un relais interne n'est pas imposé.
 - [x] Distinguer pip install du script de construction (machine de préparation) de toute exécution sur le serveur ; les dépendances doivent être préassemblées.
-- [ ] Remplacer Tailwind CDN par une feuille CSS compilée et distribuée localement ; préserver l'apparence et vérifier toutes les vues.
+- [x] Remplacer les cinq références Tailwind CDN identifiées par une feuille CSS compilée et distribuée localement ; préserver les palettes Marianne par variables CSS. Validation visuelle/fonctionnelle encore en attente.
 - [ ] Restreindre la configuration du lanceur à l'adresse interne autorisée et utiliser le nom réseau existant du serveur, sans créer de DNS applicatif.
 - [ ] Restreindre AllowedHosts au nom machine réellement utilisé après relevé sur le serveur cible ; aligner certificat SAN et APP_PUBLIC_ORIGIN.
 - [ ] Imposer un relais SMTP interne approuvé ou désactiver les notifications tant qu'il n'est pas configuré.
@@ -663,8 +663,9 @@ L'audit est statique et ciblé ; il ne prouve pas encore l'absence exhaustive de
 - [x] Ajouter un script PowerShell de compilation réservé à la machine de préparation, avec vérification de sortie et détection des ressources réseau externes dans `url()`/`@import` (commentaires CSS ignorés).
 - [x] Documenter la sortie attendue html/assets/css/planninggenie.css et le fait que Node/npm ne sera jamais requis sur le serveur.
 - [x] Exécuter le parseur PowerShell sur le script de compilation.
-- [ ] Recompiler le CSS avec le contrôle corrigé et vérifier la couverture des classes statiques/dynamiques. La première compilation a produit 31 046 caractères, mais le contrôle initial a signalé à tort l'URL de licence MIT présente dans un commentaire.
-- [ ] Lier le CSS local dans les pages puis retirer les scripts CDN Tailwind après validation visuelle et fonctionnelle.
+- [x] Recompiler le CSS avec le contrôle corrigé : 31 046 octets, sans ressource externe réelle détectée dans `url()`/`@import` ; le CSS est versionné (commit `7213173`).
+- [x] Lier le CSS local dans les cinq pages et retirer leurs scripts CDN Tailwind ; conserver les palettes distinctes par variables CSS.
+- [ ] Vérifier visuellement et fonctionnellement les cinq pages ainsi que les fragments et classes générés dynamiquement.
 - [ ] Tester l'application avec accès Internet bloqué.
 
-Le pipeline est publié, mais les pages conservent leurs références CDN jusqu'à ce qu'un CSS compilé ait été généré et vérifié. Aucun changement de comportement ou d'apparence du frontend n'est encore déployé.
+Le pipeline et la feuille CSS sont publiés. Les cinq pages identifiées ne chargent plus Tailwind depuis le CDN. La qualification visuelle/fonctionnelle et la recette sans accès Internet restent obligatoires avant de déclarer le frontend hors ligne.
