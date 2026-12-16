@@ -13,11 +13,11 @@ Prototype ASP.NET Core/Kestrel + Windows Negotiate + YARP.
 From the repository root:
 
 ```powershell
-dotnet restore .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj
+dotnet restore .\\deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj
 
-dotnet build .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release --no-restore
+dotnet build .\\deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj -c Release --no-restore
 
-dotnet publish .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\deployment\artifacts\gateway\win-x64
+dotnet publish .\\deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\\deployment\\artifacts\\gateway\\win-x64
 ```
 
 The .NET runtime is included in the publish output; the .NET SDK is required only on the preparation machine.
@@ -28,8 +28,31 @@ The prototype expects a PFX at `config/gateway.pfx` relative to the gateway work
 
 The proxy destination defaults to FastAPI on `http://127.0.0.1:8000/`. FastAPI must bind only to loopback before the gateway is exposed.
 
+### Signed Windows identity assertion (P3.2 prototype)
+
+The gateway and FastAPI must receive the **same random secret**, encoded as Base64, in the environment variable `PLANNINGGENIE_IDENTITY_HMAC_KEY`. The decoded secret must contain at least 32 random bytes. Never put the secret in this repository, appsettings, command-line arguments, logs, or the user-facing network share.
+
+Generate a key on a trusted preparation machine without printing it to a transcript:
+
+```powershell
+$keyBytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($keyBytes) } finally { $rng.Dispose() }
+$identityKey = [Convert]::ToBase64String($keyBytes)
+Set-Clipboard -Value $identityKey
+Remove-Variable keyBytes, rng
+```
+
+Transfer the value to the two service configurations using the organization's approved secret-provisioning method. Do not paste the value into chat or commit it. The gateway reads `PLANNINGGENIE_IDENTITY_HMAC_KEY`; FastAPI reads the same variable when `APP_ENV=production`. Both sides use the audience `planninggenie-api` unless `PLANNINGGENIE_IDENTITY_AUDIENCE` is explicitly set for FastAPI and the matching `PlanningGenieIdentity:Audience` configuration is changed for the gateway.
+
+The gateway removes browser-supplied identity headers and creates a new HMAC-SHA256 assertion only for `POST /api/auth/login`, after Negotiate has authenticated the Windows principal. FastAPI checks the signature, audience, timestamp (60-second clock-skew window), nonce format, and one-time nonce consumption. Consumed nonces are persisted in the application's SQLite database so a process restart does not clear replay protection. The login is normalized using the existing Windows login normalization before mapping to `agents.login_windows`.
+
+The database table `auth_identity_assertion_nonces` is created by the FastAPI application lifespan. Do not remove it during cleanup or migration. Keep the application on one Uvicorn worker unless replay protection is moved to a shared atomic store.
+
+For a local development smoke test, the secret may be placed in the current PowerShell process environment only; do not use `setx` or store it in a repository file. For production, provision it to both service processes using a protected secret source with access restricted to the gateway and FastAPI service identities. A machine-wide environment variable is not an adequate secret store on a multi-user server without appropriate protection.
+
 ## Current security boundary — NOT PRODUCTION READY
 
-This initial prototype authenticates requests using Windows Negotiate and removes client-supplied identity assertion headers before proxying. It deliberately does not yet create a trusted identity assertion. Until the signed assertion verifier and proxy transform are implemented and tested, the existing FastAPI identity provider cannot safely consume the authenticated Windows principal.
+The signed assertion protocol is now implemented on both sides, but it is not yet qualified for production. The gateway has not yet been compiled after the P3.2 transform, and Kerberos/SPN, browser behavior, certificate deployment, service-account permissions, and Windows Server compatibility have not been tested on the target domain/server. Run the Python security tests and rebuild the gateway before proceeding.
 
-The health endpoint is anonymous. All other endpoints use the authorization fallback policy. Verify Kerberos/SPN, browser intranet-zone behavior, and NTLM policy on the actual domain/server before deployment.
+The health endpoint is anonymous. All other gateway routes use the authorization fallback policy. Verify Kerberos/SPN, browser intranet-zone behavior, and NTLM policy on the actual domain/server before deployment.
