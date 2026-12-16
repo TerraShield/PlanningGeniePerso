@@ -71,7 +71,8 @@ export function setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData }) 
             typeof data.detail === "string"
               ? data.detail
               : data.detail?.message || `Erreur import CSV (${resp.status}).`;
-          alert(msg);
+          const details = Array.isArray(data.detail?.errors) ? data.detail.errors.slice(0, 8) : [];
+          alert(details.length ? `${msg}\n- ${details.join("\n- ")}` : msg);
           return;
         }
   
