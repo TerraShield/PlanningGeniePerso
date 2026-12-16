@@ -328,4 +328,7 @@ dotnet build .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.cs
 dotnet publish .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\deployment\artifacts\gateway\win-x64
 ```
 
+
+**Validation sur la machine de préparation (16 décembre 2026) :** avec le SDK .NET 10.0.405, la restauration, la compilation Release et la publication autonome `win-x64` ont réussi sans avertissement après mise à jour de `Microsoft.AspNetCore.Authentication.Negotiate` vers la version 10.0.16. L'artefact local a été généré dans `deployment/artifacts/gateway/win-x64`. Cette validation confirme la construction, pas encore l'exécution sur Windows Server, le handshake Kerberos/SPN ni l'identité relayée à FastAPI.
+
 Le certificat PFX est une configuration externe attendue sous `config/gateway.pfx` ; aucun certificat ni mot de passe n'est versionné. Ce squelette n'est pas prêt pour la production : il authentifie au niveau ASP.NET Core mais ne relaie pas encore d'identité de confiance vers FastAPI. Le backend ne doit donc pas considérer un header d'identité comme fiable avant l'implémentation du protocole HMAC, de son anti-rejeu et des tests associés. Uvicorn doit rester inaccessible hors loopback.
