@@ -488,3 +488,6 @@ La copie exclut `gateway\\config` et ne touche pas aux répertoires `app`, `conf
 
 
 **P4.3.2 — contrôle d'intégrité réussi, 16 décembre 2026 :** comparaison SHA-256 source/cible sur l'installation de test `D:\PlanningGenie-P4.2-test`. Les 1 563 fichiers Python et les 342 fichiers gateway (hors `config`) sont présents et identiques : 1 905 vérifications, 0 erreur. Étape suivante : tester l'interpréteur Python depuis le runtime copié. Aucun démarrage de gateway à ce stade.
+
+
+**P4.3.3 — runtime portable copié validé, 16 décembre 2026 :** exécution directe de `D:\PlanningGenie-P4.2-test\runtime\python\python.exe` : Python 3.14.11 x64 ; `sys.executable` et `sys.prefix` confirment l'utilisation du runtime de destination. Imports FastAPI/Uvicorn/python-multipart/openpyxl OK ; OpenSSL 3.5.10 et SQLite 3.50.4 disponibles. Aucun serveur n'a été lancé.
