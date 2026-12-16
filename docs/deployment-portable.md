@@ -407,3 +407,17 @@ Ce mécanisme ne simule ni Kerberos, ni NTLM, ni SPN, ni ticket de domaine. Il p
 **Validation locale du 16 décembre 2026 :** restauration, compilation Release et publication autonome `win-x64` réussies sur Windows 11 avec .NET 10.0.405, sans avertissement. Le mode fictif a été refusé avec les deux variables d'environnement en Production, puis a démarré avec les trois opt-in Development. Le certificat PFX temporaire de développement a permis de démarrer Kestrel en HTTPS sur le port 8443 et `/gateway/health` a répondu `status=ok`. Sur `POST /api/auth/login`, le compte autorisé `CONTOSO\\j.dupont` a produit HTTP 502 lorsque FastAPI était arrêté (preuve d'une tentative de proxy), tandis que `CONTOSO\\intrus` a produit HTTP 401. Cela valide le garde d'authentification fictive et le proxy jusqu'à sa destination, mais pas encore la vérification HMAC par FastAPI, la protection de l'en-tête de simulation relayé, le contrat Origin, le refus non-loopback ni Negotiate/Kerberos. Le certificat et la clé HMAC utilisés sont exclusivement temporaires et ne doivent pas être réutilisés.
 
 Ne pas publier ce mode comme configuration de production.
+
+### Validation de bout en bout du lot P3.4 — 16 décembre 2026
+
+La passerelle P3.4 a été republiée en autonome `win-x64`, puis démarrée en HTTPS sur le port 8443 avec un certificat PFX de développement conservé hors dépôt. Le backend FastAPI utilisait une base SQLite isolée et le même secret HMAC temporaire que la passerelle.
+
+Résultats observés depuis le client local :
+- `GET /api/auth/session` avec le cookie de session valide : **HTTP 200**, `authenticated=true`, profil agent et permissions présents.
+- Même route sans cookie : **HTTP 401**, session absente.
+- Même route avec cookie falsifié : **HTTP 401**, session invalide ou expirée.
+- `POST /api/auth/login` sans identité Windows : **HTTP 401` émis par Kestrel.
+- La publication .NET P3.4 a compilé et été publiée sans avertissement ni erreur.
+
+Cela valide le trajet local Kestrel → YARP → FastAPI → SQLite ainsi que la séparation entre authentification Windows au login et session applicative sur les requêtes suivantes. Les essais ont utilisé l'identité fictive CONTOSO en loopback ; ils ne qualifient pas encore Negotiate/Kerberos, SPN, le compte de service, le certificat de production, le Windows Server cible ni la charge de plus de 50 utilisateurs. Le certificat PFX et la clé HMAC de test sont temporaires et ne doivent pas être réutilisés en production.
+
