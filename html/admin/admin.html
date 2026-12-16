@@ -548,7 +548,12 @@
                   <input id="notification-rationnaire-enabled" type="checkbox" class="h-4 w-4">
                   CSV effectif rationnaire
                 </label>
-                <label class="text-xs text-slate-600">Chaque mercredi à <input id="notification-rationnaire-time" type="time" class="ml-1 rounded border border-slate-300 p-1.5"></label>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                  <label>Chaque <select id="notification-rationnaire-day" class="ml-1 rounded border border-slate-300 p-1.5">
+                    <option value="0">lundi</option><option value="1">mardi</option><option value="2">mercredi</option><option value="3">jeudi</option><option value="4">vendredi</option><option value="5">samedi</option><option value="6">dimanche</option>
+                  </select></label>
+                  <label>à <input id="notification-rationnaire-time" type="time" class="ml-1 rounded border border-slate-300 p-1.5"></label>
+                </div>
               </div>
               <p id="notification-rationnaire-last-run" class="text-[11px] text-slate-500"></p>
               <div id="notification-rationnaire-agents" class="max-h-56 overflow-y-auto rounded border border-slate-200 divide-y divide-slate-100"></div>
