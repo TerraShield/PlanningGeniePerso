@@ -37,6 +37,78 @@ function Resolve-LocalPath {
     return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
 }
 
+function Get-CertificateDnsNames {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate
+    )
+
+    $extension = $Certificate.Extensions |
+        Where-Object { $_.Oid.Value -eq "2.5.29.17" } |
+        Select-Object -First 1
+    if (-not $extension) { return @() }
+
+    # Parse the Subject Alternative Name DER directly. DNS names are context-
+    # specific tag 2 (0x82); this avoids localized Format() output.
+    $bytes = [byte[]]$extension.RawData
+    $names = New-Object System.Collections.Generic.List[string]
+    $index = 0
+
+    while ($index -lt $bytes.Length) {
+        $tag = $bytes[$index]
+        $index++
+        if ($index -ge $bytes.Length) { throw "Extension SAN DER tronquée." }
+
+        $lengthByte = [int]$bytes[$index]
+        $index++
+        if (($lengthByte -band 0x80) -eq 0) {
+            $length = $lengthByte
+        }
+        else {
+            $lengthOctets = $lengthByte -band 0x7F
+            if ($lengthOctets -eq 0 -or $lengthOctets -gt 4 -or
+                ($index + $lengthOctets) -gt $bytes.Length) {
+                throw "Longueur DER SAN invalide."
+            }
+            $length = 0
+            for ($n = 0; $n -lt $lengthOctets; $n++) {
+                $length = ($length * 256) + [int]$bytes[$index]
+                $index++
+            }
+        }
+
+        if (($index + $length) -gt $bytes.Length) {
+            throw "Valeur DER SAN tronquée."
+        }
+        if ($tag -eq 0x82 -and $length -gt 0) {
+            $names.Add([System.Text.Encoding]::ASCII.GetString($bytes, $index, $length))
+        }
+        $index += $length
+    }
+
+    return @($names)
+}
+
+function Test-CertificateDnsName {
+    param(
+        [string[]]$DnsNames,
+        [string]$HostName
+    )
+
+    foreach ($dnsName in $DnsNames) {
+        $candidate = $dnsName.TrimEnd(".").ToLowerInvariant()
+        $hostValue = $HostName.TrimEnd(".").ToLowerInvariant()
+        if ($candidate -eq $hostValue) { return $true }
+
+        if ($candidate.StartsWith("*.") -and
+            $hostValue.EndsWith($candidate.Substring(1)) -and
+            $hostValue.Split(".").Count -eq $candidate.Split(".").Count) {
+            return $true
+        }
+    }
+    return $false
+}
+
 if ($TargetVersion -and -not $AllowProfileSimulation) {
     throw "-TargetVersion est réservé aux essais. Ajoutez -AllowProfileSimulation pour rendre explicite une simulation ; ce rapport ne pourra alors jamais déclarer la production prête."
 }
@@ -184,10 +256,106 @@ try {
     if (-not (Test-Path -LiteralPath $certificate -PathType Leaf)) {
         throw "Fichier de certificat absent : $certificate"
     }
-    Add-ReadinessCheck "Fichier de certificat HTTPS" "PASS" $true "$certificate (présence vérifiée ; mot de passe, SAN, EKU, chaîne et dates à qualifier séparément)"
+
+    $passwordVariable = "Kestrel__Endpoints__Https__Certificate__Password"
+    $pfxPassword = [Environment]::GetEnvironmentVariable($passwordVariable, "Process")
+    $certificateCollection = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection
+    $certificateFlags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+
+    try {
+        if ([string]::IsNullOrEmpty($pfxPassword)) {
+            $certificateCollection.Import($certificate, "", $certificateFlags)
+        }
+        else {
+            $certificateCollection.Import($certificate, $pfxPassword, $certificateFlags)
+        }
+    }
+    catch {
+        throw "Impossible de charger le PFX. Vérifiez le fichier et la variable protégée $passwordVariable. Le mot de passe n'est jamais inscrit dans le rapport."
+    }
+
+    try {
+        if ($certificateCollection.Count -ne 1) {
+            throw "Le PFX doit contenir exactement un certificat ; nombre détecté=$($certificateCollection.Count)."
+        }
+
+        $serverCertificate = $certificateCollection[0]
+        if (-not $serverCertificate.HasPrivateKey) {
+            throw "Le certificat HTTPS ne possède pas de clé privée."
+        }
+
+        $nowUtc = [DateTime]::UtcNow
+        if ($nowUtc -lt $serverCertificate.NotBefore.ToUniversalTime() -or
+            $nowUtc -gt $serverCertificate.NotAfter.ToUniversalTime()) {
+            throw "Le certificat HTTPS n'est pas dans sa période de validité."
+        }
+
+        $ekuExtension = $serverCertificate.Extensions |
+            Where-Object { $_.Oid.Value -eq "2.5.29.37" } |
+            Select-Object -First 1
+        if (-not $ekuExtension) {
+            throw "L'extension EKU est absente ; l'usage serveur TLS ne peut pas être confirmé."
+        }
+        $enhancedKeyUsage = [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]$ekuExtension
+        $serverAuthPresent = @($enhancedKeyUsage.EnhancedKeyUsages |
+            Where-Object { $_.Value -eq "1.3.6.1.5.5.7.3.1" }).Count -gt 0
+        if (-not $serverAuthPresent) {
+            throw "L'EKU Server Authentication (1.3.6.1.5.5.7.3.1) est absente."
+        }
+
+        $dnsNames = @(Get-CertificateDnsNames -Certificate $serverCertificate)
+        if (-not $dnsNames -or $dnsNames.Count -eq 0) {
+            throw "Le certificat ne contient aucun SAN DNS."
+        }
+        if (-not $origin -or -not (Test-CertificateDnsName -DnsNames $dnsNames -HostName $origin.DnsSafeHost)) {
+            throw "Le SAN DNS du certificat ne correspond pas à l'hôte de PublicOrigin ($($origin.DnsSafeHost)). SAN détectés : $($dnsNames -join ', ')."
+        }
+
+        $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+        try {
+            $chainOk = $chain.Build($serverCertificate)
+            $chainDetails = (($chain.ChainStatus | ForEach-Object {
+                "$($_.Status): $($_.StatusInformation.Trim())"
+            }) -join "; ")
+        }
+        finally {
+            $chain.Dispose()
+        }
+
+        if (-not $chainOk) {
+            if ($isSimulation) {
+                Add-ReadinessCheck "Chaîne de confiance du certificat" "WARN" $true "Chaîne non approuvée en simulation : $chainDetails"
+            }
+            else {
+                throw "La chaîne du certificat n'est pas approuvée : $chainDetails"
+            }
+        }
+        else {
+            Add-ReadinessCheck "Chaîne de confiance du certificat" "PASS" $true "Chaîne approuvée par le magasin de certificats de la machine."
+        }
+
+        if ([string]::IsNullOrEmpty($pfxPassword)) {
+            if ($isSimulation) {
+                Add-ReadinessCheck "Protection du PFX" "WARN" $true "PFX chargé sans mot de passe ; acceptable uniquement pour la recette locale, pas pour la production."
+            }
+            else {
+                throw "Le PFX de production doit être protégé par un mot de passe fourni via $passwordVariable."
+            }
+        }
+        else {
+            Add-ReadinessCheck "Protection du PFX" "PASS" $true "PFX chargé via variable d'environnement protégée ; valeur non journalisée."
+        }
+
+        $certificateSummary = "PFX chargé ; clé privée présente ; EKU serveur OK ; SAN DNS=$($dnsNames -join ', ') ; validité $($serverCertificate.NotBefore.ToString('o')) à $($serverCertificate.NotAfter.ToString('o'))."
+        Add-ReadinessCheck "Certificat HTTPS" "PASS" $true $certificateSummary
+    }
+    finally {
+        $certificateCollection.Dispose()
+        $pfxPassword = $null
+    }
 }
 catch {
-    Add-ReadinessCheck "Fichier de certificat HTTPS" "FAIL" $true $_.Exception.Message
+    Add-ReadinessCheck "Certificat HTTPS" "FAIL" $true $_.Exception.Message
 }
 
 # 4. Existing SQLite database and local NTFS storage.
