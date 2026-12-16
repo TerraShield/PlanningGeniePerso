@@ -26,6 +26,7 @@ DEFAULT_AUDIENCE = "planninggenie-api"
 PROTOCOL_VERSION = "planninggenie-identity-v1"
 NONCE_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 SIGNATURE_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+AUDIENCE_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
 
 class SQLiteAssertionReplayStore:
@@ -84,7 +85,7 @@ class HmacWindowsIdentityProvider(IdentityProvider):
     ) -> None:
         if len(secret) < 32:
             raise ValueError("La clé HMAC doit contenir au moins 32 octets.")
-        if not audience or "\n" in audience or "\r" in audience:
+        if not AUDIENCE_PATTERN.fullmatch(audience):
             raise ValueError("Audience d'identité invalide.")
         if max_clock_skew_seconds < 1:
             raise ValueError("La fenêtre temporelle HMAC doit être positive.")
@@ -125,7 +126,7 @@ class HmacWindowsIdentityProvider(IdentityProvider):
 
         if not all((login, timestamp_text, nonce, signature, audience)):
             return None
-        if len(login) > 256 or login != login.strip():
+        if len(login) > 256 or not login.isascii() or login != login.strip():
             return None
         if any(ord(char) < 32 or ord(char) == 127 for char in login):
             return None
