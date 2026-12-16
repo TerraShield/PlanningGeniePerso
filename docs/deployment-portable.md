@@ -555,3 +555,20 @@ Cet audit est une inspection statique ciblée des points d'entrée, pages princi
 5. Vérifier les communications sortantes par inspection complète du dépôt et par essai réseau contrôlé ; la politique pare-feu serveur doit refuser les sorties Internet non nécessaires tout en autorisant les flux internes indispensables (notamment AD/DNS et relais SMTP approuvé si utilisé).
 
 Aucune modification de configuration de production, de certificat, de pare-feu, de DNS, de service ou de données n'a été effectuée dans cet audit.
+
+
+
+## P4.7 — préparation de compilation frontend hors ligne
+
+Un pipeline de compilation local est ajouté, sans encore retirer les références CDN des pages tant que le CSS compilé n'a pas été produit et contrôlé.
+
+- Configuration Tailwind CLI épinglée à la version 3.4.17 : deployment/frontend/tailwind.config.cjs.
+- Feuille d'entrée : deployment/frontend/tailwind.input.css.
+- Script PowerShell : deployment/scripts/Build-PlanningGenieOfflineFrontend.ps1.
+- Sortie attendue : html/assets/css/planninggenie.css.
+- Le scan Tailwind couvre les fichiers HTML/JS sous html, les templates HTML/JS et les sources Python pour récupérer les classes statiques utilisées par les vues et fragments.
+- Les couleurs Marianne sont basées sur des variables CSS afin de préserver les palettes distinctes des pages d'accueil, Agent, Administration et Manager dans une feuille compilée commune.
+- La compilation s'exécute sur la machine de préparation. Sans -TailwindCliPath, npx récupère la version épinglée ; cette opération peut nécessiter Internet sur la machine de préparation. Le serveur cible n'exécute jamais Node, npm ou npx.
+- Le script refuse un CSS absent, anormalement petit ou contenant des références réseau externes.
+
+**État : pipeline publié, compilation locale et contrôle visuel/fonctionnel en attente.** Les balises Tailwind CDN des pages ne doivent être retirées qu'après génération du CSS, vérification de la couverture des classes (y compris classes construites dynamiquement) et validation des interfaces. À ce stade, le frontend n'est donc pas encore autonome hors ligne.
