@@ -1,4 +1,4 @@
-"""CSV/XLSX exchange for the two-week collective catering headcount."""
+"""CSV/XLSX rationnaire exchange: one week in CSV, two weeks in the XLSX template."""
 
 import csv
 import copy
@@ -72,6 +72,18 @@ def _validate_two_weeks(week_starts: list[date], today: date | None = None) -> l
         raise ValueError(
             "Le fichier rationnaire doit couvrir exactement les deux semaines "
             "à partir du lundi suivant."
+        )
+    return unique
+
+def _validate_csv_weeks(week_starts: list[date], today: date | None = None) -> list[date]:
+    unique = sorted(set(week_starts))
+    expected_start = _next_week_monday(today or date.today())
+    one_week = [expected_start]
+    legacy_two_weeks = [expected_start, expected_start + timedelta(days=7)]
+    if unique not in (one_week, legacy_two_weeks):
+        raise ValueError(
+            "Le CSV rationnaire doit couvrir la semaine à partir du lundi suivant "
+            "(les anciens fichiers de deux semaines restent acceptés)."
         )
     return unique
 
@@ -245,7 +257,7 @@ def parse_rationnaire_upload(raw: bytes, filename: str) -> list[dict]:
     if suffix == ".csv":
         rows = _parse_csv(raw)
         if rows:
-            _validate_two_weeks([row["week_start"] for row in rows])
+            _validate_csv_weeks([row["week_start"] for row in rows])
     elif suffix == ".xlsx":
         rows = _parse_xlsx(raw)
     else:
@@ -436,15 +448,15 @@ def export_rationnaire_csv(conn: sqlite3.Connection, agent_ids: list[int], today
     stream = io.StringIO(newline="")
     writer = csv.writer(stream, delimiter=";", lineterminator="\r\n")
     writer.writerow(["Grade", "Nom", "Semaine", *[header.replace("_", " ").title() for header in MEAL_HEADERS]])
+    week_start = days[0]
     for agent in agents:
         agent_id = int(agent["id_agent"])
-        for week_start in (days[0], days[7]):
-            values = []
-            for offset in range(7):
-                day = (week_start + timedelta(days=offset)).isoformat()
-                eats = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
-                values.extend((eats, eats))
-            writer.writerow([agent.get("code_grade") or "", agent["nom"], _iso_week_label(week_start), *values])
+        values = []
+        for offset in range(7):
+            day = (week_start + timedelta(days=offset)).isoformat()
+            eats = int(agent_id in eligible.get(day, set()) and (agent_id, day) not in excluded)
+            values.extend((eats, eats))
+        writer.writerow([agent.get("code_grade") or "", agent["nom"], _iso_week_label(week_start), *values])
     return ("\ufeff" + stream.getvalue()).encode("utf-8")
 
 
