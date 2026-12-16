@@ -524,3 +524,34 @@ Les réponses de refus sont produites par le middleware transversal avant les tr
 **P4.5 — contrôles du certificat implémentés et testés en simulation, 16 décembre 2026 :** le script de readiness charge le PFX, valide la clé privée, la période de validité, l'EKU Server Authentication et le SAN DNS correspondant à `PublicOrigin`. Le parseur SAN DER a été corrigé pour parcourir la séquence ASN.1 externe avant les entrées DNS (commit `04ae78a`). Sur l'installation isolée, le certificat `CN=localhost` est reconnu : contrôle `Certificat HTTPS` PASS, SAN DNS=localhost, EKU serveur et clé privée présents, dates valides. La chaîne auto-signée non approuvée et le PFX sans mot de passe sont tous deux WARN en simulation. Le rapport indique `failedRequiredChecks=0`, `simulation=True` et `productionReady=False`. Cette validation a été effectuée sur Windows 11 avec profil Windows Server 2022 simulé ; elle ne qualifie aucun certificat ni serveur de production.
 
 **Étapes restantes avant toute production :** obtenir un certificat approuvé avec SAN DNS réel, protéger le PFX/la clé privée avec un mot de passe et des ACL adaptées, restreindre `AllowedHosts` au DNS approuvé, puis préparer la recette AD/Negotiate/Kerberos, SPN, compte de service, ACL NTFS, pare-feu, sauvegarde/restauration, supervision et charge sur un véritable Windows Server. Ne pas réutiliser le certificat localhost ni le mode de développement de cette campagne.
+
+
+## P4.6 — audit de confinement réseau (16 décembre 2026)
+
+### Décisions d'architecture qui remplacent les hypothèses DNS précédentes
+
+- PlanningGénie ne nécessite aucun accès Internet à l'exécution et ne doit contacter aucun service public ou tiers.
+- Aucun DNS applicatif dédié ne sera créé. L'accès utilisateur est prévu via le nom réseau existant du serveur Windows, sur HTTPS et le port retenu. Le nom machine exact reste à relever sur le serveur cible ; il servira au SAN du certificat et à l'origine publique, sans créer d'alias DNS applicatif.
+- Le partage réseau ne sert qu'à distribuer le lanceur statique. Le navigateur est redirigé vers l'origine HTTPS interne ; les appels API sont ensuite relatifs à cette même origine.
+- Les échanges internes autorisés sont navigateur/poste → Kestrel, Kestrel → FastAPI sur loopback, FastAPI → SQLite locale, et les communications nécessaires à l'authentification Windows/AD. Un relais SMTP n'est autorisé que s'il est explicitement confirmé comme interne et approuvé ; aucune destination externe ne doit être configurée.
+
+### Résultats statiques observés sur la branche
+
+- Dépendance externe bloquante : html/index.html, html/agent/agent.html, html/admin/admin.html, html/manager/manager.html et html/manager/delegations.html chargent Tailwind depuis https://cdn.tailwindcss.com. Ces pages ne sont donc pas autonomes hors ligne aujourd'hui. html/secretariat/secretariat.html ne présente pas cette référence dans son en-tête.
+- Les scripts applicatifs examinés utilisent des URL relatives (/api/...) pour les appels métier ; aucun endpoint HTTP externe n'a été observé dans les fichiers JS principaux examinés.
+- Le lanceur deployment/launcher/index.html ne fait pas d'appel fetch depuis file:// ; il redirige vers une origine HTTPS configurée. Son générateur accepte actuellement toute origine HTTPS syntaxiquement valide : la restriction à une adresse interne devra être explicitée dans le contrôle de configuration.
+- La passerelle utilise Kestrel sur 0.0.0.0:8443 et YARP vers http://127.0.0.1:8000/. Le backend est bien limité à loopback. AllowedHosts vaut actuellement * et doit être restreint au nom réseau réel du serveur, sans inventer de DNS applicatif.
+- Les notifications utilisent SMTP configurable par SMTP_HOST, SMTP_PORT et SMTP_SECURITY. Le code ne garantit pas à lui seul que l'hôte SMTP est interne : la configuration de production devra imposer un relais interne autorisé, ou désactiver les notifications tant qu'il n'est pas fourni. Ne pas configurer un SMTP public.
+- Le script de préparation du runtime exécute pip install vers un répertoire cible. Cette opération appartient à la construction du package sur la machine de préparation, jamais au serveur en production. Les roues/dépendances doivent être préassemblées et vérifiées avant transfert ; aucun pip, NuGet ou téléchargement de dépendance ne doit être exécuté au démarrage.
+
+Cet audit est une inspection statique ciblée des points d'entrée, pages principales, scripts applicatifs principaux, passerelle, notifications et script de construction. Il ne constitue pas encore une preuve exhaustive d'absence de toute communication sortante. Une campagne de recherche sur tous les fichiers, puis un test réseau en environnement isolé avec journalisation/filtrage des sorties, restent requis.
+
+### Correctifs à réaliser avant qualification hors ligne
+
+1. Remplacer le chargement Tailwind CDN par une feuille CSS compilée et servie localement, versionnée dans le package. La compilation doit être faite sur la machine de préparation ; aucun CDN ni Node/npm ne sera requis sur le serveur.
+2. Ajouter un contrôle de configuration qui refuse les origines de lanceur non internes selon la politique retenue et documente l'usage du nom machine existant.
+3. Remplacer AllowedHosts: * par une configuration explicite liée au nom machine réellement utilisé ; le nom sera relevé sur le serveur cible avant génération du certificat et configuration finale.
+4. Encadrer SMTP par une liste/validation de relais internes approuvés et désactiver l'envoi si aucun relais interne n'est configuré.
+5. Vérifier les communications sortantes par inspection complète du dépôt et par essai réseau contrôlé ; la politique pare-feu serveur doit refuser les sorties Internet non nécessaires tout en autorisant les flux internes indispensables (notamment AD/DNS et relais SMTP approuvé si utilisé).
+
+Aucune modification de configuration de production, de certificat, de pare-feu, de DNS, de service ou de données n'a été effectuée dans cet audit.
