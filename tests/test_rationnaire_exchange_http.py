@@ -200,10 +200,22 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
         self.assertEqual(response.json()["agents_traites"], 2)
         self.assertEqual(response.json()["files_processed"], 2)
         with closing(sqlite3.connect(self.db_path)) as conn:
-            self.assertEqual(conn.execute(
-                "SELECT COUNT(*) FROM repas_exclusions WHERE date_jour IN (?,?)",
-                (self.week1.isoformat(), (self.week1 + timedelta(days=1)).isoformat()),
-            ).fetchone()[0], 2)
+            exclusions = {
+                (int(row["id_agent"]), str(row["date_jour"]))
+                for row in conn.execute(
+                    "SELECT id_agent,date_jour FROM repas_exclusions WHERE date_jour IN (?,?)",
+                    (self.week1.isoformat(), (self.week1 + timedelta(days=1)).isoformat()),
+                ).fetchall()
+            }
+            # Two exclusions already exist in the fixture; the import adds Monday for DUPONT.
+            self.assertEqual(
+                exclusions,
+                {
+                    (self.present_id, self.week1.isoformat()),
+                    (self.present_id, (self.week1 + timedelta(days=1)).isoformat()),
+                    (self.excluded_id, (self.week1 + timedelta(days=1)).isoformat()),
+                },
+            )
 
     def test_multiple_rationnaire_files_are_rejected_without_partial_changes(self):
         valid = self.csv_bytes([self.row("CBA", "DUPONT", self.week1, {"lundi_midi": 0, "lundi_soir": 0})])
