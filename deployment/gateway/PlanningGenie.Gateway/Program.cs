@@ -100,7 +100,7 @@ builder.Services
             var login = identity.Name;
             if (login.Length > 256 ||
                 login != login.Trim() ||
-                login.Any(char.IsControl))
+                login.Any(character => !char.IsAscii(character) || char.IsControl(character)))
             {
                 throw new InvalidOperationException(
                     "Le nom de compte Windows authentifié est invalide.");
