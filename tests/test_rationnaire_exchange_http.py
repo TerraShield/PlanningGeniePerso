@@ -170,6 +170,19 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
         day_excluded = next(row for row in rows if row["Nom"] == "PETIT")
         self.assertEqual((day_excluded["Mardi Midi"], day_excluded["Mardi Soir"]), ("0", "0"))
 
+    def test_single_week_csv_export_can_be_imported_again(self):
+        with self.client("meal.admin") as client:
+            csrf = self.login(client)
+            exported = client.get("/api/admin/rationnaire/export?format=csv")
+            self.assertEqual(exported.status_code, 200, exported.text)
+            imported = client.post(
+                "/api/admin/rationnaire/import",
+                files={"file": ("rationnaire.csv", exported.content, "text/csv")},
+                headers=csrf,
+            )
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(imported.json()["agents_traites"], 8)
+
     def test_admin_can_import_multiple_single_week_csv_files_atomically(self):
         first = self.csv_bytes([self.row("CBA", "DUPONT", self.week1, {"lundi_midi": 0, "lundi_soir": 0})])
         second = self.csv_bytes([self.row("CBA", "PETIT", self.week1, {"mardi_midi": 0, "mardi_soir": 0})])
@@ -208,6 +221,7 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
                 headers=csrf,
             )
         self.assertEqual(response.status_code, 422, response.text)
+        self.assertIn("rationnaire-invalide.csv", response.text)
         with closing(sqlite3.connect(self.db_path)) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM repas_exclusions").fetchone()[0], before)
 
