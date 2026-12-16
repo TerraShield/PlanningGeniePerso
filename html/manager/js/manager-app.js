@@ -18,7 +18,7 @@ import {
   renderTeamList,
   renderTilesSettings,
   switchNav,
-} from "./manager-views.js?v=5";
+} from "./manager-views.js?v=6";
 
 const today = toLocalIsoDate(new Date());
 const state = {
@@ -193,6 +193,40 @@ function bindEvents() {
 
   document.addEventListener("click", (event) => {
     if (contextMenu && !contextMenu.contains(event.target)) hideContextMenu();
+  });
+
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-manager-rationnaire-export]");
+    if (!button) return;
+    const format = button.dataset.managerRationnaireExport;
+    const status = document.getElementById("manager-rationnaire-export-feedback");
+    button.disabled = true;
+    try {
+      const response = await fetch(`/api/manager/rationnaire/export?format=${encodeURIComponent(format)}`, {
+        credentials: "same-origin", cache: "no-store",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || `Erreur HTTP ${response.status}`);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `effectif-rationnaire.${format}`;
+      link.click();
+      URL.revokeObjectURL(url);
+      if (status) {
+        status.textContent = "Export rationnaire téléchargé.";
+        status.className = "mb-2 min-h-[1rem] text-[11px] text-emerald-700";
+      }
+    } catch (error) {
+      if (status) {
+        status.textContent = error.message;
+        status.className = "mb-2 min-h-[1rem] text-[11px] text-rose-700";
+      }
+    } finally {
+      button.disabled = false;
+    }
   });
 
   document.getElementById("btn-prev-week")?.addEventListener("click", async () => {

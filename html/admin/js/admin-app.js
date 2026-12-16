@@ -7,6 +7,8 @@ import { setupAdminPlaces } from "./admin-places.js";
 import { setupAdminData } from "./admin-data.js";
 import { setupAdminCsvImport } from "./admin-csv-import.js";
 import { setupAdminSpa } from "./admin-spa.js";
+import { setupAdminRationnaireExchange } from "./admin-rationnaire.js";
+import { setupAdminNotifications } from "./admin-notifications.js";
 
 function escapeHtml(val) {
   return String(val ?? "")
@@ -95,6 +97,8 @@ const adminData = setupAdminData({ adminState, adminApiUrl, adminFetch, escapeHt
 loadAdminData = adminData.loadAdminData;
 const adminCsvImport = setupAdminCsvImport({ adminApiUrl, adminFetch, loadAdminData: reloadAdminData });
 const adminSpa = setupAdminSpa({ adminApiUrl, adminFetch, loadAdminData: reloadAdminData });
+const adminRationnaireExchange = setupAdminRationnaireExchange({ adminApiUrl, adminFetch });
+const adminNotifications = setupAdminNotifications({ adminApiUrl, adminFetch, escapeHtml });
 
 async function initAdminPage() {
   const statusBadge = document.getElementById("admin-status-badge");
@@ -135,6 +139,8 @@ async function initAdminPage() {
   adminCsvImport.bindImportAgentsCsv();
   adminCsvImport.bindExportAgentsCsv();
   adminSpa.bind();
+  adminRationnaireExchange.bind();
+  adminNotifications.bind();
   adminUsers.bindRoleModal();
   await loadAdminData();
 }

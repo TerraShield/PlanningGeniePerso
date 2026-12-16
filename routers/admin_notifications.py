@@ -1,0 +1,119 @@
+"""Admin-only configuration and test delivery for scheduled notifications."""
+
+import json
+import os
+import re
+import smtplib
+import sqlite3
+from typing import Callable
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from db.connection import DatabaseConnectionManager
+from routers.admin_common import _require_admin
+from services.email_notifications import send_message
+from services.notification_config import get_notification_config, save_notification_config
+from services.notification_content import build_notification_message
+
+
+class NotificationScheduleUpdate(BaseModel):
+    enabled: bool
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(ge=0, le=59)
+    recipient_agent_ids: list[int]
+
+
+class NotificationConfigUpdate(BaseModel):
+    rationnaire: NotificationScheduleUpdate
+    spa: NotificationScheduleUpdate
+
+
+class NotificationTestRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+def build_admin_notifications_router(*, get_db_manager: Callable, get_current_agent: Callable) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/api/admin/notifications/config")
+    def read_notification_config(
+        agent: dict = Depends(get_current_agent),
+        db: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        with db.connect() as conn:
+            _require_admin(conn, agent)
+            conn.row_factory = sqlite3.Row
+            config = get_notification_config(conn)
+            agents = [
+                {
+                    "id_agent": int(row["id_agent"]),
+                    "nom": row["nom"],
+                    "prenom": row["prenom"],
+                    "email": row["email"],
+                }
+                for row in conn.execute(
+                    """SELECT id_agent,nom,prenom,email FROM agents
+                       WHERE COALESCE(actif,1)=1 ORDER BY nom,prenom,id_agent"""
+                ).fetchall()
+            ]
+            return {
+                "config": config,
+                "agents": agents,
+                "smtp_configured": bool(os.environ.get("SMTP_HOST", "").strip() and os.environ.get("SMTP_FROM", "").strip()),
+            }
+
+    @router.put("/api/admin/notifications/config")
+    def write_notification_config(
+        payload: NotificationConfigUpdate,
+        agent: dict = Depends(get_current_agent),
+        db: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        submitted = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+        with db.connect(immediate=True) as conn:
+            actor_id = _require_admin(conn, agent)
+            try:
+                config = save_notification_config(conn, submitted, actor_id)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            return {"config": config}
+
+    @router.post("/api/admin/notifications/{kind}/test")
+    def send_notification_test(
+        kind: str,
+        payload: NotificationTestRequest,
+        agent: dict = Depends(get_current_agent),
+        db: DatabaseConnectionManager = Depends(get_db_manager),
+    ):
+        if kind not in {"rationnaire", "spa"}:
+            raise HTTPException(status_code=404, detail="Type de notification inconnu.")
+        address = payload.email.strip()
+        if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+", address):
+            raise HTTPException(status_code=422, detail="Adresse e-mail invalide.")
+        with db.connect() as conn:
+            actor_id = _require_admin(conn, agent)
+            try:
+                settings, message, attachments = build_notification_message(conn, kind, [address])
+            except ValueError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+        try:
+            send_message(settings, message)
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except (OSError, smtplib.SMTPException) as exc:
+            raise HTTPException(status_code=502, detail="Échec de l'envoi SMTP. Vérifiez le relais et les journaux du serveur.") from exc
+
+        with db.connect(immediate=True) as conn:
+            conn.execute(
+                """INSERT INTO historique_audit(id_auteur,type_action,cible_table,nouvelles_valeurs,details)
+                   VALUES(?, 'TEST_NOTIFICATION', ?, ?, ?)""",
+                (
+                    actor_id,
+                    kind,
+                    json.dumps({"destinataire_test": address, "pieces_jointes": [name for name, _, _ in attachments]}, ensure_ascii=False),
+                    f"E-mail de test {kind} envoyé à {address}.",
+                ),
+            )
+        return {"status": "ok", "message": f"E-mail de test {kind} envoyé à {address}.", "attachments": [name for name, _, _ in attachments]}
+
+    return router

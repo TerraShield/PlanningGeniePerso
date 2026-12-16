@@ -81,7 +81,7 @@ Aucune modification de contrat ou correction métier opportuniste dans un commit
 | Régression | Suite complète `python -m unittest discover -s tests -v` |
 | Manuel | Recette ciblée si l'interface ou le parcours utilisateur change |
 
-Référence actuelle confirmée par l'utilisateur : **103 tests OK** après les extractions Agent, Manager et Admin déjà validées. Chaque nouveau lot reste soumis à une nouvelle exécution locale de la suite complète.
+Référence historique des lots d'extraction : 103 tests OK. La suite a depuis progressé ; dernier résultat communiqué par l'utilisateur le 16 décembre 2026 : **164 tests OK**. Chaque nouveau lot reste soumis à une nouvelle exécution locale de la suite complète.
 
 ### F. Dimension Git / livraison
 
@@ -137,7 +137,7 @@ Ordre strict :
 
 ### Lot 5 – Frontend
 
-**État au 15 décembre 2026 :** lots 5.1 à 5.9 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit, lieux, chargement des données, import CSV, bootstrap) extraits ; initialisateurs Admin raccordés et revue statique effectuée. L'audit Agent/Manager confirme les modules dédiés déjà en place, les parcours de suppléance et planning distincts, et cache-busting actualisé pour le retour M4. Recette navigateur M4 à faire. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
+**État au 15 décembre 2026 :** lots 5.1 à 5.9 (API HTTP, préférences/navigation, utilisateurs/rôles, positions, historique/audit, lieux, chargement des données, import CSV, bootstrap) extraits ; initialisateurs Admin raccordés et revue statique effectuée. L'audit Agent/Manager confirme les modules dédiés déjà en place, les parcours de suppléance et planning distincts, et cache-busting actualisé pour le retour M4. Recette navigateur M4 confirmée par l'utilisateur. L'anomalie préexistante `DEFAULT_ADMIN_TILES` non déclarée a été corrigée en définissant les cinq sections réelles de `admin.html` dans `admin-preferences.js`.
 1. [x] Cartographier les fonctions, états, événements et appels API d'`admin-app.js` (1 125 lignes avant extraction ; script chargé comme module ES ; sections : préférences/navigation, utilisateurs/rôles, positions, audit, lieux, KPI/chargement, import CSV).
 2. [x] Extraire les helpers HTTP dans `html/admin/js/admin-api.js` ; `admin-app.js` les importe comme module ES, sans changement des appels ni des options fetch.
 3. [x] Extraire préférences/navigation dans `html/admin/js/admin-preferences.js`, avec injection explicite de l'état et des helpers UI.
@@ -318,7 +318,7 @@ Fichiers concernés : `routers/manager_positions.py`, `html/manager/js/manager-a
 
 Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactoring-plan.md`, `docs/CODEX_HANDOFF.md`.
 
-### Lot CSV, SPA et effectif rationnaire — en cours
+### Lot CSV, SPA et effectif rationnaire — terminé
 
 **Plan de travail :**
 
@@ -326,8 +326,8 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 2. [x] Cartographier les contrôles d'import/export actuels et leurs autorisations.
 3. [x] Raccorder l'export CSV des agents au même contrat que l'import existant, avec accès Admin et test d'aller-retour.
 4. [x] Confirmer le contrat SPA : rapprochement exact nom/prénom, import atomique Admin, positions VALIDÉES/EN_ATTENTE non terminées, sans création ni désactivation d'agents.
-5. [ ] Implémenter les imports/exports CSV et XLSX du rationnaire selon les règles confirmées, avec tests.
-6. [ ] Exécuter les tests ciblés puis la suite complète après le lot rationnaire ; documenter les limites et le résultat.
+5. [x] Implémenter les imports/exports CSV et XLSX du rationnaire selon les règles confirmées, avec tests.
+6. [x] Exécuter les tests ciblés puis la suite complète après le lot rationnaire ; documenter les limites et le résultat.
 
 **Constats vérifiés :**
 
@@ -353,7 +353,34 @@ Fichiers concernés : `tests/test_manager_delegations_http.py`, `docs/refactorin
 - [x] Nettoyer le modèle embarqué des valeurs d'exemple et métadonnées personnelles ; ajouter le grade CBA du modèle par migration.
 - [x] Tester import/export CSV et XLSX, aller-retour, agrandissement du tableau, périmètres, configuration Admin et rejet atomique d'un agent absent.
 
-**Décisions rationnaire déjà confirmées, implémentation encore à faire :** deux semaines à compter du lundi prochain, même règle de repas sur les 14 créneaux, exclusion non-mangeant valable toute la journée ; CSV combiné avec la semaine identifiée ; import limité aux agents existants et rejet atomique des valeurs Midi/Soir contradictoires. Les règles de comptage doivent être configurables dans l'Admin.
+**Rationnaire — implémenté :** Admin exporte tous les agents actifs en CSV/XLSX et importe les deux formats de façon atomique ; Manager exporte uniquement son équipe. Les exports portent sur les deux semaines à compter du lundi suivant et appliquent la même règle de repas sur les 14 créneaux, avec exclusion non-mangeant valable toute la journée. Le CSV est combiné et identifie chaque semaine. L'import ne crée aucun agent : les lignes sont rapprochées par nom et grade, les jours 0/0 créent une exclusion, 1/1 la retirent, les paires vides conservent l'état, et toute paire contradictoire ou tout agent absent/ambigu fait rejeter le fichier entier. Le classeur reprend le modèle fourni et ses formules. Les modifications d'exclusion sont auditées. Les tests couvrent les deux formats, les droits, l'atomicité et l'agrandissement du modèle.
 
 
-**Validation finale du lot agents/SPA (15 décembre 2026) :** `python -m unittest discover -s tests -v` — 142 tests OK. Contrôle syntaxique `node --check` sur `admin-spa.js`, `admin-app.js`, `admin-csv-import.js` et `manager-app.js` — OK. Kit de données fictives et lanceur isolé versionnés sous `tests/fixtures/import_export_kit/`. Les imports/exports fichier du rationnaire restent hors de ce lot et non implémentés.
+**Validation du lot agents/SPA/rationnaire (16 décembre 2026) :** la suite complète et les vérifications de syntaxe JavaScript sont consignées dans `docs/validation.md`. Le kit fictif sous `tests/fixtures/import_export_kit/` comprend aussi des CSV/XLSX d'import rationnaire valides et invalides.
+
+### Lot notifications e-mail — interface Admin et planificateur configurables
+
+- [x] Générer les pièces jointes avec les exports existants : CSV rationnaire hebdomadaire ; SPA CSV et XLSX quotidien.
+- [x] Ajouter une interface Admin pour sélectionner les agents ayant une adresse e-mail, modifier les heures et envoyer un e-mail de test à une adresse saisie.
+- [x] Protéger les routes de lecture, modification et test par le contrôle Admin côté serveur ; auditer les changements et essais.
+- [x] Ajouter un transport SMTP configurable, un mode `--dry-run` et des tests avec transport simulé.
+- [x] Ajouter une tâche Windows légère qui vérifie chaque minute les heures configurables (SPA quotidien, rationnaire le mercredi) et évite les doubles envois le même jour.
+- [ ] Renseigner l'adresse du relais et l'expéditeur fournis par l'équipe informatique, puis vérifier une livraison réelle.
+- [ ] Enregistrer la tâche sur le serveur cible avec le compte de service et contrôler le premier déclenchement.
+
+La configuration opérationnelle et les étapes de recette sont décrites dans `docs/notifications.md`. Tant que le relais SMTP et l'expéditeur ne sont pas fournis, le bouton d'essai ne peut pas livrer de courriel et la tâche ne doit pas être activée. Les listes de destinataires sont configurées par l'Admin depuis la liste des agents actifs.
+
+La configuration des destinataires et horaires est conservée en JSON dans `parametres_application` ; les essais et changements d'Admin sont écrits dans l'audit. Le compte destinataire est validé comme actif et doté d'une adresse lors de l'enregistrement, puis son e-mail courant est relu à chaque envoi.
+
+**Validation du lot notifications et échanges (16 décembre 2026) :** suite complète communiquée par l'utilisateur — `python -m unittest discover -s tests -v` : **164 tests OK**. Contrôles de syntaxe JavaScript et PowerShell confirmés OK par l'utilisateur. Recettes navigateur des parcours d'import/export et de l'interface de notifications confirmées OK par l'utilisateur. Le test SMTP réel et l'enregistrement de la tâche sur le serveur cible restent à faire après réception des paramètres IT.
+
+
+### Clôture de la branche `feature/local-work-review` — 16 décembre 2026
+
+- [x] Correction du répertoire de travail de la tâche Windows planifiée afin de permettre l'import du module `jobs` quel que soit le répertoire de démarrage du Planificateur de tâches.
+- [x] Restriction de l'import rationnaire aux deux semaines exactes commençant le lundi suivant ; ajout d'un test HTTP de rejet des périodes non conformes.
+- [x] Incrément du cache-busting de `manager-views.js` (`v=6`).
+- [x] Suite complète communiquée par l'utilisateur : 164 tests OK.
+- [x] Contrôles de syntaxe JavaScript et PowerShell confirmés OK.
+- [x] Recettes navigateur des fonctionnalités d'import/export et de configuration des notifications confirmées OK.
+- [ ] Livraison SMTP réelle et enregistrement de la tâche sur le serveur de production, en attente des paramètres et validations de l'équipe informatique.

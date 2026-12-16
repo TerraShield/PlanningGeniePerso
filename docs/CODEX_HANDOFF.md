@@ -1,6 +1,6 @@
 # PlanningGénie — passation exhaustive vers Codex
 
-Document de continuité généré le 15 décembre 2026 à partir de l'historique de travail et du plan de refactoring du dépôt. Il décrit l'état connu, les décisions et les précautions. Le dépôt local est la source de vérité pour le code; GitHub est la source de vérité pour les commits distants. Vérifier les états réels avant toute action.
+Document de continuité mis à jour le 16 décembre 2026 à partir de l'historique de travail et du plan de refactoring du dépôt. Il décrit l'état connu, les décisions et les précautions. Le dépôt local est la source de vérité pour le code; GitHub est la source de vérité pour les commits distants. Vérifier les états réels avant toute action.
 
 ## 1. Mission et contexte
 
@@ -40,7 +40,7 @@ Le travail doit rester incrémental, réversible, couvert par des tests et valid
 - Ne jamais prétendre avoir exécuté les tests sur le PC de l'utilisateur. Rapporter exactement les commandes et résultats réellement exécutés.
 - Après chaque lot : résumer fichiers/changements, expliquer les décisions, demander/attendre les tests locaux, puis seulement poursuivre après validation.
 - Mettre à jour docs/refactoring-plan.md à chaque lot.
-- Le chantier import/export a été explicitement relancé par l'utilisateur. L'export CSV des agents et les imports/exports SPA CSV/XLSX sont implémentés ; les imports/exports fichiers du rationnaire restent à faire.
+- Le chantier import/export agents, SPA et rationnaire est implémenté en CSV/XLSX. L'Admin peut configurer les horaires et les agents destinataires des notifications depuis son tableau de bord, et envoyer des tests à une adresse saisie. Le planificateur Windows lit ces réglages. Le relais SMTP et l'installation serveur restent à configurer avec l'équipe IT.
 
 ## 4. Architecture à préserver
 
@@ -233,12 +233,14 @@ Ne pas considérer un lot ultérieur validé simplement parce qu'un ancien total
 
 ## 11. Prochaines étapes
 
-### Import / export CSV et XLSX — état au 15 décembre 2026
+### Import / export CSV et XLSX — état au 16 décembre 2026
 - Export/import CSV des agents : export Admin implémenté et aller-retour testé ; champs optionnels vides conservés pour les agents existants et rôle AGENT par défaut pour les nouveaux.
 - SPA CSV/XLSX : import atomique Admin, exports Admin et Manager, paramètres de mapping grade, migration CBA et modèle SPA assaini implémentés.
-- Suite complète après ces changements : 142 tests OK avec `python -m unittest discover -s tests -v`. Syntaxe des scripts JS modifiés vérifiée par `node --check`.
+- Rationnaire CSV/XLSX : exports Admin tous agents actifs et Manager équipe directe ; import Admin atomique limité aux agents actifs existants, avec rapprochement nom+grade et gestion des exclusions de journée.
+- Les données de recette rationnaire valides et invalides sont régénérables avec `tests/fixtures/import_export_kit/generate-rationnaire-fixtures.py`.
+- Notifications : `html/admin/js/admin-notifications.js` et `routers/admin_notifications.py` gèrent la configuration Admin ; `jobs/send_scheduled_notification.py` vérifie les horaires chaque minute et envoie selon la configuration ; `scripts/Register-PlanningGenieNotifications.ps1` crée la tâche Windows de vérification. Configuration et limites : `docs/notifications.md`.
+- Suite complète après configuration Admin des notifications : 163 tests OK (`python -m unittest discover -s tests -q`), incluant 10 tests de notifications/API Admin. Le mode CLI `--dry-run` fonctionne avec les données fictives ; aucun mail réseau ni tâche enregistrée sur le serveur n'a été testé. La nouvelle interface doit passer une recette visuelle.
 - Kit de recette fictif versionné dans `tests/fixtures/import_export_kit/` ; il comprend une base SQLite isolée et des fichiers CSV/XLSX valides et invalides.
-- Import/export fichier du rationnaire non implémentés ; garder ce lot dans les prochaines étapes.
 
 M1, M2, M3, M4 et le tableau Secrétariat sont intégrés dans la branche locale. Les suites automatisées passent ; recette visuelle M4/Secrétariat non réalisée dans cet environnement.
 
@@ -259,4 +261,4 @@ Le plan directeur docs/refactoring-plan.md reste la feuille de route opérationn
 
 ## 13. Prompt de démarrage conseillé pour Codex
 
-Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. La branche main contient M1–M4, le tableau Secrétariat adapté, l'export CSV agents et les imports/exports SPA CSV/XLSX. Le rationnaire fichier reste à implémenter. Dernière suite complète : 142 tests OK après le lot SPA/agents. Protège les modifications et fichiers non suivis ; ne pousse pas sans demande explicite.
+Tu reprends le projet PlanningGénie. Lis intégralement docs/CODEX_HANDOFF.md et docs/refactoring-plan.md. La branche main contient M1–M4, le tableau Secrétariat adapté, les échanges agents, SPA et rationnaire CSV/XLSX. Lis docs/validation.md pour le dernier résultat des tests. Protège les fichiers locaux non suivis et les résultats de benchmark ; ne pousse pas sans demande explicite.
