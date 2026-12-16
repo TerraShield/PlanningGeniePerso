@@ -312,3 +312,20 @@ Ce résultat valide le packaging Python autonome sur la machine de préparation 
 La prochaine implémentation est une passerelle ASP.NET Core/Kestrel auto-hébergée et publiée en autonome `win-x64`, utilisant Windows Negotiate et YARP. Kestrel terminera HTTPS et relaiera vers Uvicorn en HTTP sur `127.0.0.1`. Le proxy devra supprimer les en-têtes d'identité entrants et créer un assertion signé depuis le principal authentifié. FastAPI vérifiera cet assertion via un `IdentityProvider` dédié.
 
 Le secret partagé ne sera jamais commité. L'accès réseau direct à Uvicorn sera interdit. La passerelle ne sera pas considérée prête tant que compilation, tests de falsification/rejeu et recette Kerberos/SPN sur serveur cible ne seront pas réalisés. Le script historique `Start-PlanningGenie.ps1` (HTTPS Uvicorn direct) est un prototype intermédiaire, pas le démarrage cible.
+
+
+## 15. Prototype de passerelle ASP.NET Core — lot P3.1
+
+Le squelette initial est dans `deployment/gateway/`. Il cible .NET 10, utilise `Microsoft.AspNetCore.Authentication.Negotiate` et YARP 2.3.0, expose Kestrel en HTTPS (port prototype 8443) et relaie vers FastAPI sur `127.0.0.1:8000`.
+
+La politique d'autorisation par défaut protège les routes proxy ; seul `/gateway/health` est anonyme. Le transform proxy retire les en-têtes client `Authorization`, `X-Remote-User`, `X-Authenticated-User` et les en-têtes réservés à l'assertion PlanningGénie.
+
+Publication autonome de préparation :
+
+```powershell
+dotnet restore .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj
+dotnet build .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release --no-restore
+dotnet publish .\deployment\gateway\PlanningGenie.Gateway\PlanningGenie.Gateway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\deployment\artifacts\gateway\win-x64
+```
+
+Le certificat PFX est une configuration externe attendue sous `config/gateway.pfx` ; aucun certificat ni mot de passe n'est versionné. Ce squelette n'est pas prêt pour la production : il authentifie au niveau ASP.NET Core mais ne relaie pas encore d'identité de confiance vers FastAPI. Le backend ne doit donc pas considérer un header d'identité comme fiable avant l'implémentation du protocole HMAC, de son anti-rejeu et des tests associés. Uvicorn doit rester inaccessible hors loopback.
