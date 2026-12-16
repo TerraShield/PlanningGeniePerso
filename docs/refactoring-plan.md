@@ -488,7 +488,7 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 
 ### Lot P3.2 — assertion d'identité HMAC entre passerelle et FastAPI (tests Python et publication .NET validés)
 
-**Ajustement de composition après la première suite complète :** `create_app()` distingue désormais l'absence de paramètre (composition automatique du fournisseur selon l'environnement) d'un `identity_provider=None` explicitement fourni (aucun fournisseur, notamment pour tester le contrat HTTP 503). Cela conserve l'initialisation HMAC obligatoire de l'instance de production par défaut, sans empêcher les tests d'isoler volontairement l'absence de fournisseur. La suite complète a révélé ce cas ; correction publiée et validée par la suite complète de 180 tests.
+**Ajustement de composition après la première suite complète :** `create_app()` distingue désormais l'absence de paramètre (composition automatique du fournisseur selon l'environnement) d'un `identity_provider=None` explicitement fourni (aucun fournisseur, notamment pour tester le contrat HTTP 503). Cela conserve l'initialisation HMAC obligatoire de l'instance de production par défaut, sans empêcher les tests d'isoler volontairement l'absence de fournisseur. La suite complète a révélé ce cas ; correction publiée et validée par une première suite complète de 180 tests. Après ajout des tests HTTP d'intégration, la suite complète a de nouveau réussi avec **185 tests OK en 23,628 s**.
 
 
 - [x] Ajouter `HmacWindowsIdentityProvider` : validation stricte des en-têtes, signature HMAC-SHA256, audience, horodatage (fenêtre 60 s), format nonce et normalisation du login AD.
@@ -503,6 +503,7 @@ Garde-fous : secret HMAC hors dépôt et ACL strictes ; Uvicorn inaccessible dep
 - [x] Exécuter le test Python ciblé : 10 tests OK, dont le vecteur commun.
 - [x] Exécuter le runner .NET : signature identique au vecteur attendu `f2f14ab521ff809fcba9f3765ac5940569de5fd3b884336a788005cc90b1d3c6`.
 - [x] Exécuter les tests HTTP d'intégration HMAC sur la machine de préparation : **29 tests OK en 3,267 s**.
+- [x] Rejouer la suite Python complète après ajout des tests d'intégration : **185 tests OK en 23,628 s**.
 - [ ] Réaliser ensuite un test de bout en bout incluant Kestrel/YARP réel ; les tests FastAPI seuls ne valident pas encore la passerelle ni Negotiate.
 - [ ] Tester les en-têtes falsifiés, assertions altérés/expirés/rejoués et les refus d'identité absente.
 - [ ] Qualifier Negotiate/Kerberos, SPN, compte de service et comportement navigateur sur le domaine et le Windows Server cible.
