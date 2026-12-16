@@ -13,7 +13,9 @@ Set-StrictMode -Version Latest
 $python = (Resolve-Path -LiteralPath $PythonBuildExecutable).Path
 $archive = (Resolve-Path -LiteralPath $PythonEmbeddableZip).Path
 $requirements = (Resolve-Path -LiteralPath $RequirementsFile).Path
-$output = [System.IO.Path]::GetFullPath($OutputRuntimePath)
+# Resolve relative paths against PowerShell's current location, not the process
+# working directory used by [System.IO.Path]::GetFullPath().
+$output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRuntimePath)
 $parent = Split-Path -Parent $output
 if (-not (Test-Path -LiteralPath $parent)) {
     New-Item -ItemType Directory -Path $parent -Force | Out-Null
