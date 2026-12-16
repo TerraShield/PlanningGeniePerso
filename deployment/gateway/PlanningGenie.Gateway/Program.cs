@@ -118,6 +118,7 @@ builder.Services
             headers.Remove("Authorization");
             headers.Remove("X-Remote-User");
             headers.Remove("X-Authenticated-User");
+            headers.Remove(DevelopmentWindowsAuthenticationHandler.LoginHeader);
 
             var request = transformContext.HttpContext.Request;
             if (!HttpMethods.IsPost(request.Method) ||
