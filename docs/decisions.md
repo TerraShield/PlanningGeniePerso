@@ -135,4 +135,14 @@ Dernière validation communiquée le 16 décembre 2026 : **164 tests réussis**.
 La baseline du 13 décembre 2026 a été réalisée sur l'ancienne branche `feature/server-architecture`. Elle documentait une étape précoce : compilation syntaxique et premiers contrôles d'une base temporaire. Ses constats sur l'absence de tests et de manifeste de dépendances sont historiques et ne décrivent plus l'état actuel du dépôt.
 
 La branche de référence est désormais `main`. Les informations opérationnelles et les validations récentes de ce document prévalent sur cette baseline historique.
-undefined
+
+## 9. Cible portable Windows Server — 16 décembre 2026
+
+- **Décision de cadrage :** conserver FastAPI et SQLite ; aucun Python ni paquet applicatif ne sera installé sur les postes. Python et les dépendances seront embarqués dans le package serveur.
+- **Parcours utilisateur :** ouverture de `P:\\PlanningGenie\\index.html`, puis navigation vers l'application HTTPS centrale. Le partage n'héberge pas la base active et le navigateur n'accède jamais directement à SQLite.
+- **Hébergement :** Windows Server membre du domaine AD ; HTTPS accessible sur le réseau interne ; IIS non prévu à ce stade. Le backend sera exécuté sous un compte de service et démarré par un mécanisme natif Windows.
+- **Stockage :** SQLite sur disque local NTFS. Le mode journal actuel DELETE et les paramètres actuels restent inchangés jusqu'à qualification.
+- **Concurrence :** un worker initial ; charge de plus de 50 utilisateurs à mesurer. La validation de capacité n'est pas acquise par la seule présence de SQLite.
+- **Authentification :** le fournisseur Windows actuel basé sur l'identité du processus n'est pas adapté au serveur central. Un mécanisme Negotiate/Kerberos de confiance reste à prototyper via `IdentityProvider`.
+- **Détails, arborescence cible, critères d'acceptation et questions IT :** [deployment-portable.md](deployment-portable.md).
+- **Non décidé :** URL HTTPS finale, DNS/IP, port, format du certificat, stratégie de sauvegarde, runtime Python exact et mécanisme de surveillance/redémarrage.
