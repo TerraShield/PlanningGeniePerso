@@ -228,6 +228,28 @@ class RationnaireExchangeHttpTests(unittest.TestCase):
         self.assertEqual(sheet["D23"].value, "=SUM(D9:D22)")
         self.assertIn("S8:S22", {str(merged) for merged in sheet.merged_cells.ranges})
 
+    def test_csv_import_rejects_periods_other_than_the_next_two_weeks(self):
+        current_monday = self.today - timedelta(days=self.today.weekday())
+        invalid_periods = (
+            (current_monday, "semaine-courante.csv"),
+            (self.week1 + timedelta(days=14), "semaines-trop-lointaines.csv"),
+        )
+        for first_week, filename in invalid_periods:
+            with self.subTest(filename=filename):
+                payload = self.csv_bytes([
+                    self.row("CBA", "DUPONT", first_week),
+                    self.row("CBA", "DUPONT", first_week + timedelta(days=7)),
+                ])
+                with self.client("meal.admin") as client:
+                    csrf = self.login(client)
+                    response = client.post(
+                        "/api/admin/rationnaire/import",
+                        files={"file": (filename, payload, "text/csv")},
+                        headers=csrf,
+                    )
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertIn("à partir du lundi suivant", response.text)
+
     def test_legacy_template_without_dates_imports_for_next_two_weeks(self):
         workbook = load_workbook(RATIONNAIRE_TEMPLATE)
         first = workbook.worksheets[0]
