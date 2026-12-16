@@ -1,4 +1,4 @@
-"""CSV/XLSX rationnaire exchange: one week in CSV, two weeks in the XLSX template."""
+"""CSV/XLSX rationnaire exchange: one week per export, legacy multi-week imports supported."""
 
 import csv
 import copy
@@ -170,9 +170,23 @@ def _parse_csv(raw: bytes) -> list[dict]:
 
 
 def _legacy_sheet_periods(workbook) -> list[date]:
-    today = date.today()
-    start = _next_week_monday(today)
-    return [start, start + timedelta(days=7)]
+    start = _next_week_monday(date.today())
+    return [start + timedelta(days=7 * index) for index in range(len(workbook.worksheets))]
+
+
+def _validate_xlsx_weeks(week_starts: list[date], today: date | None = None) -> list[date]:
+    unique = sorted(set(week_starts))
+    expected_start = _next_week_monday(today or date.today())
+    accepted_periods = (
+        [expected_start],
+        [expected_start, expected_start + timedelta(days=7)],
+    )
+    if unique not in accepted_periods:
+        raise ValueError(
+            "Le XLSX rationnaire doit couvrir la semaine à partir du lundi suivant "
+            "(les anciens classeurs de deux semaines restent acceptés)."
+        )
+    return unique
 
 
 def _parse_xlsx(raw: bytes) -> list[dict]:
@@ -180,8 +194,8 @@ def _parse_xlsx(raw: bytes) -> list[dict]:
         workbook = load_workbook(io.BytesIO(raw), data_only=False, read_only=False, keep_links=False)
     except Exception as exc:
         raise ValueError("Classeur XLSX invalide ou illisible.") from exc
-    if len(workbook.worksheets) != 2:
-        raise ValueError("Le classeur doit contenir exactement les deux feuilles des semaines.")
+    if len(workbook.worksheets) not in (1, 2):
+        raise ValueError("Le classeur doit contenir une ou deux feuilles hebdomadaires.")
 
     period_by_sheet = {}
     legacy = True
@@ -204,11 +218,11 @@ def _parse_xlsx(raw: bytes) -> list[dict]:
             sheet.title: starts[index]
             for index, sheet in enumerate(workbook.worksheets)
         }
-    elif len(period_by_sheet) != 2:
+    elif len(period_by_sheet) != len(workbook.worksheets):
         raise ValueError("Chaque feuille doit indiquer ses dates du lundi au dimanche.")
 
-    ordered_starts = _validate_two_weeks(list(period_by_sheet.values()))
-    if len(set(period_by_sheet.values())) != 2 or ordered_starts[1] - ordered_starts[0] != timedelta(days=7):
+    ordered_starts = _validate_xlsx_weeks(list(period_by_sheet.values()))
+    if len(ordered_starts) == 2 and ordered_starts[1] - ordered_starts[0] != timedelta(days=7):
         raise ValueError("Les deux feuilles doivent représenter deux semaines consécutives.")
 
     rows = []
@@ -466,9 +480,11 @@ def export_rationnaire_xlsx(conn: sqlite3.Connection, agent_ids: list[int], scop
     reference = today or date.today()
     agents, days, eligible, excluded = _agent_meal_data(conn, agent_ids, reference)
     workbook = load_workbook(RATIONNAIRE_TEMPLATE, keep_links=False)
-    starts = (days[0], days[7])
-    for index, worksheet in enumerate(workbook.worksheets):
-        week_start = starts[index]
+    # Le modèle historique contient deux onglets : l'export courant n'en conserve qu'un.
+    for extra_sheet in workbook.worksheets[1:]:
+        workbook.remove(extra_sheet)
+    worksheet = workbook.worksheets[0]
+    week_start = days[0]
         worksheet.title = f"S{week_start.isocalendar().week:02d}"
         worksheet["H1"] = "DGF-CDT G7"
         worksheet["C2"] = reference
@@ -491,7 +507,7 @@ def export_rationnaire_xlsx(conn: sqlite3.Connection, agent_ids: list[int], scop
                 column = 4 + day_offset * 2
                 worksheet.cell(row_number, column, value)
                 worksheet.cell(row_number, column + 1, value)
-        worksheet.sheet_view.showGridLines = False
+    worksheet.sheet_view.showGridLines = False
     workbook.calculation.fullCalcOnLoad = True
     workbook.calculation.forceFullCalc = True
     workbook.calculation.calcMode = "auto"
