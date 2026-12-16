@@ -421,3 +421,28 @@ Résultats observés depuis le client local :
 
 Cela valide le trajet local Kestrel → YARP → FastAPI → SQLite ainsi que la séparation entre authentification Windows au login et session applicative sur les requêtes suivantes. Les essais ont utilisé l'identité fictive CONTOSO en loopback ; ils ne qualifient pas encore Negotiate/Kerberos, SPN, le compte de service, le certificat de production, le Windows Server cible ni la charge de plus de 50 utilisateurs. Le certificat PFX et la clé HMAC de test sont temporaires et ne doivent pas être réutilisés en production.
 
+
+
+## 18. Automatisation de l'installation — lot P4
+
+Le premier incrément est un précontrôle avant installation, sans modification de l'application ou du système : `deployment/scripts/Test-PlanningGenieProductionReadiness.ps1`.
+
+Exemple d'appel sur le véritable Windows Server, depuis une console PowerShell élevée :
+
+```powershell
+.\deployment\scripts\Test-PlanningGenieProductionReadiness.ps1 `
+    -ApplicationPath "D:\PlanningGenie\app" `
+    -PythonRuntimePath "D:\PlanningGenie\runtime\python" `
+    -GatewayPath "D:\PlanningGenie\gateway" `
+    -DatabasePath "D:\PlanningGenie\data\fichier.sqlite" `
+    -PublicOrigin "https://planninggenie.intra.example:8443/" `
+    -CertificatePath "D:\PlanningGenie\gateway\config\gateway.pfx" `
+    -Port 8443 `
+    -OutputPath "D:\PlanningGenie\logs\readiness-report.json"
+```
+
+Les chemins et l'origine ci-dessus sont des exemples à remplacer par les valeurs validées par l'informatique. Le script ne doit pas être lancé avec une URL fictive sur le serveur de production.
+
+Le contrôle vérifie le profil Windows Server x64, le domaine AD, l'élévation, l'origine HTTPS/DNS, les artefacts applicatifs, les imports Python, la publication .NET, la destination YARP loopback, la présence du certificat, la base SQLite locale NTFS existante et la disponibilité du port. Il ne crée jamais une base vide. L'option `-TargetVersion` n'est permise qu'avec `-AllowProfileSimulation` et le rapport est alors explicitement non éligible à la production.
+
+**Limites connues de cette première version :** le certificat est seulement contrôlé en présence ; mot de passe, SAN, EKU, validité et chaîne de confiance restent à vérifier. Le compte de service, SPN/Kerberos, ACL, pare-feu, sauvegarde/restauration et supervision ne sont pas encore qualifiés. Le script est publié mais doit encore être exécuté et validé par l'utilisateur sur la machine de préparation avant d'ajouter des actions d'installation.
