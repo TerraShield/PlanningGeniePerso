@@ -361,3 +361,17 @@ Le même secret aléatoire Base64 d'au moins 32 octets doit être injecté dans 
 Le magasin de nonces SQLite est initialisé au démarrage de FastAPI. Il utilise une transaction `BEGIN IMMEDIATE` pour garantir une consommation atomique. Le déploiement reste limité à un worker Uvicorn avec une base locale unique ; ne pas multiplier les workers ou instances sans magasin de rejeu partagé et atomique.
 
 **Validation locale du 16 décembre 2026 :** les 9 tests ciblés du fournisseur HMAC sont passés, puis la suite complète Python a donné **180 tests OK**. Sur la machine de préparation avec .NET SDK 10.0.405, `dotnet restore`, `dotnet build -c Release --no-restore` et `dotnet publish -c Release -r win-x64 --self-contained true` ont réussi sans avertissement. La publication P3.2 a été générée dans `deployment/artifacts/gateway/win-x64-p3.2`, sans écraser la publication précédente.\n\nLa parité de protocole a été relue dans les deux implémentations : mêmes cinq champs, même ordre, UTF-8, séparateur LF et HMAC-SHA256 hexadécimal minuscule. Elle doit encore être confirmée par un vecteur de test commun exécuté en C# et Python. Les essais de falsification/rejeu en intégration, la connexion de bout en bout, ainsi que la recette Kerberos/SPN sur le domaine restent obligatoires. Cette validation ne qualifie pas encore Windows Server et n'autorise pas le déploiement en production.
+
+
+### Vérification croisée du protocole HMAC
+
+Un vecteur commun non-secret est versionné dans `tests/fixtures/hmac/identity-vector.json`. Sa clé est réservée exclusivement aux tests. Le helper `HmacIdentityProtocol.cs` est utilisé directement par la passerelle et lié au petit runner `PlanningGenie.HmacVector`, afin de tester exactement le code de signature de production sans démarrer Kestrel.
+
+Après récupération du lot, exécuter depuis la racine du dépôt :
+
+```powershell
+python -m unittest tests.test_hmac_identity_provider -v
+dotnet run --project .\deployment\gateway\PlanningGenie.HmacVector\PlanningGenie.HmacVector.csproj -- .\tests\fixtures\hmac\identity-vector.json
+```
+
+Les deux commandes doivent confirmer la même signature attendue. Le runner C# utilise le helper lié depuis le projet de passerelle. Ce contrôle confirme la sérialisation et le calcul HMAC communs ; il ne remplace pas le test HTTP de bout en bout, le rejeu via la passerelle réelle ni la recette Negotiate/Kerberos.
