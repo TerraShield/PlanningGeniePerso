@@ -416,3 +416,21 @@ La configuration des destinataires et horaires est conservée en JSON dans `para
 - [ ] Exécuter un test représentatif de plus de 50 utilisateurs, puis tester sauvegarde/restauration et redémarrage.
 
 Aucun changement du code applicatif, du schéma SQLite ou du mode journal n'est inclus dans ce lot de cadrage. `main` n'est pas modifiée et aucune fusion n'est réalisée.
+
+
+## 6. Chantier portable Windows Server — profils de compatibilité
+
+Branche dédiée : `architecture/portable-windows-server`.
+
+### Lot P1 — détection et catalogue des profils
+
+- [x] Créer `deployment/profiles/windows-server-profiles.json` avec des profils explicites pour Windows Server 2016, 2019, 2022 et 2025 x64.
+- [x] Déclarer le socle initial Python 3.14 et .NET 10 autonome `win-x64`, sans dupliquer les runtimes tant qu'aucune différence technique ne le justifie.
+- [x] Créer `deployment/scripts/Get-PlanningGenieDeploymentProfile.ps1` pour détecter le build via CIM, contrôler x64 et sélectionner le profil.
+- [x] Ajouter un mode `-TargetVersion` réservé à la simulation depuis une machine de préparation.
+- [x] Refuser les Windows clients, architectures non x64 et builds non catalogués ; ne pas sélectionner silencieusement un profil de repli.
+- [ ] Exécuter le script sous Windows PowerShell 5.1 sur les versions cibles et confirmer les builds exacts rencontrés dans l'infrastructure.
+- [ ] Raccorder le profil au futur script de préparation/installation du package, puis aux variantes de publication Python/.NET si les tests démontrent qu'elles sont nécessaires.
+- [ ] Qualifier sur chaque version la passerelle Kestrel, Negotiate/Kerberos, les dépendances natives Python, le certificat et le cycle de vie du service.
+
+Le catalogue décrit des cibles de packaging ; il ne certifie pas à lui seul l'environnement. Le script de détection est en lecture seule et ne configure ni Windows, ni AD, ni service, ni pare-feu. Aucun changement de `main`, de base SQLite ou de données n'est inclus.
