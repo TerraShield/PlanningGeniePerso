@@ -145,6 +145,51 @@ class SpaExchangeHttpTests(unittest.TestCase):
             self.assertEqual(conn.execute("SELECT id_grade FROM agents WHERE id_agent=?",(self.agent_id,)).fetchone()[0],self.cba_id)
             self.assertEqual(conn.execute("SELECT date_debut,date_fin FROM positions_administratives WHERE id_agent=?",(self.agent_id,)).fetchone(),(start,end))
 
+    def test_spa_import_accepts_multiple_files_atomically(self):
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.execute(
+                "INSERT INTO agents(login_windows,nom,prenom,id_role) VALUES('spa.other','Martin','Alice',?)",
+                (self.agent_role,),
+            )
+            conn.commit()
+        second_date = (date.today() + timedelta(days=40)).isoformat()
+        header = "categorie;grade;nom;prenom;conge_du_au\n"
+        first = (header + f"OFF;CBA;Dupont;Élodie;{self.future} - {self.future}\n").encode("utf-8-sig")
+        second = (header + f"OFF;CDT;Martin;Alice;{second_date} - {second_date}\n").encode("utf-8-sig")
+        with self.client("spa.admin") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/spa/import",
+                files=[
+                    ("file", ("spa-a.csv", first, "text/csv")),
+                    ("file", ("spa-b.csv", second, "text/csv")),
+                ],
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["positions_created"], 2)
+        self.assertEqual(response.json()["files_processed"], 2)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM positions_administratives").fetchone()[0], 2)
+
+    def test_spa_multi_file_import_rejects_all_files_when_one_agent_is_unknown(self):
+        header = "categorie;grade;nom;prenom;conge_du_au\n"
+        valid = (header + f"OFF;CBA;Dupont;Élodie;{self.future} - {self.future}\n").encode("utf-8-sig")
+        invalid = (header + f"OFF;CDT;Absent;Inconnu;{self.future} - {self.future}\n").encode("utf-8-sig")
+        with self.client("spa.admin") as client:
+            self.login(client)
+            response = client.post(
+                "/api/admin/spa/import",
+                files=[
+                    ("file", ("spa-valide.csv", valid, "text/csv")),
+                    ("file", ("spa-invalide.csv", invalid, "text/csv")),
+                ],
+                headers=self.csrf(client),
+            )
+        self.assertEqual(response.status_code, 422, response.text)
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM positions_administratives").fetchone()[0], 0)
+
     def test_spa_xlsx_export_can_be_reimported(self):
         self.add_position(self.conge_id,"CONGE")
         with self.client("spa.admin") as client:
