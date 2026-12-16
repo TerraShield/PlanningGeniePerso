@@ -626,3 +626,9 @@ Le script ne configure ni certificat, ni secret HMAC, ni service Windows, ni par
 - [ ] Restreindre `AllowedHosts` au DNS réel ; valider DNS, SPN, compte de service, ACL NTFS, pare-feu, sauvegarde/restauration, supervision et charge.
 
 Ces tests ont été exécutés sur Windows 11 avec profil Windows Server 2022 simulé, certificat auto-signé localhost et identité fictive strictement loopback. Ils ne constituent pas une qualification de production ni une validation Kerberos/SPN. Le certificat et les secrets de test sont temporaires et ne doivent pas être réutilisés.
+
+## Mise à jour du 16 décembre 2026 — P4.5, qualification du certificat HTTPS
+
+Le script `deployment/scripts/Test-PlanningGenieProductionReadiness.ps1` a été étendu pour charger le PFX et contrôler la clé privée, les dates de validité, l'EKU Server Authentication, le SAN DNS face à l'hôte de `PublicOrigin`, la chaîne de confiance et la protection du PFX par mot de passe fourni via `Kestrel__Endpoints__Https__Certificate__Password`. Le secret n'est jamais inclus dans le rapport. L'analyse SAN lit les valeurs DNS dans l'extension DER, sans dépendre de la langue de Windows.
+
+En simulation, un certificat auto-signé/non approuvé et un PFX sans mot de passe génèrent des avertissements ; en mode réel ces conditions sont bloquantes. La validation PowerShell et les essais fonctionnels de ces nouveaux contrôles restent à exécuter localement. `AllowedHosts: *` dans la configuration Gateway reste à restreindre au DNS approuvé avant production. Aucun changement n'a été apporté au certificat local, à l'installation de test, aux secrets ou aux processus.
