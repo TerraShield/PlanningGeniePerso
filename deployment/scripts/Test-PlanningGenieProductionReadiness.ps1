@@ -196,7 +196,7 @@ try {
     if (-not (Test-Path -LiteralPath $database -PathType Leaf)) {
         throw "Base SQLite existante introuvable : $database. Le contrôle ne crée jamais de base vide."
     }
-    if ($database.StartsWith('\\\\')) { throw "La base SQLite ne doit pas être située sur un partage UNC/SMB." }
+    if ($database.StartsWith('\\')) { throw "La base SQLite ne doit pas être située sur un partage UNC/SMB." }
     $driveRoot = [System.IO.Path]::GetPathRoot($database)
     $driveLetter = $driveRoot.TrimEnd("\").TrimEnd(":")
     $logicalDisk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='$($driveLetter):'"
