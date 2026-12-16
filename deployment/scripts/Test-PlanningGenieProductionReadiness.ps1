@@ -225,18 +225,30 @@ catch {
 }
 
 $failedRequired = @($checks | Where-Object { $_.required -and $_.status -eq "FAIL" }).Count
-$simulationDetected = $isSimulation -or ($profile -and $profile.selectionMode -eq "simulation")
-$productionReady = ($failedRequired -eq 0) -and (-not $simulationDetected)
+$simulationDetected = [bool]$isSimulation
+if ($null -ne $profile -and $profile.selectionMode -eq "simulation") {
+    $simulationDetected = $true
+}
+$productionReady = [bool](($failedRequired -eq 0) -and (-not $simulationDetected))
+
+# Resolve optional values before building the report. Avoid conditional expressions
+# inside hashtable values, which can trigger a PowerShell dynamic binder type error.
+$profileIdValue = $null
+$selectionModeValue = "unknown"
+if ($null -ne $profile) {
+    $profileIdValue = [string]$profile.profileId
+    $selectionModeValue = [string]$profile.selectionMode
+}
 
 $report = [pscustomobject]@{
     schemaVersion = 1
     generatedAtUtc = [DateTime]::UtcNow.ToString("o")
     computerName = $env:COMPUTERNAME
-    profileId = if ($profile) { $profile.profileId } else { $null }
-    selectionMode = if ($profile) { $profile.selectionMode } else { "unknown" }
+    profileId = $profileIdValue
+    selectionMode = $selectionModeValue
     simulation = [bool]$simulationDetected
     productionReady = [bool]$productionReady
-    failedRequiredChecks = $failedRequired
+    failedRequiredChecks = [int]$failedRequired
     checks = @($checks)
 }
 
