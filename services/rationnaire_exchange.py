@@ -222,6 +222,8 @@ def _parse_xlsx(raw: bytes) -> list[dict]:
         raise ValueError("Chaque feuille doit indiquer ses dates du lundi au dimanche.")
 
     ordered_starts = _validate_xlsx_weeks(list(period_by_sheet.values()))
+    if len(period_by_sheet) != len(ordered_starts):
+        raise ValueError("Chaque feuille doit représenter une semaine distincte.")
     if len(ordered_starts) == 2 and ordered_starts[1] - ordered_starts[0] != timedelta(days=7):
         raise ValueError("Les deux feuilles doivent représenter deux semaines consécutives.")
 
