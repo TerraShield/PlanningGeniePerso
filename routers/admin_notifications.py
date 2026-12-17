@@ -91,7 +91,7 @@ def build_admin_notifications_router(*, get_db_manager: Callable, get_current_ag
             actor_id = _require_admin(conn, agent)
             try:
                 config = save_mail_config(conn, submitted, actor_id)
-            except (ValueError, RuntimeError) as exc:
+            except (ValueError, RuntimeError, OSError) as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             return {"mail_config": config}
 
@@ -106,7 +106,10 @@ def build_admin_notifications_router(*, get_db_manager: Callable, get_current_ag
             raise HTTPException(status_code=422, detail="Adresse e-mail invalide.")
         with db.connect() as conn:
             actor_id = _require_admin(conn, agent)
-            stored = get_runtime_mail_config(conn)
+            try:
+                stored = get_runtime_mail_config(conn)
+            except (RuntimeError, OSError, ValueError) as exc:
+                raise HTTPException(status_code=503, detail="Impossible de déchiffrer les identifiants Exchange sur ce serveur.") from exc
         if not stored:
             raise HTTPException(status_code=409, detail="Configurez d'abord le relais Exchange.")
         settings = MailSettings(
