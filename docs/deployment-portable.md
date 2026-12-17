@@ -629,3 +629,12 @@ La suite complète a ensuite été exécutée avec le runtime réellement assemb
 **Résultat communiqué par l'utilisateur : 185 tests exécutés, 185 réussis, 0 échec, 0 erreur, en 21,399 secondes (code retour 0).** L'exécution a utilisé explicitement `APP_ENV=development`, `APP_ALLOW_LOCAL_HTTP=true`, `APP_PUBLIC_ORIGIN=http://localhost:8001`, `APP_ENABLE_TEST_LOGIN=false` et une base SQLite située dans le répertoire temporaire de test. Le chemin du site utilisateur Windows était absent de `sys.path`.
 
 Cette campagne valide l'exécution de la suite applicative sous le runtime embeddable isolé sur le poste Windows 11 de préparation. Elle ne constitue pas encore une validation sur un véritable Windows Server, ni une qualification de Kerberos/Negotiate, SPN, certificat de production, ACL, service Windows ou charge multi-utilisateur. Le warning de dépréciation émis par Starlette au sujet de l'utilisation de HTTPX dans TestClient a été observé ; il n'a provoqué aucun échec et devra être évalué séparément avant une éventuelle évolution des dépendances.
+
+
+### Correctif de démarrage avec Python embeddable isolé — 17 décembre 2026
+
+L'orchestrateur cible `deployment/scripts/Start-PlanningGenieServer.ps1` a été corrigé après constat que le runtime Python embeddable isolé n'ajoute pas le répertoire courant à `sys.path` : le fichier `python314._pth` contient `python314.zip`, `.` et `Lib\\site-packages`, mais le point `.` est résolu depuis le répertoire du runtime, pas depuis le répertoire de travail de l'application. Le mécanisme `PYTHONPATH` n'est pas retenu car le runtime _pth isolé ignore les variables d'environnement Python.
+
+Le script génère désormais un petit bootstrap Python temporaire dans `logs`, insère explicitement le chemin absolu de `app` dans `sys.path`, puis démarre Uvicorn via `uvicorn.run()` sur `127.0.0.1:8000`, avec un seul worker. Le bootstrap est supprimé à l'arrêt de l'orchestrateur ; les journaux stdout/stderr restent conservés. Le fichier `python314._pth` et le runtime portable ne sont pas modifiés, et le site utilisateur Windows reste exclu.
+
+**État : correctif commité, non encore exécuté localement.** Étape de recette suivante : parser le script, vérifier la syntaxe du bootstrap avec le Python embeddable, puis effectuer un démarrage complet FastAPI + Kestrel avec secrets/certificat de test isolés, contrôler les health checks et l'arrêt. Aucun test ne doit utiliser la base métier ni le certificat de production. Cette modification ne qualifie pas encore un vrai Windows Server.
