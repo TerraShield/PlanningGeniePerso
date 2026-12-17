@@ -51,12 +51,23 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Échec pip. La machine de préparation doit disposer des packages ou d'un cache/index pip accessible." }
 
     $stagedPython = Join-Path $pythonTarget "python.exe"
-    $env:PYTHONNOUSERSITE = "1"
-    $env:PYTHONPATH = ""
-    $env:PYTHONHOME = ""
-    & $stagedPython -c "import sys,site,fastapi,uvicorn; print(sys.executable); print('FastAPI:',fastapi.__file__); print('Uvicorn:',uvicorn.__file__); assert not site.ENABLE_USER_SITE"
-    $pythonCode = $LASTEXITCODE
-    Remove-Item Env:PYTHONNOUSERSITE,Env:PYTHONPATH,Env:PYTHONHOME -ErrorAction SilentlyContinue
+    $savedPythonEnvironment = @{
+        PYTHONNOUSERSITE = [Environment]::GetEnvironmentVariable("PYTHONNOUSERSITE","Process")
+        PYTHONPATH = [Environment]::GetEnvironmentVariable("PYTHONPATH","Process")
+        PYTHONHOME = [Environment]::GetEnvironmentVariable("PYTHONHOME","Process")
+    }
+    try {
+        $env:PYTHONNOUSERSITE = "1"
+        $env:PYTHONPATH = ""
+        $env:PYTHONHOME = ""
+        & $stagedPython -c "import sys,site,fastapi,uvicorn; print(sys.executable); print('FastAPI:',fastapi.__file__); print('Uvicorn:',uvicorn.__file__); assert not site.ENABLE_USER_SITE"
+        $pythonCode = $LASTEXITCODE
+    }
+    finally {
+        foreach ($name in $savedPythonEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($name,$savedPythonEnvironment[$name],"Process")
+        }
+    }
     if ($pythonCode -ne 0) { throw "Le runtime Python isolé ne charge pas FastAPI/Uvicorn depuis le staging." }
 
     Write-Host "3/6 — Restauration et publication du Gateway autonome..."
