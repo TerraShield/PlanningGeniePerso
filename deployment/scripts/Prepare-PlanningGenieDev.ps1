@@ -25,7 +25,9 @@ $project = Join-Path $root "deployment\\gateway\\PlanningGenie.Gateway\\Planning
 $requirements = Join-Path $root "requirements.txt"
 $bundle = Join-Path $root "deployment\\artifacts\\dev-bundle"
 $artifactRoot = Split-Path -Parent $bundle
-$stage = Join-Path $artifactRoot ("dev-bundle.staging-" + [guid]::NewGuid().ToString("N"))
+# Le staging est place a la racine du depot (meme volume que artifacts), jamais
+# dans artifacts : cela empeche toute copie recursive de sa propre sortie.
+$stage = Join-Path $root (".planninggenie-dev-bundle-staging-" + [guid]::NewGuid().ToString("N"))
 $pythonTarget = Join-Path $stage "python"
 $gatewayTarget = Join-Path $stage "gateway"
 $backup = Join-Path $artifactRoot ("dev-bundle.previous-" + [guid]::NewGuid().ToString("N"))
@@ -38,8 +40,8 @@ New-Item -ItemType Directory -Path $pythonTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $gatewayTarget -Force | Out-Null
 
 Write-Host "0/6 - Copie du projet complet dans le bundle..."
-# Exclure le chemin absolu évite que Robocopy ne recopie le staging
-# qu'il est en train de créer, puisque celui-ci se trouve sous artifacts.
+# Les exclusions absolues protegent le depot, ses artefacts et le staging exact.
+# Le staging et artifacts sont exclus de la copie source pour eviter toute recursion.
 $copyExclusions = @(
     (Join-Path $root ".git"),
     (Join-Path $root ".venv"),
@@ -47,7 +49,8 @@ $copyExclusions = @(
     (Join-Path $root "__pycache__"),
     (Join-Path $root ".pytest_cache"),
     (Join-Path $root "node_modules"),
-    $artifactRoot
+    $artifactRoot,
+    $stage
 )
 & robocopy.exe $root $stage /E /NFL /NDL /NJH /NJS /NP /XD $copyExclusions /XF "*.pyc" "fichier.sqlite" ".env"
 if ($LASTEXITCODE -ge 8) { throw "Echec de copie du projet complet (robocopy $LASTEXITCODE)." }
