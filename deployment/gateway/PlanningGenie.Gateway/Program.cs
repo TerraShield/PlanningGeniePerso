@@ -165,7 +165,7 @@ builder.Services
                 // FastAPI's development provider accepts only its own fixed
                 // test identities, and only from this loopback Gateway.
                 // Strip the optional AD-style domain prefix to match its seed logins.
-                var separator = login.LastIndexOf('\\\\');
+                var separator = login.LastIndexOf('\\');
                 var developmentLogin = separator >= 0 ? login[(separator + 1)..] : login;
                 headers.TryAddWithoutValidation(ApiDevelopmentLoginHeader, developmentLogin);
                 return ValueTask.CompletedTask;
