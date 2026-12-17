@@ -33,6 +33,14 @@ foreach ($port in @(8000,8443)) {
     catch [System.Net.Sockets.SocketException] { }
     finally { $tcp.Dispose() }
 }
+$environmentNames = @(
+    "APP_ENV", "APP_PUBLIC_ORIGIN", "APP_DB_PATH", "APP_ENABLE_TEST_LOGIN",
+    "APP_ALLOW_LOCAL_HTTP", "ASPNETCORE_ENVIRONMENT",
+    "PLANNINGGENIE_GATEWAY_AUTH_MODE", "PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH",
+    "PLANNINGGENIE_IDENTITY_AUDIENCE", "PLANNINGGENIE_IDENTITY_HMAC_KEY"
+)
+$previousEnvironment = @{}
+foreach ($name in $environmentNames) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process") }
 $env:APP_ENV = "development"
 $env:APP_PUBLIC_ORIGIN = "http://127.0.0.1:8443"
 $env:APP_DB_PATH = $dbPath
@@ -81,5 +89,8 @@ catch {
     throw
 }
 finally {
-    Remove-Item Env:PLANNINGGENIE_IDENTITY_HMAC_KEY -ErrorAction SilentlyContinue
+    foreach ($name in $environmentNames) {
+        [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], "Process")
+    }
+    [Array]::Clear($key, 0, $key.Length)
 }
