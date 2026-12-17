@@ -781,3 +781,14 @@ Correctif publié : `494b24c`. Aucun test d'enregistrement de tâche n'a été e
 - [ ] Tester l'enregistrement réel uniquement sur une VM/serveur de recette autorisé.
 
 Le poste de préparation a renvoyé `0x80070005` et aucune tâche n'existe. Une copie du script de démarrage a été créée dans le dossier de recette et doit être préservée. Correctif publié : `8f552aa`.
+
+
+### Durcissement ACL du fichier de secrets DPAPI — 17 décembre 2026
+
+- [x] Protéger la DACL du fichier temporaire avant d'y écrire les secrets : compte courant, SYSTEM et Administrateurs uniquement, sans héritage.
+- [x] Ajouter au démarrage un contrôle strict de la DACL avant lecture et déchiffrement DPAPI ; refus si héritage, identité supplémentaire, règle de refus ou droits incomplets.
+- [ ] Récupérer et parser les deux scripts ; valider sur un nouveau dossier de recette sans toucher aux secrets existants.
+- [ ] Tester le refus avec un fichier de recette trop permissif et confirmer qu'aucun serveur ne démarre.
+- [ ] Qualifier l'identité de service, DPAPI non interactif et redémarrage sur le véritable Windows Server.
+
+Correctifs publiés sur deployment/production-orchestrator. Le fichier D:\PlanningGenie-Orchestrator-Test\config\secrets.dpapi.json, son certificat, sa base SQLite et ses ACL n'ont pas été modifiés.
