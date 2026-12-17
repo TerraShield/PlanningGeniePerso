@@ -28,11 +28,18 @@ Le descripteur de sécurité du mutex accorde :
 - contrôle total à SYSTEM et aux Administrateurs locaux ;
 - synchronisation et modification du mutex au seul SID fourni.
 
-Ne pas utiliser un SID générique tel que Everyone ou Authenticated Users sur un serveur partagé.
+Ne pas utiliser un SID générique tel que Everyone ou Authenticated Users sur un serveur partagé. Le SID BUILTIN\\Users (S-1-5-32-545) a uniquement servi à un essai local exploratoire ; il est trop large pour la configuration de production. Préférer un groupe dédié d'opérateurs PlanningGénie.
 
-Lancer le binaire dans deux sessions de recette autorisées. Une seule instance doit afficher LEADER. L'autre doit rester en attente. Fermer brutalement le processus leader : Windows libère le mutex et l'autre agent doit acquérir le leadership au prochain cycle. La liste WTS doit inclure les sessions actives et déconnectées qui ont encore un nom d'utilisateur.
+Lancer le binaire dans deux sessions de recette autorisées. Une seule instance doit afficher LEADER. L'autre doit rester en attente. Fermer brutalement le processus leader : Windows abandonne le mutex et l'autre agent doit acquérir le leadership au prochain cycle. Arrêter avec Ctrl+C.
 
-Arrêter avec Ctrl+C.
+## Gestion des erreurs WTS
+
+- Si WTSEnumerateSessions échoue, l'agent conserve le leadership et réessaie au cycle suivant.
+- Si une requête WTSUserName échoue pour une session, le relevé complet est considéré comme inconnu. L'agent ne transforme pas cette erreur en nom vide, ne publie pas un décompte potentiellement incomplet et réessaie.
+- Une fois WTS rétabli, l'agent journalise la reprise et publie à nouveau le relevé.
+- Un relevé inconnu ne doit jamais être interprété comme un logoff ni déclencher un arrêt applicatif.
+
+Cette politique protège contre une décision d'arrêt fondée sur une erreur temporaire de diagnostic. Elle ne constitue pas encore une logique de gestion du cycle de vie : aucun processus applicatif n'est démarré ou arrêté par ce prototype.
 
 ## Limites connues et critères bloquants
 
