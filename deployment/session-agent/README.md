@@ -79,3 +79,23 @@ Le lanceur `Start-PlanningGenieServer.ps1` reconnaît les deux formats : schema 
 
 
 **Correction de résolution des groupes intégrés :** le provisionneur reconnaît maintenant les alias intégrés anglais et français `BUILTIN\Users` / `BUILTIN\Utilisateurs` (SID `S-1-5-32-545`) et `BUILTIN\Administrators` / `BUILTIN\Administrateurs` (SID `S-1-5-32-544`), de façon cohérente avec l'agent .NET. Les autres noms AD ou locaux continuent d'être résolus par `NTAccount.Translate`.
+
+
+## Recette multi-utilisateur des secrets machine
+
+Le script `deployment/scripts/Test-PlanningGenieMachineSecretsAccess.ps1` permet de tester les deux cas sous de vrais comptes Windows, sans démarrer FastAPI ni la Gateway.
+
+Sur le Windows Server de recette, créer au préalable un groupe de sécurité dédié, par exemple `DOMAINE\GG_PlanningGenie_Operators`, puis deux comptes de test membres et un compte de test non membre. Les comptes doivent ouvrir une nouvelle session Windows après modification de leur appartenance au groupe afin que leur jeton reflète celle-ci.
+
+1. Provisionner un fichier de recette dans un répertoire local jetable avec `Set-PlanningGenieMachineSecrets.ps1`, en utilisant le vrai groupe dédié. Utiliser un PFX de recette et un mot de passe de recette, jamais un secret de production.
+2. Depuis le premier compte membre, exécuter :
+
+   ```powershell
+   .\deployment\scripts\Test-PlanningGenieMachineSecretsAccess.ps1 -InstallRoot "D:\PlanningGenie-MultiUser-Recette" -OperatorGroup "DOMAINE\GG_PlanningGenie_Operators" -ExpectedAccess Allowed
+   ```
+
+3. Répéter depuis le deuxième compte membre. Les deux doivent valider l'appartenance, les DACL, puis le déchiffrement DPAPI LocalMachine.
+4. Depuis le compte non membre, exécuter la même commande avec `-ExpectedAccess Denied`. Le résultat attendu est un refus de lecture du fichier.
+5. Conserver les sorties, les SID et les ACL pour le rapport de recette. Ne pas publier le contenu du payload, la clé HMAC ou le mot de passe PFX.
+
+Le script de test ne crée, n'active ni ne modifie aucun compte ou groupe. Il ne change aucune ACL et ne lance aucun composant applicatif. Il ne remplace pas un audit complet des permissions de l'arborescence d'installation, du certificat, de SQLite/WAL/SHM et des journaux. Ne pas employer `BUILTIN\Users` pour cette recette multi-utilisateur : le groupe AD dédié doit refléter exactement le périmètre d'exploitation autorisé.
