@@ -804,3 +804,7 @@ Le premier essai s'est arrêté sur l'appel ACL avant l'écriture du fichier fin
 
 
 Complément du correctif Windows PowerShell 5.1 : `New-Item` crée le fichier temporaire avec `-Path`. Le parseur seul ne détecte pas les paramètres de cmdlets indisponibles à l'exécution ; la recette doit confirmer l'exécution réelle du provisionnement.
+
+
+- [x] Harmoniser également le contrôle de DACL du script de démarrage avec `Get-Acl -Path` pour Windows PowerShell 5.1.
+- [ ] Tester le contrôle d'acceptation et de refus de DACL sur des fichiers de recette isolés.
