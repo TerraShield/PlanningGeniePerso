@@ -3,7 +3,6 @@ param(
     [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\\..")).Path
 )
 $ErrorActionPreference = "Stop"
-Set-StrictMode -Version Latest
 
 $root = (Resolve-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).Path
 $bundle = Join-Path $root "deployment\\artifacts\\dev-bundle"
