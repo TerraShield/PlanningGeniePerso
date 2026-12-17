@@ -12,7 +12,7 @@ public sealed class DevelopmentWindowsAuthenticationHandler
     : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     public const string SchemeName = "PlanningGenieDevelopment";
-    public const string LoginHeader = "X-PlanningGenie-Development-Login";
+    public const string LoginHeader = "X-Planning-Genie-Test-Login";
 
     private static readonly HashSet<string> AllowedLogins =
         new(StringComparer.OrdinalIgnoreCase)
