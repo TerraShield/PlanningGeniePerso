@@ -12,6 +12,41 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
+function Assert-PlanningGenieSecretsAcl {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][System.Security.Principal.SecurityIdentifier]$CurrentUserSid
+    )
+
+    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    if (-not $acl.AreAccessRulesProtected) {
+        throw "Le fichier de secrets hérite encore des permissions du dossier parent. Régénérez-le avec Set-PlanningGenieSecrets.ps1."
+    }
+
+    $allowed = @($CurrentUserSid.Value, "S-1-5-18", "S-1-5-32-544")
+    $seen = @{}
+    $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    foreach ($rule in $rules) {
+        $sid = $rule.IdentityReference.Value
+        if ($sid -notin $allowed) {
+            throw "ACL du fichier de secrets non conforme : identité non autorisée $sid."
+        }
+        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
+            throw "ACL du fichier de secrets non conforme : règle de refus inattendue pour $sid."
+        }
+        if (($rule.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl) {
+            throw "ACL du fichier de secrets non conforme : FullControl est requis pour $sid."
+        }
+        $seen[$sid] = $true
+    }
+
+    foreach ($sid in $allowed) {
+        if (-not $seen.ContainsKey($sid)) {
+            throw "ACL du fichier de secrets incomplète : autorisation FullControl absente pour $sid."
+        }
+    }
+}
+
 function Get-SecureStringPlainText {
     param([Parameter(Mandatory = $true)][Security.SecureString]$Value)
     $pointer = [IntPtr]::Zero
@@ -221,6 +256,9 @@ if (-not (Test-TcpPortAvailable -Address ([System.Net.IPAddress]::Loopback) -Por
 if (-not (Test-TcpPortAvailable -Address ([System.Net.IPAddress]::Any) -Port $PublicPort)) {
     throw "Le port public $PublicPort est déjà utilisé ou ne peut pas être réservé."
 }
+
+$currentUserSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+Assert-PlanningGenieSecretsAcl -Path $SecretsPath -CurrentUserSid $currentUserSid
 
 $secretDocument = Get-Content -LiteralPath $SecretsPath -Raw | ConvertFrom-Json
 if ([int]$secretDocument.schemaVersion -ne 1 -or
