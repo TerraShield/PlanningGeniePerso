@@ -792,3 +792,12 @@ Le poste de préparation a renvoyé `0x80070005` et aucune tâche n'existe. Une 
 - [ ] Qualifier l'identité de service, DPAPI non interactif et redémarrage sur le véritable Windows Server.
 
 Correctifs publiés sur deployment/production-orchestrator. Le fichier D:\PlanningGenie-Orchestrator-Test\config\secrets.dpapi.json, son certificat, sa base SQLite et ses ACL n'ont pas été modifiés.
+
+
+### Compatibilité ACL Windows PowerShell 5.1 — 17 décembre 2026
+
+- [x] Remplacer les paramètres `-LiteralPath` non pris en charge par `Get-Acl`/`Set-Acl` par `-Path` dans le provisionnement DPAPI.
+- [ ] Récupérer le correctif, parser le script et relancer la création dans le dossier de recette dédié.
+- [ ] Contrôler les SID/DACL et le refus au démarrage d'un fichier de recette trop permissif.
+
+Le premier essai s'est arrêté sur l'appel ACL avant l'écriture du fichier final. Aucun secret existant ni installation de test n'a été modifié.
