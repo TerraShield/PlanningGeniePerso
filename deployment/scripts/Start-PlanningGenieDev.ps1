@@ -26,6 +26,8 @@ foreach ($file in @((Join-Path $appRoot "app.py"), $PythonExe, $gatewayExe, $ini
 }
 if (-not (Test-Path -LiteralPath (Join-Path $appRoot "requirements.txt") -PathType Leaf)) { throw "requirements.txt absent." }
 $env:PYTHONNOUSERSITE = "1"
+$env:PYTHONPATH = ""
+$env:PYTHONHOME = ""
 & $PythonExe -c "import sys, fastapi, uvicorn; print('Python:', sys.executable); print('Prefix:', sys.prefix); print('FastAPI:', fastapi.__file__); print('Uvicorn:', uvicorn.__file__)" 
 if ($LASTEXITCODE -ne 0) { throw "Les dépendances embarquées sont incomplètes. Relancez Prepare-PlanningGenieDev.ps1." }
 if (-not (Test-Path -LiteralPath $dbPath -PathType Leaf)) {
@@ -46,7 +48,8 @@ $environmentNames = @(
     "APP_ENV", "APP_PUBLIC_ORIGIN", "APP_DB_PATH", "APP_ENABLE_TEST_LOGIN",
     "APP_ALLOW_LOCAL_HTTP", "ASPNETCORE_ENVIRONMENT",
     "PLANNINGGENIE_GATEWAY_AUTH_MODE", "PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH",
-    "PLANNINGGENIE_IDENTITY_AUDIENCE", "PLANNINGGENIE_IDENTITY_HMAC_KEY"
+    "PLANNINGGENIE_IDENTITY_AUDIENCE", "PLANNINGGENIE_IDENTITY_HMAC_KEY",
+    "PYTHONNOUSERSITE", "PYTHONPATH", "PYTHONHOME"
 )
 $previousEnvironment = @{}
 foreach ($name in $environmentNames) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process") }
