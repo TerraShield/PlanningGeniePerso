@@ -158,3 +158,8 @@ Exemple de provisionnement sur une installation jetable :
 **Ce lot est du code de prototype, pas une validation de sécurité ni une bascule de production.** DPAPI LocalMachine permet à tout utilisateur local qui obtient le blob de demander son déchiffrement ; les ACL sont donc une frontière critique. La DACL du parent de `security\` doit également empêcher les comptes non autorisés de supprimer/remplacer le sous-dossier. Le code n'applique pas encore les ACL au certificat, à la base SQLite/WAL/SHM, aux journaux ou au reste de l'arborescence. Le groupe AD réel, deux comptes autorisés et un compte non autorisé doivent être testés sur le Windows Server cible. Les droits nécessaires à la création des ACL dépendent du propriétaire et des permissions du répertoire d'installation.
 
 Aucun secret CurrentUser existant n'a été lu, converti, écrasé ou supprimé par ce lot.
+
+
+### Correctif de résolution des groupes intégrés
+
+La première recette sur Windows localisé a montré que `NTAccount.Translate` ne résolvait pas le libellé invariant `BUILTIN\Users`, alors que l'agent .NET le traitait explicitement. Le provisionneur applique désormais la même correspondance explicite vers les SID connus pour les alias Users/Utilisateurs et Administrators/Administrateurs. Les groupes AD et locaux nommés continuent d'utiliser la résolution Windows standard. Ce correctif doit être retesté sur le poste de recette.
