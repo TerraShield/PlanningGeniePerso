@@ -38,15 +38,21 @@ function Test-TcpPortAvailable {
     }
 }
 
+# Last failure is retained so a startup timeout reports the actual network/TLS error.
+$script:PlanningGenieLastEndpointError = $null
+
 function Test-HttpEndpoint {
     param([string]$Url)
     $handler = New-Object System.Net.Http.HttpClientHandler
     $handler.UseProxy = $false
     $client = New-Object System.Net.Http.HttpClient($handler)
-    $client.Timeout = [TimeSpan]::FromSeconds(3)
+    # Hostname resolution on Windows can try several IPv6/IPv4 addresses.
+    # Three seconds was too aggressive for the first HTTPS handshake.
+    $client.Timeout = [TimeSpan]::FromSeconds(10)
     try {
         $response = $client.GetAsync($Url).GetAwaiter().GetResult()
         try {
+            $script:PlanningGenieLastEndpointError = "HTTP $([int]$response.StatusCode)"
             return [int]$response.StatusCode -eq 200
         }
         finally {
@@ -54,6 +60,7 @@ function Test-HttpEndpoint {
         }
     }
     catch {
+        $script:PlanningGenieLastEndpointError = $_.Exception.GetBaseException().Message
         return $false
     }
     finally {
@@ -70,7 +77,9 @@ function Wait-ForEndpoint {
         [int]$TimeoutSeconds
     )
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $script:PlanningGenieLastEndpointError = "Aucune tentative effectuée."
     do {
+        $Process.Refresh()
         if ($Process.HasExited) {
             throw "$Component s'est arrêté pendant son démarrage (code $($Process.ExitCode))."
         }
@@ -79,34 +88,60 @@ function Wait-ForEndpoint {
         }
         Start-Sleep -Milliseconds 750
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw "$Component n'a pas répondu HTTP 200 dans le délai de $TimeoutSeconds secondes : $Url"
+    throw "$Component n'a pas répondu HTTP 200 dans le délai de $TimeoutSeconds secondes : $Url. Dernière réponse/erreur : $script:PlanningGenieLastEndpointError"
 }
 
 function Stop-OwnedProcess {
     param([System.Diagnostics.Process]$Process, [string]$Name)
-    if ($null -eq $Process) { return }
+    if ($null -eq $Process) { return $true }
+
+    $processId = $Process.Id
     try {
         $Process.Refresh()
         if (-not $Process.HasExited) {
-            Write-Output "Arrêt de $Name (PID $($Process.Id))..."
-            $closeRequested = $Process.CloseMainWindow()
-            if ($closeRequested -and $Process.WaitForExit(10000)) {
-                return
-            }
-            $Process.Refresh()
-            if (-not $Process.HasExited) {
+            Write-Output "Arrêt de $Name (PID $processId)..."
+            # These are child processes created by this orchestrator under the
+            # current account. They have no interactive window to close.
+            try {
                 $Process.Kill()
+            }
+            catch {
+                Write-Warning "Kill() de $Name (PID $processId) : $($_.Exception.GetBaseException().Message)"
+            }
+
+            try {
                 if (-not $Process.WaitForExit(10000)) {
-                    Write-Warning "$Name n'a pas confirmé son arrêt après 10 secondes."
+                    Write-Warning "$Name (PID $processId) ne s'est pas arrêté après Kill(); tentative Stop-Process."
+                    Stop-Process -Id $processId -Force -ErrorAction Stop
+                    [void]$Process.WaitForExit(10000)
+                }
+            }
+            catch {
+                Write-Warning "Arrêt direct de $Name (PID $processId) : $($_.Exception.GetBaseException().Message)"
+                try {
+                    Stop-Process -Id $processId -Force -ErrorAction Stop
+                    [void]$Process.WaitForExit(10000)
+                }
+                catch {
+                    Write-Warning "Stop-Process de $Name (PID $processId) : $($_.Exception.GetBaseException().Message)"
                 }
             }
         }
+
+        $Process.Refresh()
+        if ($Process.HasExited) {
+            Write-Output "$Name arrêté (PID $processId)."
+            return $true
+        }
+
+        Write-Warning "$Name est toujours actif (PID $processId)."
+        return $false
     }
     catch {
-        Write-Warning "Arrêt de $Name : $($_.Exception.Message)"
+        Write-Warning "Vérification/arrêt de $Name (PID $processId) : $($_.Exception.GetBaseException().Message)"
+        return $false
     }
 }
-
 if ($env:OS -ne "Windows_NT") {
     throw "L'orchestrateur PlanningGénie cible Windows Server."
 }
@@ -334,10 +369,18 @@ if __name__ == "__main__":
     }
 }
 finally {
-    Stop-OwnedProcess -Process $gatewayProcess -Name "passerelle Kestrel"
-    Stop-OwnedProcess -Process $pythonProcess -Name "FastAPI/Uvicorn"
-    if (Test-Path -LiteralPath $pythonBootstrap -PathType Leaf) {
+    $gatewayStopped = Stop-OwnedProcess -Process $gatewayProcess -Name "passerelle Kestrel"
+    $pythonStopped = Stop-OwnedProcess -Process $pythonProcess -Name "FastAPI/Uvicorn"
+
+    if ($pythonStopped -and (Test-Path -LiteralPath $pythonBootstrap -PathType Leaf)) {
         Remove-Item -LiteralPath $pythonBootstrap -Force -ErrorAction SilentlyContinue
+    }
+    elseif (-not $pythonStopped) {
+        Write-Warning "Bootstrap conservé car FastAPI n'a pas confirmé son arrêt : $pythonBootstrap"
+    }
+
+    if (-not $gatewayStopped -or -not $pythonStopped) {
+        Write-Warning "Arrêt incomplet : vérifier les PID et les ports avant tout redémarrage."
     }
     foreach ($name in $environmentNames) {
         $oldValue = $previousEnvironment[$name]
