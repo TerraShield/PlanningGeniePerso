@@ -24,10 +24,38 @@ internal static class Program
         }
 
         string? operatorSid = GetOption(args, "--operator-sid");
+        string? operatorGroup = GetOption(args, "--operator-group");
+        if (!string.IsNullOrWhiteSpace(operatorSid) && !string.IsNullOrWhiteSpace(operatorGroup))
+        {
+            Console.Error.WriteLine("Specify either --operator-group or --operator-sid, not both.");
+            return 2;
+        }
+
+        if (!string.IsNullOrWhiteSpace(operatorGroup))
+        {
+            try
+            {
+                var account = new NTAccount(operatorGroup);
+                operatorSid = account.Translate(typeof(SecurityIdentifier)).Value;
+                Console.WriteLine($"Authorized operator group: {operatorGroup} ({operatorSid})");
+            }
+            catch (IdentityNotMappedException ex)
+            {
+                Console.Error.WriteLine($"Cannot resolve Windows group '{operatorGroup}' to a SID: {ex.Message}");
+                return 2;
+            }
+            catch (SystemException ex)
+            {
+                Console.Error.WriteLine($"Cannot resolve Windows group '{operatorGroup}': {ex.Message}");
+                return 2;
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(operatorSid) || !IsSid(operatorSid))
         {
-            Console.Error.WriteLine("Usage: PlanningGenie.SessionAgent.exe --operator-sid S-1-5-21-...");
-            Console.Error.WriteLine("Supply the SID of the explicitly authorized operator group.");
+            Console.Error.WriteLine("Usage: PlanningGenie.SessionAgent.exe --operator-group \"DOMAIN\\Group\"");
+            Console.Error.WriteLine("   or: PlanningGenie.SessionAgent.exe --operator-sid S-1-5-21-...");
+            Console.Error.WriteLine("Supply the explicitly authorized AD or local Windows security group.");
             return 2;
         }
 
