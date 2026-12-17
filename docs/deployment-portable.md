@@ -638,3 +638,13 @@ L'orchestrateur cible `deployment/scripts/Start-PlanningGenieServer.ps1` a été
 Le script génère désormais un petit bootstrap Python temporaire dans `logs`, insère explicitement le chemin absolu de `app` dans `sys.path`, puis démarre Uvicorn via `uvicorn.run()` sur `127.0.0.1:8000`, avec un seul worker. Le bootstrap est supprimé à l'arrêt de l'orchestrateur ; les journaux stdout/stderr restent conservés. Le fichier `python314._pth` et le runtime portable ne sont pas modifiés, et le site utilisateur Windows reste exclu.
 
 **État : correctif commité, non encore exécuté localement.** Étape de recette suivante : parser le script, vérifier la syntaxe du bootstrap avec le Python embeddable, puis effectuer un démarrage complet FastAPI + Kestrel avec secrets/certificat de test isolés, contrôler les health checks et l'arrêt. Aucun test ne doit utiliser la base métier ni le certificat de production. Cette modification ne qualifie pas encore un vrai Windows Server.
+
+### Fiabilisation de la sonde HTTPS et de l'arrêt de l'orchestrateur — 17 décembre 2026
+
+À la suite de la recette locale Kestrel + YARP + FastAPI, le contrôle HTTPS a répondu HTTP 200 avec validation TLS standard depuis PowerShell et depuis .NET HttpClient. La sonde de démarrage initiale, limitée à trois secondes, était donc trop courte et masquait les exceptions de résolution, connexion et TLS. Elle utilise maintenant un délai de dix secondes et conserve le dernier statut/diagnostic pour l'inclure dans l'erreur de démarrage.
+
+Le nettoyage des processus a également été renforcé : arrêt direct du PID détenu par l'orchestrateur, repli sur Stop-Process -Force sous le même compte, attente de fin et vérification de l'état final. Le bootstrap Python temporaire n'est supprimé que si FastAPI a confirmé son arrêt ; en cas d'échec, il est conservé pour diagnostic.
+
+**Correctif commité sur deployment/production-orchestrator :** `6d61cd3`.
+
+**Statut :** correctif publié, mais pas encore retesté localement. La recette précédente a montré que les deux processus pouvaient survivre à la fin de la commande PowerShell ; il faut donc revalider un démarrage complet, une demande d'arrêt par fichier, la libération effective des ports 8000/18443 et le comportement Ctrl+C. La machine de préparation est en WORKGROUP et ne permet pas de qualifier Kerberos/AD. Aucun processus actuellement démarré, fichier de données, certificat ou secret n'a été modifié par ce correctif.
