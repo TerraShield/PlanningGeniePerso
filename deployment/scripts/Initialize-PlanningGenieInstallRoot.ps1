@@ -54,6 +54,7 @@ $directories = @(
     @{ RelativePath = "gateway"; Purpose = "Passerelle .NET autonome" },
     @{ RelativePath = "gateway\config"; Purpose = "Configuration et certificat de la passerelle" },
     @{ RelativePath = "config"; Purpose = "Configuration protégée de l'application" },
+    @{ RelativePath = "scripts"; Purpose = "Scripts d'exploitation et de gestion du serveur" },
     @{ RelativePath = "data"; Purpose = "Base SQLite et données persistantes" },
     @{ RelativePath = "logs"; Purpose = "Journaux applicatifs et passerelle" },
     @{ RelativePath = "backups"; Purpose = "Sauvegardes SQLite" },
