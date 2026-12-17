@@ -296,8 +296,26 @@ if ([int]$secretDocument.schemaVersion -eq 1 -and [string]$secretDocument.protec
 }
 elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.protection -eq "DPAPI-LocalMachine") {
     if ([string]::IsNullOrWhiteSpace($OperatorGroup)) { $OperatorGroup = [string]$secretDocument.operatorGroup }
+    $wellKnownGroups = @{
+        "BUILTIN\Users" = "S-1-5-32-545"
+        "BUILTIN\Utilisateurs" = "S-1-5-32-545"
+        "BUILTIN\Administrators" = "S-1-5-32-544"
+        "BUILTIN\Administrateurs" = "S-1-5-32-544"
+    }
+    $wellKnownSid = $null
+    foreach ($name in $wellKnownGroups.Keys) {
+        if ([string]::Equals($OperatorGroup, $name, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $wellKnownSid = $wellKnownGroups[$name]
+            break
+        }
+    }
     try {
-        $configuredGroupSid = ([System.Security.Principal.NTAccount]::new($OperatorGroup)).Translate([System.Security.Principal.SecurityIdentifier])
+        if ($wellKnownSid) {
+            $configuredGroupSid = [System.Security.Principal.SecurityIdentifier]::new($wellKnownSid)
+        }
+        else {
+            $configuredGroupSid = ([System.Security.Principal.NTAccount]::new($OperatorGroup)).Translate([System.Security.Principal.SecurityIdentifier])
+        }
     }
     catch {
         throw "Impossible de résoudre le groupe opérateur '$OperatorGroup' en SID. $($_.Exception.GetBaseException().Message)"
@@ -331,6 +349,21 @@ elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.pr
         if (([int]$rule.FileSystemRights -band $required) -ne $required) {
             throw "DACL du fichier de secrets machine insuffisante pour $sid."
         }
+        if ($sid -eq $configuredGroupSid.Value) {
+            $operatorWriteMask = [int](
+                [System.Security.AccessControl.FileSystemRights]::WriteData -bor
+                [System.Security.AccessControl.FileSystemRights]::AppendData -bor
+                [System.Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+                [System.Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
+                [System.Security.AccessControl.FileSystemRights]::Delete -bor
+                [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
+                [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor
+                [System.Security.AccessControl.FileSystemRights]::TakeOwnership
+            )
+            if (([int]$rule.FileSystemRights -band $operatorWriteMask) -ne 0) {
+                throw "DACL du fichier de secrets machine trop permissive pour le groupe opérateur $sid."
+            }
+        }
         $seen[$sid] = $true
     }
     foreach ($entry in $allowed) {
@@ -357,6 +390,21 @@ elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.pr
         $required = [int]$expected[0].Rights
         if (([int]$rule.FileSystemRights -band $required) -ne $required) {
             throw "DACL du dossier des secrets machine insuffisante pour $sid."
+        }
+        if ($sid -eq $configuredGroupSid.Value) {
+            $operatorWriteMask = [int](
+                [System.Security.AccessControl.FileSystemRights]::WriteData -bor
+                [System.Security.AccessControl.FileSystemRights]::AppendData -bor
+                [System.Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+                [System.Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
+                [System.Security.AccessControl.FileSystemRights]::Delete -bor
+                [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
+                [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor
+                [System.Security.AccessControl.FileSystemRights]::TakeOwnership
+            )
+            if (([int]$rule.FileSystemRights -band $operatorWriteMask) -ne 0) {
+                throw "DACL du dossier des secrets machine trop permissive pour le groupe opérateur $sid."
+            }
         }
         $directorySeen[$sid] = $true
     }
