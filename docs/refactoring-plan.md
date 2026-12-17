@@ -771,3 +771,13 @@ La tâche est configurée en niveau `Limited`, sans élévation. L'enregistremen
 - [ ] Tester l'enregistrement et l'exécution AtStartup uniquement dans une VM/serveur de recette dédié, avec un compte d'exploitation et un plan de retour arrière.
 
 Correctif publié : `494b24c`. Aucun test d'enregistrement de tâche n'a été exécuté ; aucun dossier `scripts` ni aucune tâche n'a été créé par cette mise à jour distante.
+
+
+### Contrôle du résultat d'enregistrement de tâche — 17 décembre 2026
+
+- [x] Forcer les erreurs de `Register-ScheduledTask` à interrompre le script (`-ErrorAction Stop`).
+- [x] Vérifier la présence de la tâche via `Get-ScheduledTask -ErrorAction Stop` avant tout message de succès.
+- [ ] Récupérer et parser le correctif ; valider le chemin de refus sans lancer un enregistrement réel.
+- [ ] Tester l'enregistrement réel uniquement sur une VM/serveur de recette autorisé.
+
+Le poste de préparation a renvoyé `0x80070005` et aucune tâche n'existe. Une copie du script de démarrage a été créée dans le dossier de recette et doit être préservée. Correctif publié : `8f552aa`.
