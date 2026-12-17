@@ -119,3 +119,20 @@ Ne pas implémenter le lancement multi-session tant que les quatre points suivan
 4. mécanisme de démarrage de l'agent pour chacun des comptes autorisés.
 
 Ne pas supprimer ni remplacer `Register-PlanningGenieServerTask.ps1` : il reste un chemin d'exploitation distinct, non validé, et peut être conservé jusqu'à décision explicite.
+
+
+## 8. Décision : groupe d'exploitation configurable comme ACL de partage
+
+Le groupe autorisé à héberger/exploiter PlanningGénie est un paramètre de déploiement, et non une constante du code. Par défaut, il est recommandé de réutiliser le même groupe de sécurité AD que celui auquel les permissions du partage réseau PlanningGénie sont accordées. Cela évite de maintenir deux listes de membres divergentes.
+
+Le déploiement doit accepter un nom qualifié Windows, par exemple `DOMAINE\\GG_PlanningGenie_Operators`, ou un groupe local, par exemple `SERVEUR\\PlanningGenie_Operators`. Le nom est résolu en SID sur le serveur et les ACL NTFS / objets nommés utilisent le SID résolu. Le SID peut également être fourni directement pour les environnements où la résolution du nom n'est pas souhaitée. Le code ne doit jamais supposer un nom de domaine, un nom de groupe, ni utiliser `BUILTIN\\Users`, `Everyone` ou `Authenticated Users` comme groupe opérateur par défaut.
+
+Le prototype SessionAgent accepte maintenant `--operator-group` (nom Windows résolu en SID) ou `--operator-sid` (SID explicite), avec refus si les deux sont fournis. Exemple :
+
+```powershell
+.\\PlanningGenie.SessionAgent.exe --operator-group "DOMAINE\\GG_PlanningGenie_Operators"
+```
+
+Cette évolution concerne pour l'instant uniquement l'ACL du mutex d'élection. Elle ne configure pas encore les ACL du répertoire des secrets, du code, du certificat, de la base SQLite/WAL ou des journaux. Le partage SMB et les ACL NTFS locales restent deux couches de permissions distinctes : le groupe AD commun peut être utilisé pour les deux, mais il faudra vérifier séparément chaque ACL et chaque droit nécessaire. L'appartenance au groupe donne accès aux secrets communs et doit donc être limitée aux comptes de confiance autorisés à héberger l'application.
+
+Pour la suite, le script de provisionnement devra prendre le nom du groupe comme paramètre, le résoudre en SID, protéger un répertoire de secrets dédié et créer un blob DPAPI machine lisible uniquement par ce groupe, SYSTEM et les administrateurs locaux. Le script de démarrage devra vérifier le SID configuré et les ACL avant de déchiffrer. Aucun secret existant CurrentUser ne sera converti, écrasé ou supprimé automatiquement ; la migration devra être explicite et réversible.
