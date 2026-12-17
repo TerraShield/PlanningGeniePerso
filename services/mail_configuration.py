@@ -33,11 +33,11 @@ def _dpapi_transform(value: bytes, *, decrypt: bool) -> bytes:
     if decrypt:
         function = crypt32.CryptUnprotectData
         function.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(DATA_BLOB)]
-        ok = function(ctypes.byref(source), None, ctypes.byref(entropy), None, None, 0, ctypes.byref(output))
+        ok = function(ctypes.byref(source), None, ctypes.byref(entropy), None, None, 0x1, ctypes.byref(output))
     else:
         function = crypt32.CryptProtectData
         function.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.c_wchar_p, ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(DATA_BLOB)]
-        ok = function(ctypes.byref(source), "PlanningGenie SMTP credentials", ctypes.byref(entropy), None, None, 0x4, ctypes.byref(output))
+        ok = function(ctypes.byref(source), "PlanningGenie SMTP credentials", ctypes.byref(entropy), None, None, 0x5, ctypes.byref(output))
     if not ok:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
