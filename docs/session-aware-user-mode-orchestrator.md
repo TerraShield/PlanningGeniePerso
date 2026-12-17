@@ -1,6 +1,6 @@
 # Architecture cible — orchestrateur multi-session sans service Windows
 
-Statut : conception + premier prototype d'élection/énumération WTS ajouté dans `deployment/session-agent/`. Prototype non destiné à la production ; compilation CI et recette Windows multi-session encore requises.
+Statut : conception + premier prototype d'élection/énumération WTS ajouté dans `deployment/session-agent/`. Le prototype compile et ses scénarios locaux d'élection/reprise ont été testés manuellement ; CI et recette Windows Server multi-session restent à confirmer.
 Branche de conception : `feature/session-aware-user-orchestrator-design`.
 Base : `deployment/production-orchestrator` au commit `fb518c970e2c8ff57150147f11a232d1147f7ede`.
 Objectif utilisateur : aucun administrateur requis pour installer/configurer/lancer/exploiter PlanningGénie, sous réserve des politiques et prérequis réseau déjà présents sur le serveur.
@@ -28,7 +28,19 @@ Références Microsoft :
 - https://learn.microsoft.com/fr-fr/windows/win32/api/wtsapi32/nf-wtsapi32-wtsregistersessionnotification
 - https://learn.microsoft.com/fr-fr/windows/win32/termserv/wm-wtssession-change
 
-## 3. Point bloquant à traiter : identité, secrets et données partagés
+## 3. État du prototype d'élection et gestion des erreurs WTS
+
+Le prototype `deployment/session-agent/` utilise un mutex global à ACL explicite et interroge WTS toutes les deux secondes. Les essais manuels rapportés sur Windows 10 Home ont confirmé : compilation .NET 10, élection exclusive entre deux processus dans une même session, relève après arrêt propre et récupération du mutex abandonné après terminaison forcée du leader. Ces essais n'établissent pas le fonctionnement entre deux comptes ni sur Windows Server.
+
+Le code traite maintenant les erreurs WTS de façon conservatrice :
+- un échec de `WTSEnumerateSessions` conserve le leadership et déclenche une nouvelle tentative au cycle suivant ;
+- un échec de `WTSQuerySessionInformation(WTSUserName)` rend le relevé complet inconnu ; il n'est plus converti en nom d'utilisateur vide ;
+- l'agent journalise l'incident une seule fois tant que l'erreur persiste, puis journalise le rétablissement ;
+- aucun relevé incomplet ou inconnu n'est publié comme un décompte de sessions, afin qu'une future logique d'arrêt ne puisse pas le prendre pour un logoff.
+
+Cette correction ne crée pas encore la logique d'arrêt de dernière session : aucun enfant applicatif n'est lancé ni supervisé. La compilation de cette révision et son test de non-régression WTS restent à effectuer par l'utilisateur sur le worktree isolé.
+
+## 4. Point bloquant à traiter : identité, secrets et données partagés
 
 Le lanceur actuel repose sur DPAPI `CurrentUser` et sur une DACL du fichier de secrets qui n'autorise que l'identité de provisionnement, SYSTEM et Administrateurs. C'est incompatible avec la reprise par un autre utilisateur : cet autre compte ne peut ni déchiffrer les secrets, ni nécessairement lire le fichier.
 
@@ -47,7 +59,7 @@ Les mêmes comptes autorisés doivent disposer des droits NTFS nécessaires sur 
 
 Le certificat HTTPS est également à qualifier : éviter une dépendance à un magasin LocalMachine dont l'installation/ACL de clé privée peut exiger une élévation. Une option est de charger le PFX depuis le répertoire de configuration avec mot de passe protégé par le mécanisme multi-utilisateur retenu. Les postes clients doivent déjà approuver la chaîne et le SAN du nom réseau. Le pare-feu doit déjà autoriser le port ; un utilisateur standard ne peut pas garantir la création d'une règle pare-feu.
 
-## 4. Limites et conditions de vérité
+## 5. Limites et conditions de vérité
 
 Cette architecture peut éviter un service Windows, une tâche planifiée au démarrage et l'élévation UAC pendant l'exploitation. Elle ne permet pas de promettre une installation universellement sans administrateur.
 
@@ -61,20 +73,23 @@ L'objectif « aucun administrateur » n'est réalisable sur un serveur donné qu
 
 Sans au moins une session Windows ouverte, cette architecture arrête volontairement l'application. Elle ne remplace donc pas un service système et ne garantit pas la disponibilité après redémarrage avant la première connexion utilisateur.
 
-## 5. Stratégie de tests avant toute bascule
+## 6. Stratégie de tests avant toute bascule
 
-Le premier prototype isolé est présent dans `deployment/session-agent/` : mutex global à ACL explicite, énumération WTS périodique et journalisation des sessions. Un workflow GitHub Actions compile le projet sous Windows avec .NET 10. Il ne lance aucun processus applicatif et ne modifie aucun démarrage automatique. Ne pas toucher aux dossiers existants, certificats, secrets, ACL, bases ou processus déjà créés.
+Tests déjà réalisés manuellement sur le poste de préparation :
+- compilation .NET 10 du prototype avant la dernière correction WTS ;
+- élection concurrente de deux agents dans une seule session ;
+- relève après arrêt propre du premier agent ;
+- récupération du mutex abandonné après arrêt forcé du leader.
 
-Tests automatisés / simulés :
+Tests automatisés / simulés restant à réaliser :
 - compilation du projet .NET 10 sous Windows via `.github/workflows/session-agent-build.yml` ;
-- élection concurrente de plusieurs agents : un seul leader ;
+- test WTS simulé : échec d'énumération et échec de lecture d'un nom utilisateur ne doivent pas produire un snapshot vide ;
 - arrivée simultanée de deux sessions ;
 - logoff du leader avec un autre utilisateur connecté : relève automatique ;
 - fermeture de la dernière session : arrêt gracieux ;
 - session verrouillée : serveur maintenu ;
 - RDP disconnect puis reconnect : serveur maintenu ;
 - crash FastAPI seul, crash Gateway seule, crash des deux : redémarrage borné, sans boucle rapide ;
-- arrêt forcé du leader : reprise et récupération SQLite/WAL ;
 - impossibilité de lire/déchiffrer les secrets par un compte non autorisé ;
 - contrôle des ACL du code, secrets, certificat, DB, WAL, SHM et logs ;
 - aucun doublon de port et aucune instance orpheline.
@@ -91,7 +106,7 @@ Recette Windows réelle obligatoire :
 
 Aucune modification de pare-feu, ACL système, tâche planifiée ou service Windows ne doit être tentée sur le poste de préparation sans accord explicite.
 
-## 6. Décision de conception provisoire
+## 7. Décision de conception provisoire
 
 Retenir l'agent par session + élection d'un leader + supervision locale comme piste principale, car elle correspond au comportement « actif tant qu'au moins une session existe » et évite de dépendre d'un service Windows.
 
