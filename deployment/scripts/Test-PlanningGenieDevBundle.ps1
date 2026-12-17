@@ -1,69 +1,72 @@
 [CmdletBinding()]
 param(
-    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\\..")).Path
+    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 )
 $ErrorActionPreference = "Stop"
 
 $root = (Resolve-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).Path
-$bundle = Join-Path $root "deployment\\artifacts\\dev-bundle"
-$python = Join-Path $bundle "python\\python.exe"
-$gateway = Join-Path $bundle "gateway\\PlanningGenie.Gateway.exe"
+$bundle = Join-Path $root "deployment\artifacts\dev-bundle"
+$python = Join-Path $bundle "python\python.exe"
+$gateway = Join-Path $bundle "gateway\PlanningGenie.Gateway.exe"
 $manifest = Join-Path $bundle "bundle-manifest.json"
 foreach ($path in @($python,$gateway,$manifest)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Artefact absent : $path" }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing bundle artifact: $path" }
 }
 
-Write-Host "=== 1/4 — Python embarqué, isolé des installations utilisateur ==="
-$oldPythonNoUserSite = [Environment]::GetEnvironmentVariable("PYTHONNOUSERSITE","Process")
-$oldPythonPath = [Environment]::GetEnvironmentVariable("PYTHONPATH","Process")
-$oldPythonHome = [Environment]::GetEnvironmentVariable("PYTHONHOME","Process")
-$env:PYTHONNOUSERSITE = "1"
-$env:PYTHONPATH = ""
-$env:PYTHONHOME = ""
+Write-Host "=== 1/4 - Isolated bundled Python ==="
+$pythonCheckPath = Join-Path $env:TEMP ("PlanningGenie-PythonCheck-" + [guid]::NewGuid().ToString("N") + ".py")
+$pythonLines = @(
+    "import sys, site, os, fastapi, uvicorn, sqlite3, ssl",
+    "root = os.path.dirname(os.path.abspath(sys.executable))",
+    "print(sys.executable)",
+    "print(sys.version)",
+    "print(site.ENABLE_USER_SITE)",
+    "print(fastapi.__file__)",
+    "print(uvicorn.__file__)",
+    "assert not site.ENABLE_USER_SITE",
+    "assert os.path.commonpath([root, os.path.abspath(fastapi.__file__)]) == root",
+    "assert os.path.commonpath([root, os.path.abspath(uvicorn.__file__)]) == root"
+)
+[System.IO.File]::WriteAllLines($pythonCheckPath, $pythonLines, [System.Text.Encoding]::ASCII)
+$pythonEnvNames = @("PYTHONNOUSERSITE","PYTHONPATH","PYTHONHOME")
+$pythonPrevious = @{}
+foreach ($name in $pythonEnvNames) { $pythonPrevious[$name] = [Environment]::GetEnvironmentVariable($name,"Process") }
 try {
-    $pythonCheck = @'
-import sys, site, os, fastapi, uvicorn, sqlite3, ssl
-root = os.path.dirname(os.path.abspath(sys.executable))
-print(sys.executable)
-print(sys.version)
-print(site.ENABLE_USER_SITE)
-print(fastapi.__file__)
-print(uvicorn.__file__)
-assert not site.ENABLE_USER_SITE
-assert os.path.commonpath([root, os.path.abspath(fastapi.__file__)]) == root
-assert os.path.commonpath([root, os.path.abspath(uvicorn.__file__)]) == root
-'@
-    & $python -c $pythonCheck
-    if ($LASTEXITCODE -ne 0) { throw "Échec d'isolation ou d'import Python." }
+    $env:PYTHONNOUSERSITE = "1"
+    $env:PYTHONPATH = ""
+    $env:PYTHONHOME = ""
+    & $python $pythonCheckPath
+    if ($LASTEXITCODE -ne 0) { throw "Bundled Python isolation/import check failed." }
 }
 finally {
-    $env:PYTHONNOUSERSITE = $oldPythonNoUserSite
-    $env:PYTHONPATH = $oldPythonPath
-    $env:PYTHONHOME = $oldPythonHome
+    foreach ($name in $pythonEnvNames) { [Environment]::SetEnvironmentVariable($name,$pythonPrevious[$name],"Process") }
+    Remove-Item -LiteralPath $pythonCheckPath -Force -ErrorAction SilentlyContinue
 }
 
-Write-Host "=== 2/4 — Configuration et manifeste ==="
+Write-Host "=== 2/4 - Manifest and executable ==="
 $null = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
 $gatewaySize = (Get-Item -LiteralPath $gateway).Length
-if ($gatewaySize -lt 1000000) { throw "Gateway trop petit : $gatewaySize octets." }
-Write-Host "Gateway autonome : $gatewaySize octets"
+if ($gatewaySize -lt 1000000) { throw "Gateway executable too small: $gatewaySize bytes." }
+Write-Host "Self-contained Gateway: $gatewaySize bytes"
 
-Write-Host "=== 3/4 — Démarrage réel du Gateway sans runtime .NET global ==="
-foreach ($port in @(8443)) {
-    $probe = [System.Net.Sockets.TcpClient]::new()
-    try {
-        $probe.Connect("127.0.0.1",$port)
-        throw "Le port 127.0.0.1:$port est déjà utilisé ; arrêt du test pour ne pas perturber un service existant."
-    }
-    catch [System.Net.Sockets.SocketException] { }
-    finally { $probe.Dispose() }
+Write-Host "=== 3/4 - Gateway runtime smoke test ==="
+$port = 8443
+$probe = [System.Net.Sockets.TcpClient]::new()
+try {
+    $probe.Connect("127.0.0.1",$port)
+    throw "Port 127.0.0.1:$port is already in use; refusing to disturb an existing process."
 }
+catch [System.Net.Sockets.SocketException] { }
+finally { $probe.Dispose() }
+
 $envNames = @("ASPNETCORE_ENVIRONMENT","PLANNINGGENIE_GATEWAY_AUTH_MODE","PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH","PLANNINGGENIE_IDENTITY_HMAC_KEY","DOTNET_MULTILEVEL_LOOKUP")
 $previous = @{}
 foreach ($name in $envNames) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,"Process") }
 $randomKey = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $gatewayProcess = $null
+$outLog = Join-Path $env:TEMP "PlanningGenie-Gateway-Test.out.log"
+$errLog = Join-Path $env:TEMP "PlanningGenie-Gateway-Test.err.log"
 try {
     $rng.GetBytes($randomKey)
     $env:ASPNETCORE_ENVIRONMENT = "Development"
@@ -71,14 +74,14 @@ try {
     $env:PLANNINGGENIE_GATEWAY_ALLOW_DEVELOPMENT_AUTH = "true"
     $env:PLANNINGGENIE_IDENTITY_HMAC_KEY = [Convert]::ToBase64String($randomKey)
     $env:DOTNET_MULTILEVEL_LOOKUP = "0"
-    $gatewayProcess = Start-Process -FilePath $gateway -WorkingDirectory (Split-Path $gateway) -PassThru -RedirectStandardOutput (Join-Path $env:TEMP "PlanningGenie-Gateway-Test.out.log") -RedirectStandardError (Join-Path $env:TEMP "PlanningGenie-Gateway-Test.err.log")
+    $gatewayProcess = Start-Process -FilePath $gateway -WorkingDirectory (Split-Path $gateway) -PassThru -RedirectStandardOutput $outLog -RedirectStandardError $errLog
     $deadline = [DateTime]::UtcNow.AddSeconds(25)
     $healthy = $false
     do {
         $gatewayProcess.Refresh()
         if ($gatewayProcess.HasExited) {
-            $err = Get-Content (Join-Path $env:TEMP "PlanningGenie-Gateway-Test.err.log") -Raw -ErrorAction SilentlyContinue
-            throw "Le Gateway autonome s'est arrêté (code $($gatewayProcess.ExitCode)). $err"
+            $err = Get-Content $errLog -Raw -ErrorAction SilentlyContinue
+            throw "Gateway exited (code $($gatewayProcess.ExitCode)). $err"
         }
         try {
             $response = Invoke-WebRequest -Uri "http://127.0.0.1:8443/gateway/health" -UseBasicParsing -TimeoutSec 2
@@ -87,10 +90,10 @@ try {
         catch { Start-Sleep -Milliseconds 400 }
     } while ([DateTime]::UtcNow -lt $deadline)
     if (-not $healthy) {
-        $err = Get-Content (Join-Path $env:TEMP "PlanningGenie-Gateway-Test.err.log") -Raw -ErrorAction SilentlyContinue
-        throw "Le Gateway n'a pas répondu sainement dans le délai. $err"
+        $err = Get-Content $errLog -Raw -ErrorAction SilentlyContinue
+        throw "Gateway health endpoint did not return HTTP 200. $err"
     }
-    Write-Host "Gateway démarré et /gateway/health répond HTTP 200."
+    Write-Host "Gateway started; /gateway/health returned HTTP 200."
 }
 finally {
     if ($gatewayProcess) {
@@ -102,9 +105,9 @@ finally {
     foreach ($name in $envNames) { [Environment]::SetEnvironmentVariable($name,$previous[$name],"Process") }
 }
 
-Write-Host "=== 4/4 — Détection informative des outils système ==="
+Write-Host "=== 4/4 - System tool detection ==="
 $globalPython = Get-Command python -ErrorAction SilentlyContinue
 $globalDotnet = Get-Command dotnet -ErrorAction SilentlyContinue
-Write-Host "Python global : $(if ($globalPython) {$globalPython.Source} else {'absent'})"
-Write-Host ".NET global : $(if ($globalDotnet) {$globalDotnet.Source} else {'absent'})"
-Write-Host "SUCCÈS : vérifications Python isolé et démarrage du Gateway autonome réussies."
+Write-Host ("Global Python: " + $(if ($globalPython) {$globalPython.Source} else {"absent"}))
+Write-Host ("Global .NET: " + $(if ($globalDotnet) {$globalDotnet.Source} else {"absent"}))
+Write-Host "SUCCESS: bundled Python and self-contained Gateway checks passed."
