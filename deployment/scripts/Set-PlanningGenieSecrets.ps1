@@ -50,7 +50,7 @@ try {
     try {
         # Protect the temporary file before writing secret material.
         New-Item -ItemType File -LiteralPath $temporary -ErrorAction Stop | Out-Null
-        $acl = Get-Acl -LiteralPath $temporary
+        $acl = Get-Acl -Path $temporary
         $acl.SetAccessRuleProtection($true, $false)
         foreach ($rule in @($acl.Access)) {
             [void]$acl.RemoveAccessRuleSpecific($rule)
@@ -69,7 +69,7 @@ try {
             )
             $acl.SetAccessRule($rule)
         }
-        Set-Acl -LiteralPath $temporary -AclObject $acl -ErrorAction Stop
+        Set-Acl -Path $temporary -AclObject $acl -ErrorAction Stop
 
         Set-Content -LiteralPath $temporary -Value $json -Encoding UTF8
         Move-Item -LiteralPath $temporary -Destination $target -ErrorAction Stop
