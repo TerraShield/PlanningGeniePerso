@@ -49,7 +49,7 @@ try {
     $temporary = Join-Path $directory ([IO.Path]::GetRandomFileName())
     try {
         # Protect the temporary file before writing secret material.
-        New-Item -ItemType File -LiteralPath $temporary -ErrorAction Stop | Out-Null
+        New-Item -ItemType File -Path $temporary -ErrorAction Stop | Out-Null
         $acl = Get-Acl -Path $temporary
         $acl.SetAccessRuleProtection($true, $false)
         foreach ($rule in @($acl.Access)) {
