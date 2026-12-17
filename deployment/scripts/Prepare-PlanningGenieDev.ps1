@@ -38,7 +38,18 @@ New-Item -ItemType Directory -Path $pythonTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $gatewayTarget -Force | Out-Null
 
 Write-Host "0/6 - Copie du projet complet dans le bundle..."
-& robocopy.exe $root $stage /E /NFL /NDL /NJH /NJS /NP /XD ".git" ".venv" "venv" "__pycache__" ".pytest_cache" "node_modules" "deployment\\artifacts" /XF "*.pyc" "fichier.sqlite" ".env"
+# Exclure le chemin absolu évite que Robocopy ne recopie le staging
+# qu'il est en train de créer, puisque celui-ci se trouve sous artifacts.
+$copyExclusions = @(
+    (Join-Path $root ".git"),
+    (Join-Path $root ".venv"),
+    (Join-Path $root "venv"),
+    (Join-Path $root "__pycache__"),
+    (Join-Path $root ".pytest_cache"),
+    (Join-Path $root "node_modules"),
+    $artifactRoot
+)
+& robocopy.exe $root $stage /E /NFL /NDL /NJH /NJS /NP /XD $copyExclusions /XF "*.pyc" "fichier.sqlite" ".env"
 if ($LASTEXITCODE -ge 8) { throw "Echec de copie du projet complet (robocopy $LASTEXITCODE)." }
 
 try {
