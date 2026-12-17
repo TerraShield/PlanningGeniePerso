@@ -6,8 +6,14 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 $root = (Resolve-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).Path
-$runtimePython = Join-Path $root "deployment\\artifacts\\dev-bundle\\python\\python.exe"
-$gatewayExe = Join-Path $root "deployment\\artifacts\\dev-bundle\\gateway\\PlanningGenie.Gateway.exe"
+$runtimePython = Join-Path $root "python\\python.exe"
+$gatewayExe = Join-Path $root "gateway\\PlanningGenie.Gateway.exe"
+if (-not (Test-Path -LiteralPath $runtimePython -PathType Leaf)) {
+    $runtimePython = Join-Path $root "deployment\\artifacts\\dev-bundle\\python\\python.exe"
+}
+if (-not (Test-Path -LiteralPath $gatewayExe -PathType Leaf)) {
+    $gatewayExe = Join-Path $root "deployment\\artifacts\\dev-bundle\\gateway\\PlanningGenie.Gateway.exe"
+}
 $appRoot = $root
 $dbPath = Join-Path $root "SQL\\fichier.sqlite"
 $initializer = Join-Path $root "SQL\\initialize_database.py"
