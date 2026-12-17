@@ -1,0 +1,47 @@
+# PlanningGénie Session Agent — prototype d'élection
+
+**Statut : prototype de laboratoire, non destiné à la production.**
+
+Ce programme explore deux mécanismes :
+- un mutex nommé dans l'espace global Windows pour élire un seul agent chef entre plusieurs sessions ;
+- l'énumération WTS des sessions utilisateur, en conservant les sessions déconnectées tant que Windows les expose avec un nom d'utilisateur.
+
+Il ne démarre ni FastAPI ni la Gateway, ne configure aucun démarrage automatique, ne touche ni aux secrets ni à SQLite et ne modifie aucun service ou tâche planifiée.
+
+## Construction
+
+Sur une machine de préparation disposant du SDK .NET 10 :
+
+```powershell
+dotnet build .\deployment\session-agent\PlanningGenie.SessionAgent.csproj -c Release
+```
+
+## Exécution
+
+Fournir le SID du groupe Windows explicitement autorisé à héberger PlanningGénie :
+
+```powershell
+.\PlanningGenie.SessionAgent.exe --operator-sid "S-1-5-21-...-..."
+```
+
+Le descripteur de sécurité du mutex accorde :
+- contrôle total à SYSTEM et aux Administrateurs locaux ;
+- synchronisation et modification du mutex au seul SID fourni.
+
+Ne pas utiliser un SID générique tel que Everyone ou Authenticated Users sur un serveur partagé.
+
+Lancer le binaire dans deux sessions de recette autorisées. Une seule instance doit afficher LEADER. L'autre doit rester en attente. Fermer brutalement le processus leader : Windows libère le mutex et l'autre agent doit acquérir le leadership au prochain cycle. La liste WTS doit inclure les sessions actives et déconnectées qui ont encore un nom d'utilisateur.
+
+Arrêter avec Ctrl+C.
+
+## Limites connues et critères bloquants
+
+- La détection repose sur un polling de deux secondes, pas sur WTSRegisterSessionNotification / WM_WTSSESSION_CHANGE.
+- Le comportement de WTSEnumerateSessions et les permissions réelles doivent être vérifiés sur le Windows Server cible.
+- Ce prototype ne prouve pas qu'un utilisateur standard peut observer toutes les sessions d'autres utilisateurs sur la configuration cible.
+- Le programme ne supervise aucun enfant. Il ne faut donc pas lui confier le serveur réel.
+- L'arrêt gracieux au logoff de la dernière session n'est pas encore implémenté.
+- Le SID de groupe et ses ACL doivent être validés avec l'équipe Windows/AD.
+- Les problèmes DPAPI CurrentUser, certificat PFX, accès aux répertoires partagés et SQLite/WAL restent entièrement ouverts.
+
+Aucune garantie de production ne découle d'une compilation ou d'un test mono-session.
