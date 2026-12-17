@@ -48,6 +48,85 @@ function Assert-PlanningGenieSecretsAcl {
     }
 }
 
+
+function Assert-PlanningGenieProtectedDirectoryAcl {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$ProvisionerSid,
+        [Parameter(Mandatory = $true)][string]$OperatorSid
+    )
+
+    $acl = Get-Acl -Path $Path -ErrorAction Stop
+    if (-not $acl.AreAccessRulesProtected) {
+        throw "La DACL du répertoire doit être protégée contre l'héritage : $Path"
+    }
+
+    $full = [int][System.Security.AccessControl.FileSystemRights]::FullControl
+    $readExecute = [int][System.Security.AccessControl.FileSystemRights]::ReadAndExecute
+    $sync = [int][System.Security.AccessControl.FileSystemRights]::Synchronize
+    $writeMask = [int](
+        [System.Security.AccessControl.FileSystemRights]::WriteData -bor
+        [System.Security.AccessControl.FileSystemRights]::AppendData -bor
+        [System.Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+        [System.Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
+        [System.Security.AccessControl.FileSystemRights]::Delete -bor
+        [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
+        [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor
+        [System.Security.AccessControl.FileSystemRights]::TakeOwnership
+    )
+    $expected = @{
+        $ProvisionerSid = $full
+        "S-1-5-18" = $full
+        "S-1-5-32-544" = $full
+        $OperatorSid = ($readExecute -bor $sync)
+    }
+    $seen = @{}
+    $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    foreach ($rule in $rules) {
+        $sid = $rule.IdentityReference.Value
+        if (-not $expected.ContainsKey($sid)) {
+            throw "Identité inattendue dans la DACL du répertoire $Path : $sid"
+        }
+        if ($rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
+            throw "Règle Deny inattendue dans la DACL du répertoire $Path : $sid"
+        }
+        $actual = [int]$rule.FileSystemRights
+        $required = [int]$expected[$sid]
+        if (($actual -band $required) -ne $required) {
+            throw "Droits insuffisants dans la DACL du répertoire $Path pour $sid."
+        }
+        if ($sid -eq $OperatorSid -and ($actual -band $writeMask) -ne 0) {
+            throw "Le groupe opérateur peut modifier ou supprimer du contenu dans $Path."
+        }
+        $seen[$sid] = $true
+    }
+    foreach ($sid in $expected.Keys) {
+        if (-not $seen.ContainsKey($sid)) {
+            throw "Entrée ACL obligatoire absente du répertoire $Path : $sid"
+        }
+    }
+
+    $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value
+    if ($ownerSid -ne $ProvisionerSid -and $ownerSid -ne "S-1-5-32-544") {
+        throw "Propriétaire inattendu pour le répertoire $Path : $($acl.Owner)"
+    }
+}
+
+function Assert-PlanningGenieInstallPathAcl {
+    param(
+        [Parameter(Mandatory = $true)][string]$InstallRoot,
+        [Parameter(Mandatory = $true)][string]$ProvisionerSid,
+        [Parameter(Mandatory = $true)][string]$OperatorSid
+    )
+
+    $parent = Split-Path -Parent $InstallRoot
+    if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $InstallRoot) {
+        throw "InstallRoot doit être placé dans un répertoire parent dédié et contrôlable."
+    }
+    Assert-PlanningGenieProtectedDirectoryAcl -Path $parent -ProvisionerSid $ProvisionerSid -OperatorSid $OperatorSid
+    Assert-PlanningGenieProtectedDirectoryAcl -Path $InstallRoot -ProvisionerSid $ProvisionerSid -OperatorSid $OperatorSid
+}
+
 function Get-SecureStringPlainText {
     param([Parameter(Mandatory = $true)][Security.SecureString]$Value)
     $pointer = [IntPtr]::Zero
@@ -329,6 +408,7 @@ elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.pr
     }
 
     $provisionerSid = [string]$secretDocument.provisionerSid
+    Assert-PlanningGenieInstallPathAcl -InstallRoot $root -ProvisionerSid $provisionerSid -OperatorSid $configuredGroupSid.Value
     $allowed = @(
         @{ Sid = $provisionerSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
         @{ Sid = "S-1-5-18"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
