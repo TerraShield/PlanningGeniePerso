@@ -194,7 +194,14 @@ if ($root.StartsWith("\\")) {
     throw "InstallRoot doit être situé sur un disque local, pas sur un partage UNC/SMB."
 }
 if ([string]::IsNullOrWhiteSpace($SecretsPath)) {
-    $SecretsPath = Join-Path $root "config\secrets.dpapi.json"
+    $machineSecretsPath = Join-Path $root "security\secrets.machine.dpapi.json"
+    $legacySecretsPath = Join-Path $root "config\secrets.dpapi.json"
+    if (Test-Path -LiteralPath $machineSecretsPath -PathType Leaf) {
+        $SecretsPath = $machineSecretsPath
+    }
+    else {
+        $SecretsPath = $legacySecretsPath
+    }
 }
 elseif (-not [System.IO.Path]::IsPathRooted($SecretsPath)) {
     $SecretsPath = Join-Path $root $SecretsPath
