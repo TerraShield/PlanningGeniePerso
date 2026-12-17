@@ -20,7 +20,7 @@ from typing import Iterator
 SQL_DIR = Path(__file__).resolve().parent
 MIGRATIONS_DIR = SQL_DIR / "migrations"
 REQUIRED_TABLES = {
-    "roles", "services", "grades", "agents", "workflows",
+    "roles", "services", "agents", "workflows",
     "workflow_etapes", "types_positions", "positions_administratives",
     "validations_suivi", "historique_audit",
 }
@@ -78,7 +78,7 @@ def _validate_database(path: Path, expected_migrations: set[str]) -> None:
                 "SELECT name FROM sqlite_master WHERE type='table';"
             )
         }
-        missing = REQUIRED_TABLES - tables
+        missing = (REQUIRED_TABLES | {"grades"}) - tables
         if missing:
             raise RuntimeError("Tables obligatoires absentes : " + ", ".join(sorted(missing)))
         if "schema_migrations" not in tables:
