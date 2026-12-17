@@ -297,9 +297,14 @@ if (-not $origin.IsAbsoluteUri -or
     $origin.Port -ne $PublicPort) {
     throw "PublicOrigin doit être une origine HTTPS à la racine, avec le port -PublicPort."
 }
-if ([uri]::CheckHostName($origin.DnsSafeHost) -ne [UriHostNameType]::Dns -or
-    $origin.DnsSafeHost -eq "localhost") {
-    throw "PublicOrigin doit utiliser le nom DNS réseau existant du serveur, pas localhost ni une adresse IP."
+$originIp = $null
+if ([System.Net.IPAddress]::TryParse($origin.Host, [ref]$originIp)) {
+    $b = [byte[]]$originIp.GetAddressBytes()
+    $privateIp = $originIp.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and (($b[0] -eq 10) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 192 -and $b[1] -eq 168))
+    if (-not $privateIp) { throw "PublicOrigin doit utiliser une adresse IPv4 privée du réseau local." }
+}
+elseif ([uri]::CheckHostName($origin.DnsSafeHost) -ne [UriHostNameType]::Dns -or $origin.DnsSafeHost -eq "localhost") {
+    throw "PublicOrigin doit utiliser un nom DNS réseau ou une adresse IPv4 privée, pas localhost."
 }
 
 $appRoot = Join-Path $root "app"
