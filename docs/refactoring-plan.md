@@ -733,3 +733,13 @@ La suite complète a été exécutée avec le Python embeddable 3.14.11 x64, en 
 Le script `deployment/scripts/Start-PlanningGenieServer.ps1` utilise désormais un bootstrap Python temporaire qui ajoute explicitement le chemin applicatif au `sys.path` avant d'importer Uvicorn. Cela répond au comportement observé du runtime embeddable isolé (répertoire courant absent de `sys.path`) sans modifier `python314._pth`, sans réactiver `import site` et sans réintroduire le site utilisateur Windows. Le bootstrap est retiré après l'arrêt des processus ; les journaux restent disponibles.
 
 Correctif commité sur `deployment/production-orchestrator`. La recette locale FastAPI + Kestrel, l'arrêt propre, le redémarrage après panne et la validation sur Windows Server réel restent à effectuer.
+
+### Fiabilisation de la sonde HTTPS et de l'arrêt de l'orchestrateur — 17 décembre 2026
+
+À la suite de la recette locale Kestrel + YARP + FastAPI, le contrôle HTTPS a répondu HTTP 200 avec validation TLS standard depuis PowerShell et depuis .NET HttpClient. La sonde de démarrage initiale, limitée à trois secondes, était donc trop courte et masquait les exceptions de résolution, connexion et TLS. Elle utilise maintenant un délai de dix secondes et conserve le dernier statut/diagnostic pour l'inclure dans l'erreur de démarrage.
+
+Le nettoyage des processus a également été renforcé : arrêt direct du PID détenu par l'orchestrateur, repli sur Stop-Process -Force sous le même compte, attente de fin et vérification de l'état final. Le bootstrap Python temporaire n'est supprimé que si FastAPI a confirmé son arrêt ; en cas d'échec, il est conservé pour diagnostic.
+
+**Correctif commité sur deployment/production-orchestrator :** `6d61cd3`.
+
+**Statut :** correctif publié, mais pas encore retesté localement. La recette précédente a montré que les deux processus pouvaient survivre à la fin de la commande PowerShell ; il faut donc revalider un démarrage complet, une demande d'arrêt par fichier, la libération effective des ports 8000/18443 et le comportement Ctrl+C. La machine de préparation est en WORKGROUP et ne permet pas de qualifier Kerberos/AD. Aucun processus actuellement démarré, fichier de données, certificat ou secret n'a été modifié par ce correctif.
