@@ -210,13 +210,20 @@ try {
     }
     $originIp = $null
     if ([System.Net.IPAddress]::TryParse($origin.Host, [ref]$originIp)) {
-        $b = [byte[]]$originIp.GetAddressBytes()
-        $privateIp = $originIp.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and (($b[0] -eq 10) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 192 -and $b[1] -eq 168))
-        if (-not $privateIp) { throw "L'origine doit utiliser une adresse IPv4 privée du réseau local." }
-        Add-ReadinessCheck "Origine HTTPS" "PASS" $true "Adresse IPv4 privée : $($originIp.IPAddressToString)"
-        Add-ReadinessCheck "Résolution DNS" "PASS" $true "Sans objet : origine IP littérale."
+        if ([System.Net.IPAddress]::IsLoopback($originIp)) {
+            if (-not $isSimulation) { throw "Une origine loopback n'est pas admise en production." }
+            Add-ReadinessCheck "Origine HTTPS" "WARN" $true "Origine loopback autorisée uniquement pour la simulation : $PublicOrigin"
+            Add-ReadinessCheck "Résolution DNS" "WARN" $requiredForThisRun "Sans objet en simulation locale."
+        }
+        else {
+            $b = [byte[]]$originIp.GetAddressBytes()
+            $privateIp = $originIp.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and (($b[0] -eq 10) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 192 -and $b[1] -eq 168))
+            if (-not $privateIp) { throw "L'origine doit utiliser une adresse IPv4 privée du réseau local." }
+            Add-ReadinessCheck "Origine HTTPS" "PASS" $true "Adresse IPv4 privée : $($originIp.IPAddressToString)"
+            Add-ReadinessCheck "Résolution DNS" "PASS" $true "Sans objet : origine IP littérale."
+        }
     }
-    elseif ($origin.Host -in @("localhost", "127.0.0.1", "::1")) {
+    elseif ($origin.Host -eq "localhost") {
         if (-not $isSimulation) { throw "Une origine loopback n'est pas admise en production." }
         Add-ReadinessCheck "Origine HTTPS" "WARN" $true "Origine loopback autorisée uniquement pour la simulation : $PublicOrigin"
         Add-ReadinessCheck "Résolution DNS" "WARN" $requiredForThisRun "Sans objet en simulation locale."
