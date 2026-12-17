@@ -759,3 +759,15 @@ Le premier nouvel essai a échoué avant le démarrage de Kestrel : Windows Powe
 - [ ] Décider du compte d'exploitation cible (compte de service de domaine/gMSA ou compte dédié) et adapter la protection des secrets à cette identité ; le DPAPI-CurrentUser actuel ne se transfère pas entre comptes.
 
 La tâche est configurée en niveau `Limited`, sans élévation. L'enregistrement d'une tâche au démarrage et les droits de connexion/ACL peuvent nécessiter une intervention initiale de l'administrateur. La recette locale a été réalisée sur Windows 11 en WORKGROUP et ne valide pas Kerberos, gMSA ni les politiques d'un vrai Windows Server.
+
+
+### Précontrôles sûrs de la tâche planifiée — 17 décembre 2026
+
+- [x] Déplacer les vérifications DPAPI et d'identité avant toute modification du dossier d'installation.
+- [x] Refuser une tâche du même nom déjà existante plutôt que la remplacer avec `-Force`.
+- [x] Refuser une copie du script de démarrage dont le hash diffère, sans écrasement.
+- [x] Traiter l'annulation de la saisie des identifiants avant toute copie ou création de tâche.
+- [ ] Récupérer le correctif, parser le script et valider les branches de refus en mode non destructif.
+- [ ] Tester l'enregistrement et l'exécution AtStartup uniquement dans une VM/serveur de recette dédié, avec un compte d'exploitation et un plan de retour arrière.
+
+Correctif publié : `494b24c`. Aucun test d'enregistrement de tâche n'a été exécuté ; aucun dossier `scripts` ni aucune tâche n'a été créé par cette mise à jour distante.
