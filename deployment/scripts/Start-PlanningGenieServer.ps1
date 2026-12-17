@@ -308,7 +308,7 @@ $database = Join-Path $root "data\fichier.sqlite"
 $gatewayRoot = Join-Path $root "gateway"
 $gatewayExe = Join-Path $gatewayRoot "PlanningGenie.Gateway.exe"
 $gatewaySettings = Join-Path $gatewayRoot "appsettings.json"
-$certificate = Join-Path $gatewayRoot "config\gateway.pfx"
+$certificate = Join-Path $root "security\gateway.pfx"
 $logs = Join-Path $root "logs"
 
 foreach ($requiredFile in @(
