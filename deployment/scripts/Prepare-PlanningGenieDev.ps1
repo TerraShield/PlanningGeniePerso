@@ -37,6 +37,10 @@ New-Item -ItemType Directory -Path $artifactRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $pythonTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $gatewayTarget -Force | Out-Null
 
+Write-Host "0/6 - Copie du projet complet dans le bundle..."
+& robocopy.exe $root $stage /E /NFL /NDL /NJH /NJS /NP /XD ".git" ".venv" "venv" "__pycache__" ".pytest_cache" "node_modules" "deployment\\artifacts" /XF "*.pyc" "fichier.sqlite" ".env"
+if ($LASTEXITCODE -ge 8) { throw "Echec de copie du projet complet (robocopy $LASTEXITCODE)." }
+
 try {
     Write-Host "1/6 - Copie du runtime Python 3.14 x64 dans le staging..."
     & robocopy.exe $basePrefix $pythonTarget /E /NFL /NDL /NJH /NJS /NP /XD "site-packages" "__pycache__"
@@ -82,8 +86,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Echec du controle final Python." }
 
     Write-Host "5/6 - Ecriture du manifeste..."
+    $sourceCommit = (& git -C $root rev-parse HEAD 2>$null | Out-String).Trim()
+    if (-not $sourceCommit) { $sourceCommit = "source-archive" }
+    $sourceFiles = @(Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object { $_.FullName -notlike "*\\python\\*" -and $_.FullName -notlike "*\\gateway\\*" })
     $manifest = @{
         createdAt = (Get-Date).ToString("o")
+        sourceCommit = $sourceCommit
+        sourceRoot = "complete-project"
+        includedSourceFileCount = $sourceFiles.Count
         pythonVersion = (& $stagedPython --version 2>&1 | Out-String).Trim()
         pythonArchitecture = "win-x64"
         gateway = "self-contained win-x64"
@@ -109,7 +119,11 @@ try {
     if (Test-Path -LiteralPath $backup) {
         Remove-Item -LiteralPath $backup -Recurse -Force
     }
+    $zipPath = Join-Path $artifactRoot "PlanningGenie-DevBundle-win-x64.zip"
+    if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+    Compress-Archive -LiteralPath (Join-Path $bundle "*") -DestinationPath $zipPath -CompressionLevel Optimal
     Write-Host "Bundle autonome pret : $bundle"
+    Write-Host "Archive complete : $zipPath"
     Write-Host "Le bundle precedent n'a ete remplace qu'apres validation du nouveau."
 }
 catch {
