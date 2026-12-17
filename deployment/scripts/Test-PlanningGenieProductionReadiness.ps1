@@ -116,6 +116,79 @@ function Get-CertificateDnsNames {
     return @($names)
 }
 
+function Get-CertificateIpAddresses {
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate
+    )
+
+    $extension = $Certificate.Extensions |
+        Where-Object { $_.Oid.Value -eq "2.5.29.17" } |
+        Select-Object -First 1
+    if (-not $extension) { return @() }
+
+    $bytes = [byte[]]$extension.RawData
+    if ($bytes.Length -lt 2 -or $bytes[0] -ne 0x30) {
+        throw "Structure DER SAN invalide : séquence externe absente."
+    }
+
+    $index = 1
+    $lengthByte = [int]$bytes[$index]
+    $index++
+    if (($lengthByte -band 0x80) -eq 0) {
+        $sequenceLength = $lengthByte
+    }
+    else {
+        $lengthOctets = $lengthByte -band 0x7F
+        if ($lengthOctets -eq 0 -or $lengthOctets -gt 4 -or ($index + $lengthOctets) -gt $bytes.Length) {
+            throw "Longueur DER de la séquence SAN invalide."
+        }
+        $sequenceLength = 0
+        for ($n = 0; $n -lt $lengthOctets; $n++) {
+            $sequenceLength = ($sequenceLength * 256) + [int]$bytes[$index]
+            $index++
+        }
+    }
+
+    $sequenceEnd = $index + $sequenceLength
+    if ($sequenceEnd -ne $bytes.Length) { throw "Longueur DER de la séquence SAN incohérente." }
+
+    $addresses = New-Object System.Collections.Generic.List[string]
+    while ($index -lt $sequenceEnd) {
+        $tag = $bytes[$index]
+        $index++
+        if ($index -ge $sequenceEnd) { throw "Extension SAN DER tronquée." }
+
+        $lengthByte = [int]$bytes[$index]
+        $index++
+        if (($lengthByte -band 0x80) -eq 0) {
+            $length = $lengthByte
+        }
+        else {
+            $lengthOctets = $lengthByte -band 0x7F
+            if ($lengthOctets -eq 0 -or $lengthOctets -gt 4 -or ($index + $lengthOctets) -gt $sequenceEnd) {
+                throw "Longueur DER SAN invalide."
+            }
+            $length = 0
+            for ($n = 0; $n -lt $lengthOctets; $n++) {
+                $length = ($length * 256) + [int]$bytes[$index]
+                $index++
+            }
+        }
+
+        if (($index + $length) -gt $sequenceEnd) { throw "Valeur DER SAN tronquée." }
+        if ($tag -eq 0x87) {
+            if ($length -ne 4 -and $length -ne 16) { throw "Adresse IP SAN de longueur invalide." }
+            $ipBytes = New-Object byte[] $length
+            [Array]::Copy($bytes, $index, $ipBytes, 0, $length)
+            $addresses.Add(([System.Net.IPAddress]::new($ipBytes)).ToString())
+        }
+        $index += $length
+    }
+
+    return @($addresses)
+}
+
 function Test-CertificateDnsName {
     param(
         [string[]]$DnsNames,
@@ -347,12 +420,7 @@ try {
         }
 
         $dnsNames = @(Get-CertificateDnsNames -Certificate $serverCertificate)
-        $sanExtension = $serverCertificate.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.17" } | Select-Object -First 1
-        $ipNames = @()
-        if ($sanExtension) {
-            $sanText = $sanExtension.Format($false)
-            $ipNames = @([regex]::Matches($sanText, 'IP Address=([^,\r\n]+)') | ForEach-Object { $_.Groups[1].Value.Trim() })
-        }
+        $ipNames = @(Get-CertificateIpAddresses -Certificate $serverCertificate)
         $originCertificateIp = $null
         if (-not $origin) { throw "Origine HTTPS non valide ; impossible de vérifier le SAN." }
         if ([System.Net.IPAddress]::TryParse($origin.Host, [ref]$originCertificateIp)) {
