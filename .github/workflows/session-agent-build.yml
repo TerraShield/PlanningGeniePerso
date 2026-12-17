@@ -1,0 +1,24 @@
+name: Session agent prototype build
+
+on:
+  push:
+    branches:
+      - feature/session-aware-user-orchestrator-design
+    paths:
+      - "deployment/session-agent/**"
+      - ".github/workflows/session-agent-build.yml"
+  pull_request:
+    paths:
+      - "deployment/session-agent/**"
+      - ".github/workflows/session-agent-build.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build session agent
+        run: dotnet build deployment/session-agent/PlanningGenie.SessionAgent.csproj --configuration Release
