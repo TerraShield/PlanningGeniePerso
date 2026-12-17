@@ -19,7 +19,7 @@ function Resolve-LocalDirectory {
     }
 
     $resolved = [System.IO.Path]::GetFullPath($Path)
-    if ($resolved.StartsWith("\\\\")) {
+    if ($resolved.StartsWith("\\")) {
         throw "$Label doit être situé sur un disque local, pas sur un partage UNC/SMB."
     }
     if (-not (Test-Path -LiteralPath $resolved -PathType Container)) {
