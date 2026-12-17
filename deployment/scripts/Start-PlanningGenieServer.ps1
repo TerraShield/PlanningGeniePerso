@@ -254,7 +254,30 @@ foreach ($name in $environmentNames) {
 
 $pythonProcess = $null
 $gatewayProcess = $null
+$pythonBootstrap = Join-Path $logs "uvicorn-$stamp.py"
 try {
+    # The embeddable Python _pth file intentionally excludes the current
+    # working directory and user site-packages. Insert the deployed app path
+    # explicitly from a short-lived bootstrap script instead of weakening
+    # runtime isolation or relying on PYTHONPATH (ignored by _pth isolation).
+    $appRootPython = ConvertTo-Json -InputObject $appRoot -Compress
+    $bootstrapContent = @"
+import sys
+sys.path.insert(0, $appRootPython)
+import uvicorn
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "app:app",
+        host="127.0.0.1",
+        port=$BackendPort,
+        workers=1,
+        log_level="info",
+        access_log=True,
+    )
+"@
+    Set-Content -LiteralPath $pythonBootstrap -Value $bootstrapContent -Encoding UTF8
+
     # Production mode: no test identities, no HTTP fallback, no SMTP relay.
     $env:APP_ENV = "production"
     $env:APP_PUBLIC_ORIGIN = $origin.GetLeftPart([System.UriPartial]::Authority)
@@ -268,8 +291,9 @@ try {
         Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
     }
 
-    $pythonArguments = "-m uvicorn app:app --host 127.0.0.1 --port $BackendPort --workers 1 --log-level info --no-use-colors"
+    $pythonArguments = '"{0}"' -f $pythonBootstrap
     Write-Output "Démarrage FastAPI sur 127.0.0.1:$BackendPort..."
+    Write-Output "Bootstrap Python isolé : $pythonBootstrap"
     $pythonProcess = Start-Process -FilePath $pythonExe -ArgumentList $pythonArguments -WorkingDirectory $appRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $pythonStdout -RedirectStandardError $pythonStderr
     Wait-ForEndpoint -Url "http://127.0.0.1:$BackendPort/openapi.json" -Process $pythonProcess -Component "FastAPI" -TimeoutSeconds $StartupTimeoutSeconds
     Write-Output "FastAPI opérationnel. Journaux : $pythonStdout ; $pythonStderr"
@@ -312,6 +336,9 @@ try {
 finally {
     Stop-OwnedProcess -Process $gatewayProcess -Name "passerelle Kestrel"
     Stop-OwnedProcess -Process $pythonProcess -Name "FastAPI/Uvicorn"
+    if (Test-Path -LiteralPath $pythonBootstrap -PathType Leaf) {
+        Remove-Item -LiteralPath $pythonBootstrap -Force -ErrorAction SilentlyContinue
+    }
     foreach ($name in $environmentNames) {
         $oldValue = $previousEnvironment[$name]
         if ($null -eq $oldValue) {
