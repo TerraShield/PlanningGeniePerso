@@ -726,3 +726,85 @@ Cet audit statique n'est pas une preuve d'absence exhaustive de trafic. Les vér
 ### Validation du runtime portable — 17 décembre 2026
 
 La suite complète a été exécutée avec le Python embeddable 3.14.11 x64, en ajoutant explicitement au processus le worktree temporaire et le répertoire temporaire des dépendances de test. Les 17 dépendances applicatives correspondent aux versions exactes de `requirements.txt` ; `httpx==0.28.1` reste limité à l'environnement temporaire de test. Résultat communiqué par l'utilisateur : **185 tests exécutés, 185 réussis, 0 échec, 0 erreur, en 21,399 secondes (code retour 0)**. Le lancement utilisait `APP_ENV=development`, `APP_ALLOW_LOCAL_HTTP=true`, `APP_PUBLIC_ORIGIN=http://localhost:8001`, `APP_ENABLE_TEST_LOGIN=false` et une base SQLite temporaire. Le site utilisateur Windows n'était pas présent dans `sys.path`. Cette validation est réalisée sur Windows 11 avec le runtime portable destiné au déploiement ; elle ne remplace pas une recette sur un véritable Windows Server.
+
+
+### Orchestrateur de production — correction runtime Python isolé (17 décembre 2026)
+
+Le script `deployment/scripts/Start-PlanningGenieServer.ps1` utilise désormais un bootstrap Python temporaire qui ajoute explicitement le chemin applicatif au `sys.path` avant d'importer Uvicorn. Cela répond au comportement observé du runtime embeddable isolé (répertoire courant absent de `sys.path`) sans modifier `python314._pth`, sans réactiver `import site` et sans réintroduire le site utilisateur Windows. Le bootstrap est retiré après l'arrêt des processus ; les journaux restent disponibles.
+
+Correctif commité sur `deployment/production-orchestrator`. La recette locale FastAPI + Kestrel, l'arrêt propre, le redémarrage après panne et la validation sur Windows Server réel restent à effectuer.
+
+### Fiabilisation de la sonde HTTPS et de l'arrêt de l'orchestrateur — 17 décembre 2026
+
+À la suite de la recette locale Kestrel + YARP + FastAPI, le contrôle HTTPS a répondu HTTP 200 avec validation TLS standard depuis PowerShell et depuis .NET HttpClient. La sonde de démarrage initiale, limitée à trois secondes, était donc trop courte et masquait les exceptions de résolution, connexion et TLS. Elle utilise maintenant un délai de dix secondes et conserve le dernier statut/diagnostic pour l'inclure dans l'erreur de démarrage.
+
+Le nettoyage des processus a également été renforcé : arrêt direct du PID détenu par l'orchestrateur, repli sur Stop-Process -Force sous le même compte, attente de fin et vérification de l'état final. Le bootstrap Python temporaire n'est supprimé que si FastAPI a confirmé son arrêt ; en cas d'échec, il est conservé pour diagnostic.
+
+**Correctif commité sur deployment/production-orchestrator :** `6d61cd3`.
+
+**Statut :** correctif publié, mais pas encore retesté localement. La recette précédente a montré que les deux processus pouvaient survivre à la fin de la commande PowerShell ; il faut donc revalider un démarrage complet, une demande d'arrêt par fichier, la libération effective des ports 8000/18443 et le comportement Ctrl+C. La machine de préparation est en WORKGROUP et ne permet pas de qualifier Kerberos/AD. Aucun processus actuellement démarré, fichier de données, certificat ou secret n'a été modifié par ce correctif.
+
+### Compatibilité de la sonde HTTP avec Windows PowerShell 5.1 — 17 décembre 2026
+
+Le premier nouvel essai a échoué avant le démarrage de Kestrel : Windows PowerShell n'avait pas chargé l'assembly .NET Framework `System.Net.Http`, et `New-Object System.Net.Http.HttpClientHandler` a levé une erreur de type introuvable. Le script charge maintenant explicitement l'assembly avec `Add-Type -AssemblyName System.Net.Http` et construit `HttpClientHandler` / `HttpClient` avec `::new()`. Correctif publié : `430c9ac`. La syntaxe et l'exécution locale de ce correctif restent à valider après récupération.
+
+
+### Tâche de démarrage Windows — recette de l'orchestrateur (17 décembre 2026)
+
+- [x] Recette locale FastAPI + Kestrel HTTPS + YARP : health Gateway HTTP 200, OpenAPI via proxy HTTP 200, FastAPI limité à loopback et Gateway sur le port public configuré.
+- [x] Recette Ctrl+C : les ports 8000 et 18443 sont libérés après l'arrêt de l'orchestrateur.
+- [x] Corriger l'enregistrement de la tâche pour installer le script de démarrage dans `<InstallRoot>\\scripts` et éviter une dépendance au clone Git de préparation ; copie existante différente préservée et refus explicite.
+- [ ] Valider le parseur et le comportement idempotent de `Register-PlanningGenieServerTask.ps1` après récupération.
+- [ ] Qualifier le déclenchement AtStartup, le droit « Ouvrir une session en tant que tâche », le chargement DPAPI-CurrentUser sans session interactive et le cycle de vie après redémarrage sur Windows Server membre AD.
+- [ ] Décider du compte d'exploitation cible (compte de service de domaine/gMSA ou compte dédié) et adapter la protection des secrets à cette identité ; le DPAPI-CurrentUser actuel ne se transfère pas entre comptes.
+
+La tâche est configurée en niveau `Limited`, sans élévation. L'enregistrement d'une tâche au démarrage et les droits de connexion/ACL peuvent nécessiter une intervention initiale de l'administrateur. La recette locale a été réalisée sur Windows 11 en WORKGROUP et ne valide pas Kerberos, gMSA ni les politiques d'un vrai Windows Server.
+
+
+### Précontrôles sûrs de la tâche planifiée — 17 décembre 2026
+
+- [x] Déplacer les vérifications DPAPI et d'identité avant toute modification du dossier d'installation.
+- [x] Refuser une tâche du même nom déjà existante plutôt que la remplacer avec `-Force`.
+- [x] Refuser une copie du script de démarrage dont le hash diffère, sans écrasement.
+- [x] Traiter l'annulation de la saisie des identifiants avant toute copie ou création de tâche.
+- [ ] Récupérer le correctif, parser le script et valider les branches de refus en mode non destructif.
+- [ ] Tester l'enregistrement et l'exécution AtStartup uniquement dans une VM/serveur de recette dédié, avec un compte d'exploitation et un plan de retour arrière.
+
+Correctif publié : `494b24c`. Aucun test d'enregistrement de tâche n'a été exécuté ; aucun dossier `scripts` ni aucune tâche n'a été créé par cette mise à jour distante.
+
+
+### Contrôle du résultat d'enregistrement de tâche — 17 décembre 2026
+
+- [x] Forcer les erreurs de `Register-ScheduledTask` à interrompre le script (`-ErrorAction Stop`).
+- [x] Vérifier la présence de la tâche via `Get-ScheduledTask -ErrorAction Stop` avant tout message de succès.
+- [ ] Récupérer et parser le correctif ; valider le chemin de refus sans lancer un enregistrement réel.
+- [ ] Tester l'enregistrement réel uniquement sur une VM/serveur de recette autorisé.
+
+Le poste de préparation a renvoyé `0x80070005` et aucune tâche n'existe. Une copie du script de démarrage a été créée dans le dossier de recette et doit être préservée. Correctif publié : `8f552aa`.
+
+
+### Durcissement ACL du fichier de secrets DPAPI — 17 décembre 2026
+
+- [x] Protéger la DACL du fichier temporaire avant d'y écrire les secrets : compte courant, SYSTEM et Administrateurs uniquement, sans héritage.
+- [x] Ajouter au démarrage un contrôle strict de la DACL avant lecture et déchiffrement DPAPI ; refus si héritage, identité supplémentaire, règle de refus ou droits incomplets.
+- [ ] Récupérer et parser les deux scripts ; valider sur un nouveau dossier de recette sans toucher aux secrets existants.
+- [ ] Tester le refus avec un fichier de recette trop permissif et confirmer qu'aucun serveur ne démarre.
+- [ ] Qualifier l'identité de service, DPAPI non interactif et redémarrage sur le véritable Windows Server.
+
+Correctifs publiés sur deployment/production-orchestrator. Le fichier D:\PlanningGenie-Orchestrator-Test\config\secrets.dpapi.json, son certificat, sa base SQLite et ses ACL n'ont pas été modifiés.
+
+
+### Compatibilité ACL Windows PowerShell 5.1 — 17 décembre 2026
+
+- [x] Remplacer les paramètres `-LiteralPath` non pris en charge par `Get-Acl`/`Set-Acl` par `-Path` dans le provisionnement DPAPI.
+- [ ] Récupérer le correctif, parser le script et relancer la création dans le dossier de recette dédié.
+- [ ] Contrôler les SID/DACL et le refus au démarrage d'un fichier de recette trop permissif.
+
+Le premier essai s'est arrêté sur l'appel ACL avant l'écriture du fichier final. Aucun secret existant ni installation de test n'a été modifié.
+
+
+Complément du correctif Windows PowerShell 5.1 : `New-Item` crée le fichier temporaire avec `-Path`. Le parseur seul ne détecte pas les paramètres de cmdlets indisponibles à l'exécution ; la recette doit confirmer l'exécution réelle du provisionnement.
+
+
+- [x] Harmoniser également le contrôle de DACL du script de démarrage avec `Get-Acl -Path` pour Windows PowerShell 5.1.
+- [ ] Tester le contrôle d'acceptation et de refus de DACL sur des fichiers de recette isolés.
