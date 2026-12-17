@@ -315,7 +315,9 @@ foreach ($requiredFile in @(
     (Join-Path $appRoot "app.py"),
     (Join-Path $appRoot "auth\hmac_identity_provider.py"),
     $pythonExe,
-    $database,
+    (Join-Path $appRoot "SQL\initialize_database.py"),
+    (Join-Path $appRoot "SQL\BDD.sql"),
+    (Join-Path $appRoot "SQL\migrate.py"),
     $gatewayExe,
     $gatewaySettings,
     $certificate,
@@ -324,6 +326,19 @@ foreach ($requiredFile in @(
     if (-not (Test-Path -LiteralPath $requiredFile -PathType Leaf)) {
         throw "Fichier obligatoire absent : $requiredFile"
     }
+}
+
+$databaseInitializer = Join-Path $appRoot "SQL\initialize_database.py"
+$databaseSchema = Join-Path $appRoot "SQL\BDD.sql"
+Write-Output "Vérification et préparation de la base SQLite : $database"
+$databaseOutput = & $pythonExe $databaseInitializer --db $database --schema $databaseSchema --backup-dir (Join-Path $root "backups") 2>&1
+$databaseExitCode = $LASTEXITCODE
+$databaseOutput | ForEach-Object { Write-Output $_ }
+if ($databaseExitCode -ne 0) {
+    throw "La base PlanningGénie n'est pas prête. Arrêt avant le démarrage de FastAPI et de la Gateway."
+}
+if (-not (Test-Path -LiteralPath $database -PathType Leaf)) {
+    throw "L'initialiseur a terminé sans créer la base attendue : $database"
 }
 
 $gatewayConfig = Get-Content -LiteralPath $gatewaySettings -Raw | ConvertFrom-Json
