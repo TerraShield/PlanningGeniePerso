@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 
-EMAIL_RE = re.compile(r"^[^@\\s,;<>]+@[^@\\s,;<>]+$")
+EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+$")
 _ENTROPY = b"PlanningGenie:SystemMailConfig:v1"
 
 
@@ -27,6 +27,8 @@ def _dpapi_transform(value: bytes, *, decrypt: bool) -> bytes:
     output = DATA_BLOB()
     crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
     if decrypt:
         function = crypt32.CryptUnprotectData
         function.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(DATA_BLOB)]
@@ -57,6 +59,9 @@ def unprotect_password(ciphertext: str | None) -> str | None:
 
 
 def _row(conn: sqlite3.Connection):
+    exists = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='system_mail_config'").fetchone()
+    if not exists:
+        return None
     return conn.execute(
         """SELECT smtp_host,smtp_port,smtp_security,sender_address,auth_enabled,
                   smtp_username,smtp_password_encrypted,updated_at
