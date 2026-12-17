@@ -11,6 +11,19 @@ const string AudienceHeader = "X-PlanningGenie-Audience";
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Local development uses HTTP on loopback only. Production keeps the HTTPS
+// endpoint from appsettings.json unchanged.
+if (string.Equals(
+    Environment.GetEnvironmentVariable("PLANNINGGENIE_GATEWAY_AUTH_MODE"),
+    "development",
+    StringComparison.OrdinalIgnoreCase))
+{
+    builder.Configuration["Kestrel:Endpoints:Https:Url"] = null;
+    builder.Configuration["Kestrel:Endpoints:Https:Certificate:Path"] = null;
+    builder.Configuration["Kestrel:Endpoints:Https:Certificate:Password"] = null;
+    builder.WebHost.UseUrls("http://127.0.0.1:8443");
+}
+
 var encodedIdentityKey = Environment.GetEnvironmentVariable(
     "PLANNINGGENIE_IDENTITY_HMAC_KEY");
 if (string.IsNullOrWhiteSpace(encodedIdentityKey))
