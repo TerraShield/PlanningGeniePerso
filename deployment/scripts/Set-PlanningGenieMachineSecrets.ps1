@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$InstallRoot,
     [Parameter(Mandatory = $true)][string]$OperatorGroup,
+    [Parameter(Mandatory = $true)][string]$CertificatePath,
     [string]$SecretsPath
 )
 
@@ -81,24 +82,46 @@ foreach ($entry in @(
 }
 Set-Acl -Path $securityDirectory -AclObject $directoryAcl -ErrorAction Stop
 
-$pfxSecure = Read-Host "Mot de passe du certificat PFX" -AsSecureString
-if ($pfxSecure.Length -eq 0) { throw "Le mot de passe PFX ne peut pas être vide." }
+# Export the already-issued certificate from the Windows certificate store.
+# The private key must be exportable; the resulting PFX is protected by a fresh random password.
+if (-not $CertificatePath.StartsWith("Cert:\\", [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "CertificatePath doit désigner un certificat du magasin Windows, par exemple Cert:\\CurrentUser\\My\\<thumbprint>."
+}
+$certificate = Get-Item -Path $CertificatePath -ErrorAction Stop
+if (-not $certificate.HasPrivateKey) { throw "Le certificat sélectionné ne possède pas de clé privée." }
+$now = [DateTime]::Now
+if ($certificate.NotBefore -gt $now -or $certificate.NotAfter -le $now) { throw "Le certificat n'est pas actuellement valide." }
+$serverAuthOid = "1.3.6.1.5.5.7.3.1"
+$ekuExtension = @($certificate.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.37" })
+if ($ekuExtension.Count -eq 0) { throw "Le certificat ne déclare pas explicitement l'EKU Server Authentication." }
+$serverAuth = @($ekuExtension[0].EnhancedKeyUsages | Where-Object { $_.Value -eq $serverAuthOid })
+if ($serverAuth.Count -eq 0) { throw "Le certificat ne possède pas l'EKU Server Authentication." }
+
+$pfxPath = Join-Path $securityDirectory "gateway.pfx"
+if (Test-Path -LiteralPath $pfxPath) { throw "Le PFX existe déjà et ne sera jamais écrasé : $pfxPath" }
+$passwordBytes = New-Object byte[] 48
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($passwordBytes) } finally { $rng.Dispose() }
+$pfxPassword = [Convert]::ToBase64String($passwordBytes)
+[Array]::Clear($passwordBytes, 0, $passwordBytes.Length)
+$pfxSecure = ConvertTo-SecureString -String $pfxPassword -AsPlainText -Force
+try {
+    Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $pfxSecure -ChainOption BuildChain -ErrorAction Stop | Out-Null
+}
+catch {
+    $pfxSecure.Dispose()
+    $pfxPassword = $null
+    throw "Impossible d'exporter le certificat en PFX. Vérifiez que sa clé privée est exportable et accessible. $($_.Exception.GetBaseException().Message)"
+}
+finally {
+    if ($null -ne $pfxSecure) { $pfxSecure.Dispose() }
+}
 
 $keyBytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try { $rng.GetBytes($keyBytes) } finally { $rng.Dispose() }
 $keyBase64 = [Convert]::ToBase64String($keyBytes)
 [Array]::Clear($keyBytes, 0, $keyBytes.Length)
-
-$pointer = [IntPtr]::Zero
-try {
-    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($pfxSecure)
-    $pfxPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
-}
-finally {
-    if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
-    $pfxSecure.Dispose()
-}
 
 $plainBytes = $null
 $cipherBytes = $null
@@ -159,9 +182,10 @@ finally {
     $document = $null
 }
 
-Write-Output "Secrets DPAPI machine créés."
+Write-Output "Certificat exporté en PFX avec un mot de passe aléatoire, puis secrets DPAPI machine créés."
 Write-Output "Groupe autorisé : $OperatorGroup ($groupSidValue)"
 Write-Output "Provisionneur : $($identity.Name) ($($ownerSid.Value))"
+Write-Output "PFX : $pfxPath"
 Write-Output "Fichier : $SecretsPath"
 Write-Warning "DPAPI LocalMachine permet le déchiffrement à tout utilisateur local qui obtient le blob : la sécurité dépend donc des ACL vérifiées par le lanceur."
 Write-Warning "Le dossier parent de security doit lui-même être protégé contre la suppression/remplacement du sous-dossier par des comptes non autorisés."
