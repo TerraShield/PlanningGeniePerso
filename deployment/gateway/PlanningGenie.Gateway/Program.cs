@@ -18,10 +18,9 @@ if (string.Equals(
     "development",
     StringComparison.OrdinalIgnoreCase))
 {
-    builder.Configuration["Kestrel:Endpoints:Https:Url"] = null;
+    builder.Configuration["Kestrel:Endpoints:Https:Url"] = "http://127.0.0.1:8443";
     builder.Configuration["Kestrel:Endpoints:Https:Certificate:Path"] = null;
     builder.Configuration["Kestrel:Endpoints:Https:Certificate:Password"] = null;
-    builder.WebHost.UseUrls("http://127.0.0.1:8443");
 }
 
 var encodedIdentityKey = Environment.GetEnvironmentVariable(
