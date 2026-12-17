@@ -670,3 +670,10 @@ Le script `Register-PlanningGenieServerTask.ps1` a été corrigé pour ne plus e
 Le script `Register-PlanningGenieServerTask.ps1` effectue désormais les contrôles DPAPI/identité et vérifie l'absence d'une tâche de même nom avant toute création de dossier ou copie de script. Une tâche déjà existante entraîne un refus explicite : aucun `-Force` ne vient la remplacer. Une copie de démarrage différente déjà présente dans `<InstallRoot>\\scripts` est également préservée et provoque un refus. La copie du script portable est différée jusqu'après les contrôles et la saisie des identifiants ; une annulation de la boîte de dialogue est traitée explicitement.
 
 Correctif publié sur `deployment/production-orchestrator` : `494b24c`. La syntaxe et le comportement de précontrôle restent à vérifier après récupération. Aucun enregistrement de tâche n'a été exécuté dans le cadre de ce correctif.
+
+
+### Vérification stricte de l'enregistrement de la tâche — 17 décembre 2026
+
+Un essai local a révélé que `Register-ScheduledTask` pouvait renvoyer une erreur d'accès refusé sans interrompre le script, qui affichait alors à tort un message de succès. Le script impose désormais `-ErrorAction Stop` et n'annonce la réussite qu'après confirmation de la tâche par `Get-ScheduledTask -ErrorAction Stop`. Le refus Windows observé sur le poste WORKGROUP ne crée pas de tâche. La copie du script de démarrage déjà déposée dans le dossier de recette est conservée.
+
+Correctif : `8f552aa`. L'enregistrement de tâche n'est pas validé ; la recette doit être répétée uniquement sur un serveur/VM adapté avec les droits et la stratégie de sécurité appropriés.
