@@ -43,9 +43,13 @@ $script:PlanningGenieLastEndpointError = $null
 
 function Test-HttpEndpoint {
     param([string]$Url)
-    $handler = New-Object System.Net.Http.HttpClientHandler
+
+    # Windows PowerShell 5.1 on .NET Framework may not preload System.Net.Http.
+    # Load it explicitly before resolving HttpClientHandler/HttpClient types.
+    Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+    $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.UseProxy = $false
-    $client = New-Object System.Net.Http.HttpClient($handler)
+    $client = [System.Net.Http.HttpClient]::new($handler)
     # Hostname resolution on Windows can try several IPv6/IPv4 addresses.
     # Three seconds was too aggressive for the first HTTPS handshake.
     $client.Timeout = [TimeSpan]::FromSeconds(10)
