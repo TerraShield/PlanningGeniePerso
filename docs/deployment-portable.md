@@ -677,3 +677,12 @@ Correctif publié sur `deployment/production-orchestrator` : `494b24c`. La synta
 Un essai local a révélé que `Register-ScheduledTask` pouvait renvoyer une erreur d'accès refusé sans interrompre le script, qui affichait alors à tort un message de succès. Le script impose désormais `-ErrorAction Stop` et n'annonce la réussite qu'après confirmation de la tâche par `Get-ScheduledTask -ErrorAction Stop`. Le refus Windows observé sur le poste WORKGROUP ne crée pas de tâche. La copie du script de démarrage déjà déposée dans le dossier de recette est conservée.
 
 Correctif : `8f552aa`. L'enregistrement de tâche n'est pas validé ; la recette doit être répétée uniquement sur un serveur/VM adapté avec les droits et la stratégie de sécurité appropriés.
+
+
+### Protection des secrets DPAPI par ACL NTFS — 17 décembre 2026
+
+Le provisionnement des secrets crée désormais un fichier temporaire à nom aléatoire dans le dossier de configuration, protège sa DACL avant d'y écrire le JSON, puis le déplace vers la destination sans écrasement. Les seules identités autorisées sont le compte Windows courant, LocalSystem et le groupe local Administrateurs ; l'héritage des permissions du parent est désactivé sur le fichier. Le script de démarrage vérifie cette DACL protégée avant de lire/déchiffrer les secrets et refuse toute identité supplémentaire, règle de refus, permission incomplète ou héritage résiduel.
+
+Cette protection vise le fichier de secrets, pas l'ensemble du dossier config ni le PFX. Le compte d'exploitation doit disposer des droits nécessaires aux autres fichiers de configuration. Le fichier DPAPI existant n'est pas migré automatiquement : il doit être sauvegardé puis reprovisionné explicitement sous l'identité d'exploitation après validation. Aucun fichier de l'installation de test n'a été modifié par ce changement de code.
+
+Qualification restante : parser et tester les deux scripts après récupération ; créer un nouveau fichier de secrets dans un dossier de recette distinct ; vérifier ses ACL et le refus au démarrage d'un fichier volontairement trop permissif, sans toucher au fichier existant. La tâche non interactive et le redémarrage restent à qualifier sur le Windows Server cible.
