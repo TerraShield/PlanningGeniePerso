@@ -40,6 +40,7 @@ internal static class Program
 
         IntPtr mutex = IntPtr.Zero;
         bool ownsMutex = false;
+        string? lastWtsError = null;
 
         try
         {
@@ -68,9 +69,28 @@ internal static class Program
 
                 if (ownsMutex)
                 {
-                    IReadOnlyList<WtsSession> sessions = EnumerateUserSessions();
-                    Console.WriteLine($"LEADER: {sessions.Count} user session(s): " +
-                        string.Join(", ", sessions.Select(s => $"{s.Id}:{s.UserName}[{s.State}]")));
+                    try
+                    {
+                        IReadOnlyList<WtsSession> sessions = EnumerateUserSessions();
+                        if (lastWtsError is not null)
+                        {
+                            Console.WriteLine("WTS: session enumeration recovered.");
+                            lastWtsError = null;
+                        }
+
+                        Console.WriteLine($"LEADER: {sessions.Count} user session(s): " +
+                            string.Join(", ", sessions.Select(s => $"{s.Id}:{s.UserName}[{s.State}]")));
+                    }
+                    catch (Win32Exception ex)
+                    {
+                        string currentError = $"{ex.NativeErrorCode}: {ex.Message}";
+                        if (!string.Equals(lastWtsError, currentError, StringComparison.Ordinal))
+                        {
+                            Console.Error.WriteLine(
+                                $"WTS WARNING: session state is unknown; retaining leadership and retrying. {currentError}");
+                            lastWtsError = currentError;
+                        }
+                    }
                 }
 
                 stop.WaitOne(PollMilliseconds);
@@ -85,10 +105,16 @@ internal static class Program
         }
         finally
         {
-            if (ownsMutex && mutex != IntPtr.Zero)
-                Native.ReleaseMutex(mutex);
-            if (mutex != IntPtr.Zero)
-                Native.CloseHandle(mutex);
+            if (ownsMutex && mutex != IntPtr.Zero && !Native.ReleaseMutex(mutex))
+            {
+                int error = Marshal.GetLastWin32Error();
+                Console.Error.WriteLine(
+                    $"WARNING: ReleaseMutex failed ({error}). Closing the handle; Windows will release ownership when the handle is closed.");
+            }
+
+            if (mutex != IntPtr.Zero && !Native.CloseHandle(mutex))
+                Console.Error.WriteLine($"WARNING: CloseHandle failed ({Marshal.GetLastWin32Error()}).");
+
             Console.WriteLine("Agent stopped.");
         }
     }
@@ -140,6 +166,10 @@ internal static class Program
                 if (info.SessionId == 0)
                     continue;
 
+                // A successful query with an empty username means that this WTS
+                // session currently has no associated interactive user. A failed
+                // query is different: the complete snapshot is unknown and must
+                // not be interpreted as a logoff or an empty session list.
                 string user = QuerySessionString(info.SessionId, WtsUserName);
                 if (!string.IsNullOrWhiteSpace(user))
                     sessions.Add(new WtsSession(info.SessionId, user, info.State.ToString()));
@@ -157,7 +187,8 @@ internal static class Program
     {
         if (!Native.WTSQuerySessionInformation(IntPtr.Zero, sessionId, infoClass,
                 out IntPtr buffer, out int bytes))
-            return string.Empty;
+            throw new Win32Exception(Marshal.GetLastWin32Error(),
+                $"WTSQuerySessionInformation failed for session {sessionId} (class {infoClass}).");
 
         try
         {
