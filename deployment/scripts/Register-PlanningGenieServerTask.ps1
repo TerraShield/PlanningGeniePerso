@@ -15,7 +15,9 @@ $root = (Resolve-Path -LiteralPath $InstallRoot -ErrorAction Stop).Path
 if ($root.StartsWith("\\")) {
     throw "La racine PlanningGénie doit être sur un disque local."
 }
-$secretsPath = Join-Path $root "config\secrets.dpapi.json"
+$machineSecretsPath = Join-Path $root "security\secrets.machine.dpapi.json"
+$legacySecretsPath = Join-Path $root "config\secrets.dpapi.json"
+$secretsPath = if (Test-Path -LiteralPath $machineSecretsPath -PathType Leaf) { $machineSecretsPath } else { $legacySecretsPath }
 $startScript = Join-Path $PSScriptRoot "Start-PlanningGenieServer.ps1"
 if (-not (Test-Path -LiteralPath $startScript -PathType Leaf)) {
     throw "Script d'orchestration source introuvable : $startScript"
@@ -23,16 +25,37 @@ if (-not (Test-Path -LiteralPath $startScript -PathType Leaf)) {
 
 # Validate all identity and secret prerequisites before changing the install root.
 if (-not (Test-Path -LiteralPath $secretsPath -PathType Leaf)) {
-    throw "Secrets DPAPI absents : $secretsPath. Exécutez Set-PlanningGenieSecrets.ps1 sous le compte qui exécutera la tâche."
+    throw "Secrets DPAPI absents. Provisionnez security\secrets.machine.dpapi.json avec Set-PlanningGenieMachineSecrets.ps1 ou config\secrets.dpapi.json avec Set-PlanningGenieSecrets.ps1."
 }
 
 $secretDocument = Get-Content -LiteralPath $secretsPath -Raw | ConvertFrom-Json
 $currentIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-if ([string]$secretDocument.createdFor -ne $RunAsUser) {
-    throw "Les secrets DPAPI sont créés pour '$($secretDocument.createdFor)' et la tâche est demandée pour '$RunAsUser'. Exécutez ce script et le provisionnement sous le même compte."
+if ($currentIdentity -ine $RunAsUser) {
+    throw "Pour garantir que le compte de la tâche puisse lire les secrets et les fichiers, exécutez cet enregistrement depuis sa session ($RunAsUser). Compte courant : $currentIdentity."
 }
-if ($currentIdentity -ne $RunAsUser) {
-    throw "Pour éviter une incohérence DPAPI, enregistrez la tâche depuis la session du compte d'exploitation ($RunAsUser). Compte courant : $currentIdentity."
+
+if ([int]$secretDocument.schemaVersion -eq 1 -and [string]$secretDocument.protection -eq "DPAPI-CurrentUser") {
+    if ([string]$secretDocument.createdFor -ine $RunAsUser) {
+        throw "Les secrets DPAPI CurrentUser sont créés pour '$($secretDocument.createdFor)' et non pour '$RunAsUser'."
+    }
+}
+elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.protection -eq "DPAPI-LocalMachine") {
+    if ([string]::IsNullOrWhiteSpace([string]$secretDocument.operatorGroupSid)) {
+        throw "Le document DPAPI machine ne contient pas operatorGroupSid."
+    }
+    try {
+        $operatorGroupSid = [System.Security.Principal.SecurityIdentifier]::new([string]$secretDocument.operatorGroupSid)
+        $currentPrincipal = [System.Security.Principal.WindowsPrincipal]::new([System.Security.Principal.WindowsIdentity]::GetCurrent())
+        if (-not $currentPrincipal.IsInRole($operatorGroupSid)) {
+            throw "Le compte $RunAsUser n'appartient pas au groupe opérateur autorisé ($($secretDocument.operatorGroupSid))."
+        }
+    }
+    catch {
+        throw "Impossible de valider l'appartenance au groupe opérateur DPAPI machine. $($_.Exception.GetBaseException().Message)"
+    }
+}
+else {
+    throw "Format de secrets non pris en charge : schéma=$($secretDocument.schemaVersion), protection=$($secretDocument.protection)."
 }
 
 $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -58,7 +81,7 @@ $credential = Get-Credential -UserName $RunAsUser -Message "Compte Windows qui e
 if ($null -eq $credential -or $null -eq $credential.Password) {
     throw "Saisie des identifiants annulée ; aucune tâche n'a été créée."
 }
-if ($credential.UserName -ne $RunAsUser) {
+if ($credential.UserName -ine $RunAsUser) {
     throw "Le compte saisi '$($credential.UserName)' ne correspond pas au compte DPAPI '$RunAsUser'."
 }
 $password = [System.Net.NetworkCredential]::new("", $credential.Password).Password
