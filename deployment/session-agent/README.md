@@ -54,3 +54,25 @@ Cette politique protège contre une décision d'arrêt fondée sur une erreur te
 - Les problèmes DPAPI CurrentUser, certificat PFX, accès aux répertoires partagés et SQLite/WAL restent entièrement ouverts.
 
 Aucune garantie de production ne découle d'une compilation ou d'un test mono-session.
+
+
+## Secrets partagés — prototype de provisionnement
+
+Un script distinct, `deployment/scripts/Set-PlanningGenieMachineSecrets.ps1`, prépare un nouveau fichier de secrets partagé via DPAPI `LocalMachine`. Il ne remplace pas et ne modifie pas `Set-PlanningGenieSecrets.ps1` ni les fichiers DPAPI `CurrentUser` existants.
+
+Exemple sur une installation de recette isolée :
+
+```powershell
+.\deployment\scripts\Set-PlanningGenieMachineSecrets.ps1 -InstallRoot "D:\PlanningGenie-Recette" -OperatorGroup "DOMAINE\GG_PlanningGenie_Operators"
+```
+
+Le script résout le groupe Windows en SID, crée par défaut `security\secrets.machine.dpapi.json`, protège le dossier dédié et accorde la lecture du fichier au groupe configuré. Le provisionneur, SYSTEM et les administrateurs locaux conservent FullControl. Le fichier existant n'est jamais écrasé.
+
+Le lanceur `Start-PlanningGenieServer.ps1` reconnaît les deux formats : schema 1 DPAPI CurrentUser (compatibilité historique) et schema 2 DPAPI LocalMachine. Pour le format machine, il vérifie l'appartenance au groupe, le SID enregistré, la DACL protégée du fichier et celle du dossier avant déchiffrement. Le paramètre `-OperatorGroup` peut être fourni explicitement au démarrage ; à défaut, le nom enregistré dans le fichier est résolu et contrôlé.
+
+**Limites à qualifier avant production :**
+- DPAPI LocalMachine ne restreint pas lui-même les utilisateurs autorisés à déchiffrer ; la sécurité dépend entièrement de la protection du fichier et de son répertoire.
+- Le parent de `security\` doit être protégé contre la suppression ou le remplacement du sous-dossier par des comptes non autorisés.
+- La DACL du code, du certificat, de SQLite/WAL/SHM et des journaux n'est pas configurée par ce script.
+- Le script doit être testé sous Windows PowerShell 5.1 sur une machine de recette isolée, avec un vrai groupe AD et deux comptes membres/non membres.
+- Ne pas utiliser `BUILTIN\Users`, `Everyone` ou `Authenticated Users` comme groupe opérateur de production.
