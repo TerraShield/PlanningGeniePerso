@@ -747,3 +747,15 @@ Le nettoyage des processus a également été renforcé : arrêt direct du PID d
 ### Compatibilité de la sonde HTTP avec Windows PowerShell 5.1 — 17 décembre 2026
 
 Le premier nouvel essai a échoué avant le démarrage de Kestrel : Windows PowerShell n'avait pas chargé l'assembly .NET Framework `System.Net.Http`, et `New-Object System.Net.Http.HttpClientHandler` a levé une erreur de type introuvable. Le script charge maintenant explicitement l'assembly avec `Add-Type -AssemblyName System.Net.Http` et construit `HttpClientHandler` / `HttpClient` avec `::new()`. Correctif publié : `430c9ac`. La syntaxe et l'exécution locale de ce correctif restent à valider après récupération.
+
+
+### Tâche de démarrage Windows — recette de l'orchestrateur (17 décembre 2026)
+
+- [x] Recette locale FastAPI + Kestrel HTTPS + YARP : health Gateway HTTP 200, OpenAPI via proxy HTTP 200, FastAPI limité à loopback et Gateway sur le port public configuré.
+- [x] Recette Ctrl+C : les ports 8000 et 18443 sont libérés après l'arrêt de l'orchestrateur.
+- [x] Corriger l'enregistrement de la tâche pour installer le script de démarrage dans `<InstallRoot>\\scripts` et éviter une dépendance au clone Git de préparation ; copie existante différente préservée et refus explicite.
+- [ ] Valider le parseur et le comportement idempotent de `Register-PlanningGenieServerTask.ps1` après récupération.
+- [ ] Qualifier le déclenchement AtStartup, le droit « Ouvrir une session en tant que tâche », le chargement DPAPI-CurrentUser sans session interactive et le cycle de vie après redémarrage sur Windows Server membre AD.
+- [ ] Décider du compte d'exploitation cible (compte de service de domaine/gMSA ou compte dédié) et adapter la protection des secrets à cette identité ; le DPAPI-CurrentUser actuel ne se transfère pas entre comptes.
+
+La tâche est configurée en niveau `Limited`, sans élévation. L'enregistrement d'une tâche au démarrage et les droits de connexion/ACL peuvent nécessiter une intervention initiale de l'administrateur. La recette locale a été réalisée sur Windows 11 en WORKGROUP et ne valide pas Kerberos, gMSA ni les politiques d'un vrai Windows Server.
