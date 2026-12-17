@@ -21,32 +21,7 @@ if (-not (Test-Path -LiteralPath $startScript -PathType Leaf)) {
     throw "Script d'orchestration source introuvable : $startScript"
 }
 
-# The scheduled task must not depend on the preparation workstation's Git clone.
-# Install an immutable copy inside the portable root; never overwrite a different
-# installed version or any user-managed file.
-$scriptsDirectory = Join-Path $root "scripts"
-New-Item -ItemType Directory -Path $scriptsDirectory -Force | Out-Null
-$installedStartScript = Join-Path $scriptsDirectory "Start-PlanningGenieServer.ps1"
-$sourceHash = (Get-FileHash -LiteralPath $startScript -Algorithm SHA256).Hash
-if (Test-Path -LiteralPath $installedStartScript -PathType Leaf) {
-    $installedHash = (Get-FileHash -LiteralPath $installedStartScript -Algorithm SHA256).Hash
-    if ($installedHash -ne $sourceHash) {
-        throw "Un script différent existe déjà dans l'installation et sera préservé : $installedStartScript. Mettez-le à jour explicitement après sauvegarde."
-    }
-}
-else {
-    $temporaryStartScript = Join-Path $scriptsDirectory ([IO.Path]::GetRandomFileName())
-    try {
-        Copy-Item -LiteralPath $startScript -Destination $temporaryStartScript -ErrorAction Stop
-        Move-Item -LiteralPath $temporaryStartScript -Destination $installedStartScript -ErrorAction Stop
-    }
-    finally {
-        if (Test-Path -LiteralPath $temporaryStartScript) {
-            Remove-Item -LiteralPath $temporaryStartScript -Force
-        }
-    }
-}
-
+# Validate all identity and secret prerequisites before changing the install root.
 if (-not (Test-Path -LiteralPath $secretsPath -PathType Leaf)) {
     throw "Secrets DPAPI absents : $secretsPath. Exécutez Set-PlanningGenieSecrets.ps1 sous le compte qui exécutera la tâche."
 }
@@ -60,7 +35,32 @@ if ($currentIdentity -ne $RunAsUser) {
     throw "Pour éviter une incohérence DPAPI, enregistrez la tâche depuis la session du compte d'exploitation ($RunAsUser). Compte courant : $currentIdentity."
 }
 
+$existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($null -ne $existingTask) {
+    throw "La tâche '$TaskName' existe déjà. Aucune modification ne sera effectuée ; inspectez-la et gérez son remplacement explicitement."
+}
+
+# The scheduled task must not depend on the preparation workstation's Git clone.
+# Install an immutable copy inside the portable root; never overwrite a different
+# installed version or any user-managed file. The copy is deferred until after
+# credential entry and all read-only preflight checks.
+$scriptsDirectory = Join-Path $root "scripts"
+$installedStartScript = Join-Path $scriptsDirectory "Start-PlanningGenieServer.ps1"
+$sourceHash = (Get-FileHash -LiteralPath $startScript -Algorithm SHA256).Hash
+$installScriptCopy = -not (Test-Path -LiteralPath $installedStartScript -PathType Leaf)
+if (-not $installScriptCopy) {
+    $installedHash = (Get-FileHash -LiteralPath $installedStartScript -Algorithm SHA256).Hash
+    if ($installedHash -ne $sourceHash) {
+        throw "Un script différent existe déjà dans l'installation et sera préservé : $installedStartScript. Mettez-le à jour explicitement après sauvegarde."
+    }
+}
 $credential = Get-Credential -UserName $RunAsUser -Message "Compte Windows qui exécutera PlanningGénie au démarrage du serveur"
+if ($null -eq $credential -or $null -eq $credential.Password) {
+    throw "Saisie des identifiants annulée ; aucune tâche n'a été créée."
+}
+if ($credential.UserName -ne $RunAsUser) {
+    throw "Le compte saisi '$($credential.UserName)' ne correspond pas au compte DPAPI '$RunAsUser'."
+}
 $password = [System.Net.NetworkCredential]::new("", $credential.Password).Password
 $taskArguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     [System.IO.Path]::GetFullPath($installedStartScript) +
@@ -68,11 +68,27 @@ $taskArguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     '" -PublicOrigin "' + $PublicOrigin +
     '" -PublicPort ' + $PublicPort
 
+$createdScriptCopy = $false
 try {
+    if ($installScriptCopy) {
+        New-Item -ItemType Directory -Path $scriptsDirectory -Force | Out-Null
+        $temporaryStartScript = Join-Path $scriptsDirectory ([IO.Path]::GetRandomFileName())
+        try {
+            Copy-Item -LiteralPath $startScript -Destination $temporaryStartScript -ErrorAction Stop
+            Move-Item -LiteralPath $temporaryStartScript -Destination $installedStartScript -ErrorAction Stop
+            $createdScriptCopy = $true
+        }
+        finally {
+            if (Test-Path -LiteralPath $temporaryStartScript) {
+                Remove-Item -LiteralPath $temporaryStartScript -Force
+            }
+        }
+    }
+
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $taskArguments -WorkingDirectory $root
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 3 -MultipleInstances IgnoreNew
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -User $credential.UserName -Password $password -RunLevel Limited -Force | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -User $credential.UserName -Password $password -RunLevel Limited | Out-Null
     Write-Output "Tâche enregistrée : $TaskName"
     Write-Output "Compte : $RunAsUser"
     Write-Output "Déclenchement : au démarrage de Windows."
