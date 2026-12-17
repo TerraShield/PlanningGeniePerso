@@ -5,7 +5,13 @@ param(
 $ErrorActionPreference = "Stop"
 
 $root = (Resolve-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).Path
-$bundle = Join-Path $root "deployment\artifacts\dev-bundle"
+$rootPython = Join-Path $root "python\python.exe"
+$rootGateway = Join-Path $root "gateway\PlanningGenie.Gateway.exe"
+if ((Test-Path -LiteralPath $rootPython -PathType Leaf) -and (Test-Path -LiteralPath $rootGateway -PathType Leaf)) {
+    $bundle = $root
+} else {
+    $bundle = Join-Path $root "deployment\artifacts\dev-bundle"
+}
 $python = Join-Path $bundle "python\python.exe"
 $gateway = Join-Path $bundle "gateway\PlanningGenie.Gateway.exe"
 $manifest = Join-Path $bundle "bundle-manifest.json"
