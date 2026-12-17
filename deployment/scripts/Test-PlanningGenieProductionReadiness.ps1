@@ -385,20 +385,68 @@ catch {
     Add-ReadinessCheck "Certificat HTTPS" "FAIL" $true $_.Exception.Message
 }
 
-# 4. Existing SQLite database and local NTFS storage.
+# 4. SQLite first-start bootstrap and writable local NTFS directories.
+function Test-PlanningGenieDirectoryWriteAccess {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        throw "Répertoire absent : $Path. Exécutez Initialize-PlanningGenieInstallRoot.ps1 -Apply avant ce contrôle."
+    }
+    $probe = Join-Path $Path (".planninggenie-write-test-{0}.tmp" -f [guid]::NewGuid().ToString("N"))
+    try {
+        $stream = [System.IO.File]::Open($probe, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        $stream.Dispose()
+    }
+    finally {
+        if (Test-Path -LiteralPath $probe -PathType Leaf) {
+            Remove-Item -LiteralPath $probe -Force -ErrorAction Stop
+        }
+    }
+}
+
 try {
     $database = Resolve-LocalPath $DatabasePath
-    if (-not (Test-Path -LiteralPath $database -PathType Leaf)) {
-        throw "Base SQLite existante introuvable : $database. Le contrôle ne crée jamais de base vide."
-    }
     if ($database.StartsWith('\\')) { throw "La base SQLite ne doit pas être située sur un partage UNC/SMB." }
+    $databaseDirectory = Split-Path -Parent $database
+    if (-not (Test-Path -LiteralPath $databaseDirectory -PathType Container)) {
+        throw "Répertoire de données absent : $databaseDirectory"
+    }
     $driveRoot = [System.IO.Path]::GetPathRoot($database)
     $driveLetter = $driveRoot.TrimEnd("\").TrimEnd(":")
     $logicalDisk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='$($driveLetter):'"
     if (-not $logicalDisk -or [int]$logicalDisk.DriveType -ne 3 -or $logicalDisk.FileSystem -ne "NTFS") {
         throw "La base doit être sur un disque fixe local NTFS. Détecté : $($logicalDisk.FileSystem), type=$($logicalDisk.DriveType)"
     }
-    Add-ReadinessCheck "Base SQLite locale" "PASS" $true "$database ; disque fixe NTFS"
+
+    $initializer = Join-Path $appRoot "SQL\initialize_database.py"
+    $schema = Join-Path $appRoot "SQL\BDD.sql"
+    $migrationEngine = Join-Path $appRoot "SQL\migrate.py"
+    foreach ($requiredDatabaseFile in @($initializer, $schema, $migrationEngine)) {
+        if (-not (Test-Path -LiteralPath $requiredDatabaseFile -PathType Leaf)) {
+            throw "Fichier requis pour l'initialisation SQLite absent : $requiredDatabaseFile"
+        }
+    }
+
+    if (Test-Path -LiteralPath $database -PathType Leaf) {
+        Add-ReadinessCheck "Base SQLite locale" "PASS" $true "$database ; base présente sur disque fixe NTFS."
+    }
+    else {
+        Add-ReadinessCheck "Base SQLite locale" "PASS" $true "Base absente ; elle sera créée et migrée au premier démarrage par initialize_database.py."
+    }
+
+    $installRoot = Split-Path -Parent $databaseDirectory
+    foreach ($directory in @(
+        @{ Name = "Écriture du répertoire data"; Path = $databaseDirectory },
+        @{ Name = "Écriture du répertoire backups"; Path = (Join-Path $installRoot "backups") },
+        @{ Name = "Écriture du répertoire logs"; Path = (Join-Path $installRoot "logs") }
+    )) {
+        try {
+            Test-PlanningGenieDirectoryWriteAccess -Path $directory.Path
+            Add-ReadinessCheck $directory.Name "PASS" $true "Création et suppression temporaires validées pour l'identité Windows courante dans $($directory.Path)."
+        }
+        catch {
+            Add-ReadinessCheck $directory.Name "FAIL" $true $_.Exception.Message
+        }
+    }
 }
 catch {
     Add-ReadinessCheck "Base SQLite locale" "FAIL" $true $_.Exception.Message
