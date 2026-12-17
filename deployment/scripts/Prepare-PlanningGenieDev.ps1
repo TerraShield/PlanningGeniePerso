@@ -121,7 +121,7 @@ try {
     }
     $zipPath = Join-Path $artifactRoot "PlanningGenie-DevBundle-win-x64.zip"
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-    Compress-Archive -LiteralPath (Join-Path $bundle "*") -DestinationPath $zipPath -CompressionLevel Optimal
+    Compress-Archive -Path (Join-Path $bundle "*") -DestinationPath $zipPath -CompressionLevel Optimal
     Write-Host "Bundle autonome pret : $bundle"
     Write-Host "Archive complete : $zipPath"
     Write-Host "Le bundle precedent n'a ete remplace qu'apres validation du nouveau."
