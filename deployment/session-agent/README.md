@@ -18,11 +18,13 @@ dotnet build .\deployment\session-agent\PlanningGenie.SessionAgent.csproj -c Rel
 
 ## Exécution
 
-Fournir le SID du groupe Windows explicitement autorisé à héberger PlanningGénie :
+Fournir le nom du groupe de sécurité Windows explicitement autorisé à héberger PlanningGénie. Il peut s'agir du groupe AD déjà utilisé dans les permissions du partage réseau, par exemple :
 
 ```powershell
-.\PlanningGenie.SessionAgent.exe --operator-sid "S-1-5-21-...-..."
+.\PlanningGenie.SessionAgent.exe --operator-group "DOMAINE\\GG_PlanningGenie_Operators"
 ```
+
+Un groupe local Windows peut également être fourni, par exemple `SERVEUR\\PlanningGenie_Operators`. L'agent résout le nom en SID au démarrage et construit les ACL du mutex à partir de ce SID. Si le déploiement possède déjà le SID, l'option `--operator-sid` reste disponible. Les deux options sont mutuellement exclusives.
 
 Le descripteur de sécurité du mutex accorde :
 - contrôle total à SYSTEM et aux Administrateurs locaux ;
@@ -48,7 +50,7 @@ Cette politique protège contre une décision d'arrêt fondée sur une erreur te
 - Ce prototype ne prouve pas qu'un utilisateur standard peut observer toutes les sessions d'autres utilisateurs sur la configuration cible.
 - Le programme ne supervise aucun enfant. Il ne faut donc pas lui confier le serveur réel.
 - L'arrêt gracieux au logoff de la dernière session n'est pas encore implémenté.
-- Le SID de groupe et ses ACL doivent être validés avec l'équipe Windows/AD.
+- Le nom du groupe doit être résolvable en SID sur le serveur ; les tests doivent couvrir le groupe AD réellement utilisé par le partage.
 - Les problèmes DPAPI CurrentUser, certificat PFX, accès aux répertoires partagés et SQLite/WAL restent entièrement ouverts.
 
 Aucune garantie de production ne découle d'une compilation ou d'un test mono-session.
