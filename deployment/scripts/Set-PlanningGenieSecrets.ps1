@@ -6,11 +6,8 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
-if (-not $IsWindows -and $PSVersionTable.PSEdition -eq "Core") {
+if ($env:OS -ne "Windows_NT") {
     throw "La protection DPAPI Windows est requise."
-}
-if ($PSVersionTable.PSEdition -eq "Core" -and -not $IsWindows) {
-    throw "Ce script doit être exécuté sous Windows."
 }
 
 $target = [System.IO.Path]::GetFullPath($SecretsPath)
