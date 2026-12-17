@@ -13,8 +13,29 @@ if ($env:OS -ne "Windows_NT") { throw "La protection DPAPI Windows est requise."
 $root = (Resolve-Path -LiteralPath $InstallRoot -ErrorAction Stop).Path
 if ($root.StartsWith("\\")) { throw "InstallRoot doit être local, pas un partage UNC/SMB." }
 
+# Match the SessionAgent resolver: the invariant English BUILTIN alias is
+# mapped explicitly because BUILTIN aliases are localized on some Windows installs.
+$wellKnownGroups = @{
+    "BUILTIN\Users" = "S-1-5-32-545"
+    "BUILTIN\Utilisateurs" = "S-1-5-32-545"
+    "BUILTIN\Administrators" = "S-1-5-32-544"
+    "BUILTIN\Administrateurs" = "S-1-5-32-544"
+}
+$groupSid = $null
+$wellKnownSid = $null
+foreach ($name in $wellKnownGroups.Keys) {
+    if ([string]::Equals($OperatorGroup, $name, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $wellKnownSid = $wellKnownGroups[$name]
+        break
+    }
+}
 try {
-    $groupSid = ([System.Security.Principal.NTAccount]::new($OperatorGroup)).Translate([System.Security.Principal.SecurityIdentifier])
+    if ($wellKnownSid) {
+        $groupSid = [System.Security.Principal.SecurityIdentifier]::new($wellKnownSid)
+    }
+    else {
+        $groupSid = ([System.Security.Principal.NTAccount]::new($OperatorGroup)).Translate([System.Security.Principal.SecurityIdentifier])
+    }
 }
 catch {
     throw "Impossible de résoudre le groupe Windows '$OperatorGroup' en SID. $($_.Exception.GetBaseException().Message)"
