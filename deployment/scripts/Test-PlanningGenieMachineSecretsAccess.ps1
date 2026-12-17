@@ -225,11 +225,11 @@ if ([string]$document.operatorGroupSid -ne $groupSid.Value) {
 }
 
 Assert-PlanningGenieInstallPathAcl -InstallRoot $root -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
+$pfxPath = Join-Path $securityDirectory "gateway.pfx"
+if (-not (Test-Path -LiteralPath $pfxPath -PathType Leaf)) { throw "PFX absent : $pfxPath" }
 Assert-ExactAcl -Path $SecretsPath -IsDirectory $false -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
 Assert-ExactAcl -Path $pfxPath -IsDirectory $false -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
 Assert-ExactAcl -Path $securityDirectory -IsDirectory $true -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
-$pfxPath = Join-Path $securityDirectory "gateway.pfx"
-if (-not (Test-Path -LiteralPath $pfxPath -PathType Leaf)) { throw "PFX absent : $pfxPath" }
 
 $cipherBytes = [Convert]::FromBase64String([string]$document.payload)
 $entropy = [Text.Encoding]::UTF8.GetBytes("PlanningGenie|SharedSecrets|v2")
