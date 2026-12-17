@@ -83,8 +83,8 @@ if (-not $Apply) {
         applied = $false
         installRoot = $root
         sourceScriptsPath = $source
-        scripts = $plan
-        note = "Aucun fichier copié. Relancer avec -Apply pour installer les scripts manquants. Les fichiers existants différents ne seront jamais écrasés."
+        files = $plan
+        note = "Aucun fichier copié. Relancer avec -Apply pour installer les scripts et le catalogue de profils manquants. Les fichiers existants différents ne seront jamais écrasés."
     }
     return
 }
