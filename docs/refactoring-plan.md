@@ -726,3 +726,10 @@ Cet audit statique n'est pas une preuve d'absence exhaustive de trafic. Les vér
 ### Validation du runtime portable — 17 décembre 2026
 
 La suite complète a été exécutée avec le Python embeddable 3.14.11 x64, en ajoutant explicitement au processus le worktree temporaire et le répertoire temporaire des dépendances de test. Les 17 dépendances applicatives correspondent aux versions exactes de `requirements.txt` ; `httpx==0.28.1` reste limité à l'environnement temporaire de test. Résultat communiqué par l'utilisateur : **185 tests exécutés, 185 réussis, 0 échec, 0 erreur, en 21,399 secondes (code retour 0)**. Le lancement utilisait `APP_ENV=development`, `APP_ALLOW_LOCAL_HTTP=true`, `APP_PUBLIC_ORIGIN=http://localhost:8001`, `APP_ENABLE_TEST_LOGIN=false` et une base SQLite temporaire. Le site utilisateur Windows n'était pas présent dans `sys.path`. Cette validation est réalisée sur Windows 11 avec le runtime portable destiné au déploiement ; elle ne remplace pas une recette sur un véritable Windows Server.
+
+
+### Orchestrateur de production — correction runtime Python isolé (17 décembre 2026)
+
+Le script `deployment/scripts/Start-PlanningGenieServer.ps1` utilise désormais un bootstrap Python temporaire qui ajoute explicitement le chemin applicatif au `sys.path` avant d'importer Uvicorn. Cela répond au comportement observé du runtime embeddable isolé (répertoire courant absent de `sys.path`) sans modifier `python314._pth`, sans réactiver `import site` et sans réintroduire le site utilisateur Windows. Le bootstrap est retiré après l'arrêt des processus ; les journaux restent disponibles.
+
+Correctif commité sur `deployment/production-orchestrator`. La recette locale FastAPI + Kestrel, l'arrêt propre, le redémarrage après panne et la validation sur Windows Server réel restent à effectuer.
