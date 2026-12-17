@@ -11,14 +11,14 @@ $sourcePython = $pythonCommand.Source
 $pythonInfo = & $sourcePython -c "import sys,struct; print(sys.version_info.major); print(sys.version_info.minor); print(struct.calcsize('P')*8); print(sys.base_prefix)"
 if ($LASTEXITCODE -ne 0) { throw "Impossible d'interroger Python." }
 if ($pythonInfo[0] -ne "3" -or $pythonInfo[1] -ne "14" -or $pythonInfo[2] -ne "64") {
-    throw "Python 3.14 x64 est requis. Détecté : $($pythonInfo -join ' / ')"
+    throw "Python 3.14 x64 est requis. Detecte : $($pythonInfo -join ' / ')"
 }
 $basePrefix = $pythonInfo[3]
 if (-not (Test-Path -LiteralPath (Join-Path $basePrefix "python.exe") -PathType Leaf)) {
-    throw "Installation Python source incomplète : $basePrefix"
+    throw "Installation Python source incomplete : $basePrefix"
 }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw ".NET SDK 10 requis sur la machine de préparation."
+    throw ".NET SDK 10 requis sur la machine de preparation."
 }
 
 $project = Join-Path $root "deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj"
@@ -38,15 +38,15 @@ New-Item -ItemType Directory -Path $pythonTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $gatewayTarget -Force | Out-Null
 
 try {
-    Write-Host "1/6 — Copie du runtime Python 3.14 x64 dans le staging..."
+    Write-Host "1/6 - Copie du runtime Python 3.14 x64 dans le staging..."
     & robocopy.exe $basePrefix $pythonTarget /E /NFL /NDL /NJH /NJS /NP /XD "site-packages" "__pycache__"
-    if ($LASTEXITCODE -ge 8) { throw "Échec de copie du runtime Python (robocopy $LASTEXITCODE)." }
+    if ($LASTEXITCODE -ge 8) { throw "Echec de copie du runtime Python (robocopy $LASTEXITCODE)." }
 
     $sitePackages = Join-Path $pythonTarget "Lib\\site-packages"
     New-Item -ItemType Directory -Path $sitePackages -Force | Out-Null
-    Write-Host "2/6 — Installation des dépendances Python dans le runtime isolé..."
-    & $sourcePython -m pip install --disable-pip-version-check --no-warn-script-location --target $sitePackages -r $requirements
-    if ($LASTEXITCODE -ne 0) { throw "Échec pip. La machine de préparation doit disposer des packages ou d'un cache/index pip accessible." }
+    Write-Host "2/6 - Installation des dependances Python dans le runtime isole..."
+    & $sourcePython -m pip install --disable-pip-version-check --no-warn-script-location "--target=$sitePackages" "--requirement=$requirements"
+    if ($LASTEXITCODE -ne 0) { throw "Echec pip. La machine de preparation doit disposer des packages ou d'un cache/index pip accessible." }
 
     $stagedPython = Join-Path $pythonTarget "python.exe"
     $savedPythonEnvironment = @{
@@ -66,22 +66,22 @@ try {
             [Environment]::SetEnvironmentVariable($name,$savedPythonEnvironment[$name],"Process")
         }
     }
-    if ($pythonCode -ne 0) { throw "Le runtime Python isolé ne charge pas FastAPI/Uvicorn depuis le staging." }
+    if ($pythonCode -ne 0) { throw "Le runtime Python isole ne charge pas FastAPI/Uvicorn depuis le staging." }
 
-    Write-Host "3/6 — Restauration et publication du Gateway autonome..."
+    Write-Host "3/6 - Restauration et publication du Gateway autonome..."
     & dotnet restore $project --ignore-failed-sources
-    if ($LASTEXITCODE -ne 0) { throw "Échec dotnet restore. Les packages NuGet doivent être disponibles localement ou via un flux accessible." }
+    if ($LASTEXITCODE -ne 0) { throw "Echec dotnet restore. Les packages NuGet doivent etre disponibles localement ou via un flux accessible." }
     & dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $gatewayTarget
-    if ($LASTEXITCODE -ne 0) { throw "Échec dotnet publish." }
+    if ($LASTEXITCODE -ne 0) { throw "Echec dotnet publish." }
     $gatewayExe = Join-Path $gatewayTarget "PlanningGenie.Gateway.exe"
-    if (-not (Test-Path -LiteralPath $gatewayExe -PathType Leaf)) { throw "Exécutable Gateway absent après publication." }
+    if (-not (Test-Path -LiteralPath $gatewayExe -PathType Leaf)) { throw "Executable Gateway absent apres publication." }
 
-    Write-Host "4/6 — Vérification statique des deux runtimes..."
+    Write-Host "4/6 - Verification statique des deux runtimes..."
     if ((Get-Item -LiteralPath $gatewayExe).Length -lt 1000000) { throw "Le Gateway autonome semble incomplet." }
     & $stagedPython -c "import fastapi,uvicorn,sqlite3,ssl; print('Python runtime OK')"
-    if ($LASTEXITCODE -ne 0) { throw "Échec du contrôle final Python." }
+    if ($LASTEXITCODE -ne 0) { throw "Echec du controle final Python." }
 
-    Write-Host "5/6 — Écriture du manifeste..."
+    Write-Host "5/6 - Ecriture du manifeste..."
     $manifest = @{
         createdAt = (Get-Date).ToString("o")
         pythonVersion = (& $stagedPython --version 2>&1 | Out-String).Trim()
@@ -92,7 +92,7 @@ try {
     }
     $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $stage "bundle-manifest.json") -Encoding UTF8
 
-    Write-Host "6/6 — Publication atomique du nouveau bundle..."
+    Write-Host "6/6 - Publication atomique du nouveau bundle..."
     if (Test-Path -LiteralPath $bundle) {
         Move-Item -LiteralPath $bundle -Destination $backup
     }
@@ -109,8 +109,8 @@ try {
     if (Test-Path -LiteralPath $backup) {
         Remove-Item -LiteralPath $backup -Recurse -Force
     }
-    Write-Host "Bundle autonome prêt : $bundle"
-    Write-Host "Le bundle précédent n'a été remplacé qu'après validation du nouveau."
+    Write-Host "Bundle autonome pret : $bundle"
+    Write-Host "Le bundle precedent n'a ete remplace qu'apres validation du nouveau."
 }
 catch {
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
