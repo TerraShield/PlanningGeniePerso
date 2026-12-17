@@ -48,6 +48,8 @@ class AdminNotificationsHttpTests(unittest.TestCase):
                 "INSERT INTO agents(login_windows,nom,prenom,id_role) VALUES('notif.noemail','Sans','Adresse',?)",
                 (self.agent_role,),
             ).lastrowid
+            migration = Path(__file__).resolve().parents[1] / "SQL" / "migrations" / "0006_add_system_mail_config.sql"
+            conn.executescript(migration.read_text(encoding="utf-8"))
             conn.commit()
 
     def tearDown(self):
@@ -127,10 +129,54 @@ class AdminNotificationsHttpTests(unittest.TestCase):
             self.assertEqual(spa.json()["attachments"], ["planning-spa.csv", "planning-spa.xlsx"])
             self.assertEqual(send.call_count, 2)
 
+
+    def test_admin_can_save_exchange_settings_without_exposing_password_and_send_test(self):
+        with self.client("notif.admin") as client:
+            self.login(client)
+            payload = {
+                "smtp_host": "exchange.example.test",
+                "smtp_port": 587,
+                "smtp_security": "starttls",
+                "sender_address": "planning@example.test",
+                "auth_enabled": True,
+                "smtp_username": "planning-service",
+                "smtp_password": "secret-password",
+            }
+            with patch("services.mail_configuration.protect_password", return_value="dpapi-ciphertext"):
+                saved = client.put(
+                    "/api/admin/notifications/mail-config",
+                    json=payload,
+                    headers=self.csrf(client),
+                )
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertTrue(saved.json()["mail_config"]["password_configured"])
+            self.assertNotIn("secret-password", saved.text)
+            self.assertNotIn("dpapi-ciphertext", saved.text)
+            with closing(sqlite3.connect(self.db_path)) as conn:
+                row = conn.execute(
+                    "SELECT smtp_host,smtp_port,smtp_security,smtp_password_encrypted FROM system_mail_config WHERE id=1"
+                ).fetchone()
+            self.assertEqual(row, ("exchange.example.test", 587, "starttls", "dpapi-ciphertext"))
+            with patch("services.mail_configuration.unprotect_password", return_value="secret-password"):
+                with patch("routers.admin_notifications.send_message") as send:
+                    tested = client.post(
+                        "/api/admin/notifications/mail-config/test",
+                        json={"email": "admin@example.test"},
+                        headers=self.csrf(client),
+                    )
+            self.assertEqual(tested.status_code, 200, tested.text)
+            send.assert_called_once()
+            self.assertEqual(send.call_args.args[0].password, "secret-password")
+
     def test_agent_cannot_read_or_change_notification_settings(self):
         with self.client("notif.recipient") as client:
             self.login(client)
             self.assertEqual(client.get("/api/admin/notifications/config").status_code, 403)
+            self.assertEqual(client.put(
+                "/api/admin/notifications/mail-config",
+                json={"smtp_host": "exchange.example.test", "sender_address": "planning@example.test"},
+                headers=self.csrf(client),
+            ).status_code, 403)
             response = client.post(
                 "/api/admin/notifications/spa/test",
                 json={"email": "essai@example.test"},

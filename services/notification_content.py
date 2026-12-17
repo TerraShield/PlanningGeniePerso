@@ -6,6 +6,7 @@ from datetime import date
 from email.message import EmailMessage
 
 from services.email_notifications import MailSettings, build_message
+from services.mail_configuration import get_runtime_mail_config
 from services.rationnaire_exchange import export_rationnaire_csv
 from services.spa_exchange import collect_spa_export
 
@@ -44,6 +45,14 @@ def build_notification_message(
         subject = "Planning SPA quotidien"
         body = "Veuillez trouver en pièces jointes les exports CSV et XLSX du SPA."
 
-    settings = MailSettings.from_env(recipients)
+    stored = get_runtime_mail_config(conn)
+    if stored:
+        settings = MailSettings(
+            host=stored["host"], port=stored["port"], sender=stored["sender"],
+            recipients=tuple(recipients), security=stored["security"],
+            username=stored.get("username"), password=stored.get("password"),
+        )
+    else:
+        settings = MailSettings.from_env(recipients)
     message = build_message(settings, subject=subject, body=body, attachments=attachments)
     return settings, message, attachments
