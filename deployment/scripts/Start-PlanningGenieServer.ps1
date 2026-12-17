@@ -89,9 +89,16 @@ function Stop-OwnedProcess {
         $Process.Refresh()
         if (-not $Process.HasExited) {
             Write-Output "Arrêt de $Name (PID $($Process.Id))..."
-            $Process.Kill()
-            if (-not $Process.WaitForExit(10000)) {
-                Write-Warning "$Name n'a pas confirmé son arrêt après 10 secondes."
+            $closeRequested = $Process.CloseMainWindow()
+            if ($closeRequested -and $Process.WaitForExit(10000)) {
+                return
+            }
+            $Process.Refresh()
+            if (-not $Process.HasExited) {
+                $Process.Kill()
+                if (-not $Process.WaitForExit(10000)) {
+                    Write-Warning "$Name n'a pas confirmé son arrêt après 10 secondes."
+                }
             }
         }
     }
@@ -218,7 +225,11 @@ if ($keyBytes.Length -lt 32) {
 [Array]::Clear($keyBytes, 0, $keyBytes.Length)
 
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
-$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$stamp = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + ([guid]::NewGuid().ToString("N").Substring(0, 8))
+$stopRequest = Join-Path $logs "orchestrator.stop"
+if (Test-Path -LiteralPath $stopRequest) {
+    Remove-Item -LiteralPath $stopRequest -Force
+}
 $pythonStdout = Join-Path $logs "python-$stamp.out.log"
 $pythonStderr = Join-Path $logs "python-$stamp.err.log"
 $gatewayStdout = Join-Path $logs "gateway-$stamp.out.log"
@@ -282,6 +293,11 @@ try {
     Write-Output "L'orchestrateur reste actif. Interrompez avec Ctrl+C pour arrêter les deux composants."
 
     while ($true) {
+        if (Test-Path -LiteralPath $stopRequest -PathType Leaf) {
+            Remove-Item -LiteralPath $stopRequest -Force
+            Write-Output "Demande d'arrêt reçue."
+            break
+        }
         Start-Sleep -Seconds 2
         $pythonProcess.Refresh()
         $gatewayProcess.Refresh()
