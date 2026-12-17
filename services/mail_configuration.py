@@ -105,7 +105,7 @@ def save_mail_config(conn: sqlite3.Connection, payload: dict, actor_id: int) -> 
     auth_enabled = bool(payload.get("auth_enabled", False))
     username = str(payload.get("smtp_username", "")).strip()
     password = payload.get("smtp_password")
-    if len(host) > 253 or any(ch.isspace() for ch in host):
+    if not host or len(host) > 253 or any(ch.isspace() for ch in host):
         raise ValueError("Nom du serveur Exchange invalide.")
     if not 1 <= port <= 65535:
         raise ValueError("Le port SMTP doit être compris entre 1 et 65535.")
