@@ -26,6 +26,72 @@ function Resolve-PlanningGenieGroupSid {
     return ([Security.Principal.NTAccount]::new($Name)).Translate([Security.Principal.SecurityIdentifier])
 }
 
+
+function Assert-PlanningGenieInstallPathAcl {
+    param(
+        [Parameter(Mandatory = $true)][string]$InstallRoot,
+        [Parameter(Mandatory = $true)][string]$ProvisionerSid,
+        [Parameter(Mandatory = $true)][string]$OperatorSid
+    )
+
+    $parent = Split-Path -Parent $InstallRoot
+    if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $InstallRoot) {
+        throw "InstallRoot doit être placé dans un répertoire parent dédié et contrôlable."
+    }
+
+    $full = [int][Security.AccessControl.FileSystemRights]::FullControl
+    $readExecute = [int][Security.AccessControl.FileSystemRights]::ReadAndExecute
+    $sync = [int][Security.AccessControl.FileSystemRights]::Synchronize
+    $writeMask = [int](
+        [Security.AccessControl.FileSystemRights]::WriteData -bor
+        [Security.AccessControl.FileSystemRights]::AppendData -bor
+        [Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+        [Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
+        [Security.AccessControl.FileSystemRights]::Delete -bor
+        [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor
+        [Security.AccessControl.FileSystemRights]::ChangePermissions -bor
+        [Security.AccessControl.FileSystemRights]::TakeOwnership
+    )
+    $expected = @{
+        $ProvisionerSid = $full
+        "S-1-5-18" = $full
+        "S-1-5-32-544" = $full
+        $OperatorSid = ($readExecute -bor $sync)
+    }
+
+    foreach ($path in @($parent, $InstallRoot)) {
+        $acl = Get-Acl -Path $path -ErrorAction Stop
+        if (-not $acl.AreAccessRulesProtected) {
+            throw "La DACL du répertoire doit être protégée contre l'héritage : $path"
+        }
+        $seen = @{}
+        foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+            $sid = $rule.IdentityReference.Value
+            if (-not $expected.ContainsKey($sid) -or $rule.AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) {
+                throw "Identité ou règle ACL inattendue dans $path : $sid"
+            }
+            $actual = [int]$rule.FileSystemRights
+            $required = [int]$expected[$sid]
+            if (($actual -band $required) -ne $required) {
+                throw "Droits ACL insuffisants dans $path pour $sid."
+            }
+            if ($sid -eq $OperatorSid -and ($actual -band $writeMask) -ne 0) {
+                throw "Le groupe opérateur peut modifier ou supprimer du contenu dans $path."
+            }
+            $seen[$sid] = $true
+        }
+        foreach ($sid in $expected.Keys) {
+            if (-not $seen.ContainsKey($sid)) {
+                throw "Entrée ACL obligatoire absente de $path : $sid"
+            }
+        }
+        $ownerSid = ([Security.Principal.NTAccount]::new($acl.Owner)).Translate([Security.Principal.SecurityIdentifier]).Value
+        if ($ownerSid -ne $ProvisionerSid -and $ownerSid -ne "S-1-5-32-544") {
+            throw "Propriétaire inattendu pour $path : $($acl.Owner)"
+        }
+    }
+}
+
 function Assert-ExactAcl {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
@@ -158,6 +224,7 @@ if ([string]$document.operatorGroupSid -ne $groupSid.Value) {
     throw "Le SID du groupe fourni ne correspond pas au SID enregistré dans le fichier."
 }
 
+Assert-PlanningGenieInstallPathAcl -InstallRoot $root -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
 Assert-ExactAcl -Path $SecretsPath -IsDirectory $false -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
 Assert-ExactAcl -Path $securityDirectory -IsDirectory $true -ProvisionerSid ([string]$document.provisionerSid) -OperatorSid $groupSid.Value
 
