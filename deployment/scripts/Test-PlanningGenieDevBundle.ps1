@@ -15,9 +15,9 @@ foreach ($path in @($python,$gateway,$manifest)) {
 }
 
 Write-Host "=== 1/4 — Python embarqué, isolé des installations utilisateur ==="
-$oldPythonNoUserSite = $env:PYTHONNOUSERSITE
-$oldPythonPath = $env:PYTHONPATH
-$oldPythonHome = $env:PYTHONHOME
+$oldPythonNoUserSite = [Environment]::GetEnvironmentVariable("PYTHONNOUSERSITE","Process")
+$oldPythonPath = [Environment]::GetEnvironmentVariable("PYTHONPATH","Process")
+$oldPythonHome = [Environment]::GetEnvironmentVariable("PYTHONHOME","Process")
 $env:PYTHONNOUSERSITE = "1"
 $env:PYTHONPATH = ""
 $env:PYTHONHOME = ""
