@@ -18,7 +18,7 @@ function Assert-PlanningGenieSecretsAcl {
         [Parameter(Mandatory = $true)][System.Security.Principal.SecurityIdentifier]$CurrentUserSid
     )
 
-    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $acl = Get-Acl -Path $Path -ErrorAction Stop
     if (-not $acl.AreAccessRulesProtected) {
         throw "Le fichier de secrets hérite encore des permissions du dossier parent. Régénérez-le avec Set-PlanningGenieSecrets.ps1."
     }
