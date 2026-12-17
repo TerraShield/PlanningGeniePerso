@@ -137,7 +137,7 @@ if ($ExpectedAccess -eq "Denied") {
     }
     catch [System.UnauthorizedAccessException] {
         Write-Output "PASS: lecture refusée pour le compte extérieur au groupe."
-        exit 0
+        return
     }
     catch [System.Management.Automation.ItemNotFoundException] {
         throw "Résultat non concluant : fichier absent ou chemin inaccessible."
