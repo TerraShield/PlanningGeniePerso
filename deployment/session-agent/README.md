@@ -106,3 +106,16 @@ Le script de test ne crée, n'active ni ne modifie aucun compte ou groupe. Il ne
 Pour les secrets DPAPI machine (schema 2), Start-PlanningGenieServer.ps1 et Test-PlanningGenieMachineSecretsAccess.ps1 contrôlent maintenant la DACL de InstallRoot et celle de son répertoire parent immédiat. Les deux DACL doivent être protégées contre l'héritage et contenir uniquement les identités prévues : provisionneur, SYSTEM et Administrateurs locaux en FullControl ; groupe opérateur en ReadAndExecute. Le groupe opérateur ne doit avoir aucun droit d'écriture, de suppression, de changement de permissions ou de prise de possession. Le propriétaire doit être le provisionneur ou Administrateurs locaux.
 
 Cette vérification stricte empêche qu'un opérateur non administrateur puisse remplacer le dossier d'installation ou son sous-dossier security par les droits NTFS accordés sur ces deux niveaux. Elle ne modifie aucune ACL : elle refuse le démarrage ou le test si la préparation du répertoire n'est pas conforme. Le dossier parent doit donc être choisi et préparé comme un emplacement d'installation dédié, pas comme un répertoire temporaire ou un profil utilisateur. Les ACL des sous-répertoires data, logs, gateway et du code nécessitent toujours une qualification séparée.
+
+
+## Mot de passe PFX généré automatiquement
+
+Le provisionneur DPAPI machine demande maintenant un certificat déjà installé dans le magasin Windows et possédant une clé privée exportable. Exemple :
+
+```powershell
+.\deployment\scripts\Set-PlanningGenieMachineSecrets.ps1 -InstallRoot "D:\PlanningGenie-Recette" -OperatorGroup "DOMAINE\GG_PlanningGenie_Operators" -CertificatePath "Cert:\CurrentUser\My\EMPREINTE_DU_CERTIFICAT"
+```
+
+Aucun mot de passe PFX n'est demandé : le script génère un secret aléatoire cryptographique, exporte le certificat et sa clé privée dans `security\gateway.pfx`, puis protège le mot de passe dans le blob DPAPI LocalMachine. Le PFX reçoit une DACL protégée : provisionneur, SYSTEM et Administrateurs en FullControl ; groupe opérateur en lecture seule. Le lanceur charge désormais ce PFX depuis `security\gateway.pfx`. Le script de test vérifie l'ACL, l'ouverture du PFX et la présence de la clé privée.
+
+Le certificat doit être émis/approuvé par l'autorité de certification prévue, être valide et déclarer l'EKU Server Authentication. Sa clé privée doit être exportable par le compte de provisionnement. L'émission/installation du certificat, son SAN correspondant au nom DNS du serveur, la chaîne de confiance côté clients et les permissions d'accès à la clé privée restent des prérequis distincts. Un certificat autosigné de laboratoire ne qualifie pas le HTTPS de production. Le mot de passe généré n'est jamais affiché.
