@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$InstallRoot,
     [Parameter(Mandatory = $true)][string]$PublicOrigin,
     [string]$SecretsPath,
+    [string]$OperatorGroup,
     [ValidateRange(1, 65535)][int]$PublicPort = 8443,
     [ValidateRange(1, 65535)][int]$BackendPort = 8000,
     [ValidateRange(5, 300)][int]$StartupTimeoutSeconds = 45,
@@ -258,35 +259,112 @@ if (-not (Test-TcpPortAvailable -Address ([System.Net.IPAddress]::Any) -Port $Pu
 }
 
 $currentUserSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-Assert-PlanningGenieSecretsAcl -Path $SecretsPath -CurrentUserSid $currentUserSid
-
 $secretDocument = Get-Content -LiteralPath $SecretsPath -Raw | ConvertFrom-Json
-if ([int]$secretDocument.schemaVersion -ne 1 -or
-    [string]$secretDocument.protection -ne "DPAPI-CurrentUser") {
-    throw "Format de secrets non reconnu. Régénérez-le avec Set-PlanningGenieSecrets.ps1 sous le compte d'exploitation."
-}
 $currentIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-if ([string]$secretDocument.createdFor -ne $currentIdentity) {
-    throw "Les secrets DPAPI ont été créés pour '$($secretDocument.createdFor)' mais le processus tourne sous '$currentIdentity'. Exécutez le provisionnement sous le compte d'exploitation."
-}
-
-$keySecure = $null
-$pfxSecure = $null
 $hmacKey = $null
 $pfxPassword = $null
-try {
-    $keySecure = ConvertTo-SecureString -String ([string]$secretDocument.identityHmacKey)
-    $pfxSecure = ConvertTo-SecureString -String ([string]$secretDocument.pfxPassword)
-    $hmacKey = Get-SecureStringPlainText -Value $keySecure
-    $pfxPassword = Get-SecureStringPlainText -Value $pfxSecure
+
+if ([int]$secretDocument.schemaVersion -eq 1 -and [string]$secretDocument.protection -eq "DPAPI-CurrentUser") {
+    # Backward-compatible path: existing CurrentUser secrets remain unchanged.
+    Assert-PlanningGenieSecretsAcl -Path $SecretsPath -CurrentUserSid $currentUserSid
+    if ([string]$secretDocument.createdFor -ne $currentIdentity) {
+        throw "Les secrets DPAPI ont été créés pour '$($secretDocument.createdFor)' mais le processus tourne sous '$currentIdentity'."
+    }
+    $keySecure = $null
+    $pfxSecure = $null
+    try {
+        $keySecure = ConvertTo-SecureString -String ([string]$secretDocument.identityHmacKey)
+        $pfxSecure = ConvertTo-SecureString -String ([string]$secretDocument.pfxPassword)
+        $hmacKey = Get-SecureStringPlainText -Value $keySecure
+        $pfxPassword = Get-SecureStringPlainText -Value $pfxSecure
+    }
+    catch {
+        throw "Impossible de déchiffrer les secrets DPAPI CurrentUser. $($_.Exception.Message)"
+    }
+    finally {
+        if ($null -ne $keySecure) { $keySecure.Dispose() }
+        if ($null -ne $pfxSecure) { $pfxSecure.Dispose() }
+        $secretDocument = $null
+    }
 }
-catch {
-    throw "Impossible de déchiffrer les secrets DPAPI sous le compte courant. $($_.Exception.Message)"
+elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.protection -eq "DPAPI-LocalMachine") {
+    if ([string]::IsNullOrWhiteSpace($OperatorGroup)) { $OperatorGroup = [string]$secretDocument.operatorGroup }
+    try {
+        $configuredGroupSid = ([System.Security.Principal.NTAccount]::new($OperatorGroup)).Translate([System.Security.Principal.SecurityIdentifier])
+    }
+    catch {
+        throw "Impossible de résoudre le groupe opérateur '$OperatorGroup' en SID. $($_.Exception.GetBaseException().Message)"
+    }
+    if ($configuredGroupSid.Value -ne [string]$secretDocument.operatorGroupSid) {
+        throw "Le SID du groupe opérateur fourni ne correspond pas au SID enregistré dans les secrets."
+    }
+    $principal = New-Object System.Security.Principal.WindowsPrincipal([System.Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole($configuredGroupSid)) {
+        throw "Le compte '$currentIdentity' n'appartient pas au groupe opérateur '$OperatorGroup'."
+    }
+
+    $provisionerSid = [string]$secretDocument.provisionerSid
+    $allowed = @(
+        @{ Sid = $provisionerSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = "S-1-5-18"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = "S-1-5-32-544"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = $configuredGroupSid.Value; Rights = [System.Security.AccessControl.FileSystemRights]::Read }
+    )
+    $fileAcl = Get-Acl -Path $SecretsPath -ErrorAction Stop
+    if (-not $fileAcl.AreAccessRulesProtected) { throw "La DACL du fichier de secrets machine doit être protégée contre l'héritage." }
+    $actualRules = $fileAcl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    $seen = @{}
+    foreach ($rule in $actualRules) {
+        $sid = $rule.IdentityReference.Value
+        $expected = @($allowed | Where-Object { $_.Sid -eq $sid })
+        if ($expected.Count -ne 1 -or $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
+            throw "DACL du fichier de secrets machine non conforme : identité ou règle inattendue ($sid)."
+        }
+        $required = [int]$expected[0].Rights
+        if (([int]$rule.FileSystemRights -band $required) -ne $required) {
+            throw "DACL du fichier de secrets machine insuffisante pour $sid."
+        }
+        $seen[$sid] = $true
+    }
+    foreach ($entry in $allowed) {
+        if (-not $seen.ContainsKey($entry.Sid)) { throw "DACL du fichier de secrets machine incomplète pour $($entry.Sid)." }
+    }
+
+    $securityDirectory = Split-Path -Parent $SecretsPath
+    $directoryAcl = Get-Acl -Path $securityDirectory -ErrorAction Stop
+    if (-not $directoryAcl.AreAccessRulesProtected) { throw "La DACL du dossier des secrets machine doit être protégée contre l'héritage." }
+    $directoryRules = $directoryAcl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    $directoryAllowed = @($provisionerSid, "S-1-5-18", "S-1-5-32-544", $configuredGroupSid.Value)
+    foreach ($rule in $directoryRules) {
+        if ($rule.IdentityReference.Value -notin $directoryAllowed -or
+            $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
+            throw "DACL du dossier des secrets machine non conforme : $($rule.IdentityReference.Value)."
+        }
+    }
+
+    try {
+        Add-Type -AssemblyName System.Security -ErrorAction Stop
+        $cipherBytes = [Convert]::FromBase64String([string]$secretDocument.payload)
+        $entropy = [Text.Encoding]::UTF8.GetBytes("PlanningGenie|SharedSecrets|v2")
+        $plainBytes = [System.Security.Cryptography.ProtectedData]::Unprotect(
+            $cipherBytes, $entropy, [System.Security.Cryptography.DataProtectionScope]::LocalMachine
+        )
+        $payload = [Text.Encoding]::UTF8.GetString($plainBytes) | ConvertFrom-Json
+        $hmacKey = [string]$payload.identityHmacKey
+        $pfxPassword = [string]$payload.pfxPassword
+    }
+    catch {
+        throw "Impossible de déchiffrer les secrets DPAPI machine. $($_.Exception.GetBaseException().Message)"
+    }
+    finally {
+        if ($null -ne $cipherBytes) { [Array]::Clear($cipherBytes, 0, $cipherBytes.Length) }
+        if ($null -ne $plainBytes) { [Array]::Clear($plainBytes, 0, $plainBytes.Length) }
+        $payload = $null
+        $secretDocument = $null
+    }
 }
-finally {
-    if ($null -ne $keySecure) { $keySecure.Dispose() }
-    if ($null -ne $pfxSecure) { $pfxSecure.Dispose() }
-    $secretDocument = $null
+else {
+    throw "Format de secrets non reconnu. Utilisez Set-PlanningGenieSecrets.ps1 (CurrentUser) ou Set-PlanningGenieMachineSecrets.ps1 (LocalMachine)."
 }
 
 try {
