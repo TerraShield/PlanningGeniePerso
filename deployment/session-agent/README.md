@@ -24,7 +24,7 @@ Fournir le nom du groupe de sécurité Windows explicitement autorisé à héber
 .\PlanningGenie.SessionAgent.exe --operator-group "DOMAINE\\GG_PlanningGenie_Operators"
 ```
 
-Un groupe local Windows peut également être fourni, par exemple `SERVEUR\\PlanningGenie_Operators`. L'agent résout le nom en SID au démarrage et construit les ACL du mutex à partir de ce SID. Si le déploiement possède déjà le SID, l'option `--operator-sid` reste disponible. Les deux options sont mutuellement exclusives.
+Un groupe local Windows peut également être fourni, par exemple `SERVEUR\\PlanningGenie_Operators`. L'agent résout le nom en SID au démarrage et construit les ACL du mutex à partir de ce SID. La résolution tient compte du fait que certains alias BUILTIN sont localisés ; l'alias invariant `BUILTIN\\Users` est reconnu explicitement pour le SID bien connu `S-1-5-32-545`. Si le déploiement possède déjà le SID, l'option `--operator-sid` reste disponible. Les deux options sont mutuellement exclusives.
 
 Le descripteur de sécurité du mutex accorde :
 - contrôle total à SYSTEM et aux Administrateurs locaux ;
