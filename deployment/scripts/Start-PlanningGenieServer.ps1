@@ -334,14 +334,32 @@ elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.pr
     $directoryAcl = Get-Acl -Path $securityDirectory -ErrorAction Stop
     if (-not $directoryAcl.AreAccessRulesProtected) { throw "La DACL du dossier des secrets machine doit être protégée contre l'héritage." }
     $directoryRules = $directoryAcl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
-    $directoryAllowed = @($provisionerSid, "S-1-5-18", "S-1-5-32-544", $configuredGroupSid.Value)
+    $directoryAllowed = @(
+        @{ Sid = $provisionerSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = "S-1-5-18"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = "S-1-5-32-544"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = $configuredGroupSid.Value; Rights = [System.Security.AccessControl.FileSystemRights]::ReadAndExecute }
+    )
+    $directorySeen = @{}
     foreach ($rule in $directoryRules) {
-        if ($rule.IdentityReference.Value -notin $directoryAllowed -or
-            $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
-            throw "DACL du dossier des secrets machine non conforme : $($rule.IdentityReference.Value)."
+        $sid = $rule.IdentityReference.Value
+        $expected = @($directoryAllowed | Where-Object { $_.Sid -eq $sid })
+        if ($expected.Count -ne 1 -or $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
+            throw "DACL du dossier des secrets machine non conforme : identité ou règle inattendue ($sid)."
         }
+        $required = [int]$expected[0].Rights
+        if (([int]$rule.FileSystemRights -band $required) -ne $required) {
+            throw "DACL du dossier des secrets machine insuffisante pour $sid."
+        }
+        $directorySeen[$sid] = $true
+    }
+    foreach ($entry in $directoryAllowed) {
+        if (-not $directorySeen.ContainsKey($entry.Sid)) { throw "DACL du dossier des secrets machine incomplète pour $($entry.Sid)." }
     }
 
+    $cipherBytes = $null
+    $plainBytes = $null
+    $payload = $null
     try {
         Add-Type -AssemblyName System.Security -ErrorAction Stop
         $cipherBytes = [Convert]::FromBase64String([string]$secretDocument.payload)
