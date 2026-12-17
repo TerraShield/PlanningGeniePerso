@@ -492,6 +492,43 @@ elseif ([int]$secretDocument.schemaVersion -eq 2 -and [string]$secretDocument.pr
         if (-not $directorySeen.ContainsKey($entry.Sid)) { throw "DACL du dossier des secrets machine incomplète pour $($entry.Sid)." }
     }
 
+    $pfxAcl = Get-Acl -Path $certificate -ErrorAction Stop
+    if (-not $pfxAcl.AreAccessRulesProtected) { throw "La DACL du PFX doit être protégée contre l'héritage." }
+    $pfxAllowed = @(
+        @{ Sid = $provisionerSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = "S-1-5-18"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = "S-1-5-32-544"; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = $configuredGroupSid.Value; Rights = [System.Security.AccessControl.FileSystemRights]::Read }
+    )
+    $pfxSeen = @{}
+    foreach ($rule in $pfxAcl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
+        $sid = $rule.IdentityReference.Value
+        $expected = @($pfxAllowed | Where-Object { $_.Sid -eq $sid })
+        if ($expected.Count -ne 1 -or $rule.AccessControlType -ne [System.Security.AccessControl.AccessControlType]::Allow) {
+            throw "DACL du PFX non conforme : identité ou règle inattendue ($sid)."
+        }
+        $required = [int]$expected[0].Rights
+        if (([int]$rule.FileSystemRights -band $required) -ne $required) {
+            throw "DACL du PFX insuffisante pour $sid."
+        }
+        if ($sid -eq $configuredGroupSid.Value) {
+            $pfxWriteMask = [int](
+                [System.Security.AccessControl.FileSystemRights]::WriteData -bor
+                [System.Security.AccessControl.FileSystemRights]::AppendData -bor
+                [System.Security.AccessControl.FileSystemRights]::WriteAttributes -bor
+                [System.Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor
+                [System.Security.AccessControl.FileSystemRights]::Delete -bor
+                [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor
+                [System.Security.AccessControl.FileSystemRights]::TakeOwnership
+            )
+            if (([int]$rule.FileSystemRights -band $pfxWriteMask) -ne 0) { throw "Le groupe opérateur peut modifier le PFX." }
+        }
+        $pfxSeen[$sid] = $true
+    }
+    foreach ($entry in $pfxAllowed) {
+        if (-not $pfxSeen.ContainsKey($entry.Sid)) { throw "DACL du PFX incomplète pour $($entry.Sid)." }
+    }
+
     $cipherBytes = $null
     $plainBytes = $null
     $payload = $null
