@@ -48,6 +48,29 @@ try {
     $json = $document | ConvertTo-Json -Depth 4
     $temporary = Join-Path $directory ([IO.Path]::GetRandomFileName())
     try {
+        # Protect the temporary file before writing secret material.
+        New-Item -ItemType File -LiteralPath $temporary -ErrorAction Stop | Out-Null
+        $acl = Get-Acl -LiteralPath $temporary
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($rule in @($acl.Access)) {
+            [void]$acl.RemoveAccessRuleSpecific($rule)
+        }
+
+        $allowedSids = @(
+            [System.Security.Principal.WindowsIdentity]::GetCurrent().User,
+            [System.Security.Principal.SecurityIdentifier]::new("S-1-5-18"),
+            [System.Security.Principal.SecurityIdentifier]::new("S-1-5-32-544")
+        )
+        foreach ($sid in $allowedSids) {
+            $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+                $sid,
+                [System.Security.AccessControl.FileSystemRights]::FullControl,
+                [System.Security.AccessControl.AccessControlType]::Allow
+            )
+            $acl.SetAccessRule($rule)
+        }
+        Set-Acl -LiteralPath $temporary -AclObject $acl -ErrorAction Stop
+
         Set-Content -LiteralPath $temporary -Value $json -Encoding UTF8
         Move-Item -LiteralPath $temporary -Destination $target -ErrorAction Stop
     }
