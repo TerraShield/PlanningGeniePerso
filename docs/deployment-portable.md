@@ -689,3 +689,6 @@ Qualification restante : parser et tester les deux scripts après récupération
 
 
 Correctif de compatibilité Windows PowerShell 5.1 : les cmdlets `Get-Acl` et `Set-Acl` utilisent leur paramètre `-Path` (et non `-LiteralPath`). Le chemin temporaire est généré par le script dans le dossier de configuration validé. Le message final précise désormais que la DACL du fichier est privée ; le dossier parent n'est pas présenté à tort comme restreint.
+
+
+Complément Windows PowerShell 5.1 : `New-Item` utilise également `-Path` et non `-LiteralPath` pour créer le fichier temporaire protégé. Les appels ACL et création de fichier ont été harmonisés avec les paramètres réellement pris en charge par Windows PowerShell 5.1.
