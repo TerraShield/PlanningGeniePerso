@@ -76,3 +76,6 @@ Le lanceur `Start-PlanningGenieServer.ps1` reconnaît les deux formats : schema 
 - La DACL du code, du certificat, de SQLite/WAL/SHM et des journaux n'est pas configurée par ce script.
 - Le script doit être testé sous Windows PowerShell 5.1 sur une machine de recette isolée, avec un vrai groupe AD et deux comptes membres/non membres.
 - Ne pas utiliser `BUILTIN\Users`, `Everyone` ou `Authenticated Users` comme groupe opérateur de production.
+
+
+**Correction de résolution des groupes intégrés :** le provisionneur reconnaît maintenant les alias intégrés anglais et français `BUILTIN\Users` / `BUILTIN\Utilisateurs` (SID `S-1-5-32-545`) et `BUILTIN\Administrators` / `BUILTIN\Administrateurs` (SID `S-1-5-32-544`), de façon cohérente avec l'agent .NET. Les autres noms AD ou locaux continuent d'être résolus par `NTAccount.Translate`.
