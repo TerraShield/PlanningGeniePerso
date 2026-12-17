@@ -99,3 +99,10 @@ Sur le Windows Server de recette, créer au préalable un groupe de sécurité d
 5. Conserver les sorties, les SID et les ACL pour le rapport de recette. Ne pas publier le contenu du payload, la clé HMAC ou le mot de passe PFX.
 
 Le script de test ne crée, n'active ni ne modifie aucun compte ou groupe. Il ne change aucune ACL et ne lance aucun composant applicatif. Il ne remplace pas un audit complet des permissions de l'arborescence d'installation, du certificat, de SQLite/WAL/SHM et des journaux. Ne pas employer `BUILTIN\Users` pour cette recette multi-utilisateur : le groupe AD dédié doit refléter exactement le périmètre d'exploitation autorisé.
+
+
+### Contrôle de la racine d'installation
+
+Pour les secrets DPAPI machine (schema 2), Start-PlanningGenieServer.ps1 et Test-PlanningGenieMachineSecretsAccess.ps1 contrôlent maintenant la DACL de InstallRoot et celle de son répertoire parent immédiat. Les deux DACL doivent être protégées contre l'héritage et contenir uniquement les identités prévues : provisionneur, SYSTEM et Administrateurs locaux en FullControl ; groupe opérateur en ReadAndExecute. Le groupe opérateur ne doit avoir aucun droit d'écriture, de suppression, de changement de permissions ou de prise de possession. Le propriétaire doit être le provisionneur ou Administrateurs locaux.
+
+Cette vérification stricte empêche qu'un opérateur non administrateur puisse remplacer le dossier d'installation ou son sous-dossier security par les droits NTFS accordés sur ces deux niveaux. Elle ne modifie aucune ACL : elle refuse le démarrage ou le test si la préparation du répertoire n'est pas conforme. Le dossier parent doit donc être choisi et préparé comme un emplacement d'installation dédié, pas comme un répertoire temporaire ou un profil utilisateur. Les ACL des sous-répertoires data, logs, gateway et du code nécessitent toujours une qualification séparée.
