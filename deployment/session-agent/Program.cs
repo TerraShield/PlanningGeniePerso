@@ -35,13 +35,12 @@ internal static class Program
         {
             try
             {
-                var account = new NTAccount(operatorGroup);
-                operatorSid = account.Translate(typeof(SecurityIdentifier)).Value;
+                operatorSid = ResolveAccountSid(operatorGroup);
                 Console.WriteLine($"Authorized operator group: {operatorGroup} ({operatorSid})");
             }
             catch (IdentityNotMappedException ex)
             {
-                Console.Error.WriteLine($"Cannot resolve Windows group '{operatorGroup}' to a SID: {ex.Message}");
+                Console.Error.WriteLine($"Cannot resolve Windows group '{operatorGroup}' to a SID on this computer/domain: {ex.Message}");
                 return 2;
             }
             catch (SystemException ex)
@@ -231,6 +230,17 @@ internal static class Program
     private static int ProcessSessionId()
     {
         return Native.ProcessIdToSessionId((uint)Environment.ProcessId, out uint id) ? (int)id : -1;
+    }
+
+    private static string ResolveAccountSid(string accountName)
+    {
+        // Well-known BUILTIN aliases can be localized on Windows. Accept the
+        // invariant English spelling for the built-in Users group explicitly.
+        if (string.Equals(accountName, @"BUILTIN\Users", StringComparison.OrdinalIgnoreCase))
+            return "S-1-5-32-545";
+
+        var account = new NTAccount(accountName);
+        return account.Translate(typeof(SecurityIdentifier)).Value;
     }
 
     private static bool IsSid(string value)
