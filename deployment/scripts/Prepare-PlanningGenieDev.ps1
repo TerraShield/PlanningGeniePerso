@@ -40,9 +40,9 @@ New-Item -ItemType Directory -Path $gatewayTarget -Force | Out-Null
 
 try {
     Write-Host "1/6 — Copie du runtime Python 3.14 x64 dans le staging..."
-    $robocopyExe = Join-Path $env:SystemRoot "System32\\robocopy.exe"
-    if (-not (Test-Path -LiteralPath $robocopyExe -PathType Leaf)) { throw "Robocopy est introuvable : $robocopyExe" }
-    & $robocopyExe $basePrefix $pythonTarget /E /NFL /NDL /NJH /NJS /NP /XD "site-packages" "__pycache__"
+    $robocopyPath = [System.IO.Path]::Combine([Environment]::GetFolderPath('System'), 'robocopy.exe')
+    if (-not (Test-Path -LiteralPath $robocopyPath -PathType Leaf)) { throw "Robocopy est introuvable dans le répertoire système Windows." }
+    & $robocopyPath $basePrefix $pythonTarget /E /NFL /NDL /NJH /NJS /NP /XD "site-packages" "__pycache__"
     $copyCode = $LASTEXITCODE
     if ($copyCode -ge 8) { throw "Échec de copie du runtime Python (robocopy $copyCode)." }
 
