@@ -1,6 +1,6 @@
 # Architecture cible — orchestrateur multi-session sans service Windows
 
-Statut : proposition d'architecture à qualifier, pas encore implémentée.
+Statut : conception + premier prototype d'élection/énumération WTS ajouté dans `deployment/session-agent/`. Prototype non destiné à la production ; compilation CI et recette Windows multi-session encore requises.
 Branche de conception : `feature/session-aware-user-orchestrator-design`.
 Base : `deployment/production-orchestrator` au commit `fb518c970e2c8ff57150147f11a232d1147f7ede`.
 Objectif utilisateur : aucun administrateur requis pour installer/configurer/lancer/exploiter PlanningGénie, sous réserve des politiques et prérequis réseau déjà présents sur le serveur.
@@ -63,9 +63,10 @@ Sans au moins une session Windows ouverte, cette architecture arrête volontaire
 
 ## 5. Stratégie de tests avant toute bascule
 
-Créer un prototype isolé, dans un répertoire de recette distinct. Ne pas toucher aux dossiers existants, certificats, secrets, ACL, bases ou processus déjà créés.
+Le premier prototype isolé est présent dans `deployment/session-agent/` : mutex global à ACL explicite, énumération WTS périodique et journalisation des sessions. Un workflow GitHub Actions compile le projet sous Windows avec .NET 10. Il ne lance aucun processus applicatif et ne modifie aucun démarrage automatique. Ne pas toucher aux dossiers existants, certificats, secrets, ACL, bases ou processus déjà créés.
 
 Tests automatisés / simulés :
+- compilation du projet .NET 10 sous Windows via `.github/workflows/session-agent-build.yml` ;
 - élection concurrente de plusieurs agents : un seul leader ;
 - arrivée simultanée de deux sessions ;
 - logoff du leader avec un autre utilisateur connecté : relève automatique ;
@@ -93,6 +94,8 @@ Aucune modification de pare-feu, ACL système, tâche planifiée ou service Wind
 ## 6. Décision de conception provisoire
 
 Retenir l'agent par session + élection d'un leader + supervision locale comme piste principale, car elle correspond au comportement « actif tant qu'au moins une session existe » et évite de dépendre d'un service Windows.
+
+Le prototype ne constitue pas encore le lanceur multi-session : il ne supervise pas FastAPI/Gateway, ne gère pas le logoff de la dernière session et ne prouve pas les droits WTS d'un utilisateur standard. Ne pas connecter ce prototype à l'environnement de recette existant.
 
 Ne pas implémenter le lancement multi-session tant que les quatre points suivants ne sont pas spécifiés et testables :
 1. méthode de notification/énumération des sessions et droits requis ;
