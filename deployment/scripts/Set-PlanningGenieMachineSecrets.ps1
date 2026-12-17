@@ -94,7 +94,8 @@ if ($certificate.NotBefore -gt $now -or $certificate.NotAfter -le $now) { throw 
 $serverAuthOid = "1.3.6.1.5.5.7.3.1"
 $ekuExtension = @($certificate.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.37" })
 if ($ekuExtension.Count -eq 0) { throw "Le certificat ne déclare pas explicitement l'EKU Server Authentication." }
-$serverAuth = @($ekuExtension[0].EnhancedKeyUsages | Where-Object { $_.Value -eq $serverAuthOid })
+$typedEku = [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new($ekuExtension[0], $ekuExtension[0].Critical)
+$serverAuth = @($typedEku.EnhancedKeyUsages | Where-Object { $_.Value -eq $serverAuthOid })
 if ($serverAuth.Count -eq 0) { throw "Le certificat ne possède pas l'EKU Server Authentication." }
 
 $pfxPath = Join-Path $securityDirectory "gateway.pfx"
