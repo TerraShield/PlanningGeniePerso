@@ -163,3 +163,22 @@ Aucun secret CurrentUser existant n'a été lu, converti, écrasé ou supprimé 
 ### Correctif de résolution des groupes intégrés
 
 La première recette sur Windows localisé a montré que `NTAccount.Translate` ne résolvait pas le libellé invariant `BUILTIN\Users`, alors que l'agent .NET le traitait explicitement. Le provisionneur applique désormais la même correspondance explicite vers les SID connus pour les alias Users/Utilisateurs et Administrators/Administrateurs. Les groupes AD et locaux nommés continuent d'utiliser la résolution Windows standard. Ce correctif doit être retesté sur le poste de recette.
+
+
+## 10. Recette des secrets machine entre comptes Windows
+
+Un script sans effet de bord applicatif, `deployment/scripts/Test-PlanningGenieMachineSecretsAccess.ps1`, permet de qualifier le partage DPAPI sous des identités distinctes. Il ne crée ni ne modifie aucun compte, groupe ou ACL ; il vérifie l'appartenance au groupe, les DACL du fichier et du dossier dédiés, puis tente le déchiffrement pour un compte autorisé. En mode `-ExpectedAccess Denied`, il exige que le compte courant ne soit pas membre du groupe et que la lecture du fichier soit refusée.
+
+La recette doit être menée sur un Windows Server isolé avec un vrai groupe AD dédié et trois comptes de test : deux membres, un non-membre. Après modification des appartenances, chaque compte doit ouvrir une nouvelle session pour obtenir un jeton à jour. Provisionner un fichier jetable avec un PFX de test et exécuter sous chacun des comptes :
+
+```powershell
+# Sous chacun des deux comptes membres
+.\deployment\scripts\Test-PlanningGenieMachineSecretsAccess.ps1 -InstallRoot "D:\PlanningGenie-MultiUser-Recette" -OperatorGroup "DOMAINE\GG_PlanningGenie_Operators" -ExpectedAccess Allowed
+
+# Sous le compte non membre
+.\deployment\scripts\Test-PlanningGenieMachineSecretsAccess.ps1 -InstallRoot "D:\PlanningGenie-MultiUser-Recette" -OperatorGroup "DOMAINE\GG_PlanningGenie_Operators" -ExpectedAccess Denied
+```
+
+Résultats attendus : les deux comptes membres lisent le blob et déchiffrent le même secret machine ; le compte non membre ne peut pas lire le fichier. Les sorties ne doivent jamais contenir le payload, la clé HMAC ni le mot de passe PFX. Ce test n'active ni ne crée aucun compte et ne modifie aucune ACL.
+
+Le lanceur schema 2 refuse désormais aussi les droits d'écriture du groupe opérateur sur le fichier et le dossier de secrets, et résout les alias BUILTIN localisés de la même façon que le provisionneur. Cette recette ne valide toujours pas l'arborescence complète, les permissions de SQLite/WAL/SHM, le PFX, les journaux ou les transitions WTS multi-session.
