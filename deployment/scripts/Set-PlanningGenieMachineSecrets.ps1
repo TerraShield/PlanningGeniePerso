@@ -107,6 +107,21 @@ $pfxPassword = [Convert]::ToBase64String($passwordBytes)
 $pfxSecure = ConvertTo-SecureString -String $pfxPassword -AsPlainText -Force
 try {
     Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $pfxSecure -ChainOption BuildChain -ErrorAction Stop | Out-Null
+    $pfxAcl = Get-Acl -Path $pfxPath
+    $pfxAcl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in @($pfxAcl.Access)) { [void]$pfxAcl.RemoveAccessRuleSpecific($rule) }
+    foreach ($entry in @(
+        @{ Sid = $ownerSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = $systemSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = $adminsSid; Rights = [System.Security.AccessControl.FileSystemRights]::FullControl },
+        @{ Sid = $groupSid; Rights = [System.Security.AccessControl.FileSystemRights]::Read }
+    )) {
+        $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+            $entry.Sid, $entry.Rights, [System.Security.AccessControl.AccessControlType]::Allow
+        )
+        $pfxAcl.AddAccessRule($rule)
+    }
+    Set-Acl -Path $pfxPath -AclObject $pfxAcl -ErrorAction Stop
 }
 catch {
     $pfxSecure.Dispose()
