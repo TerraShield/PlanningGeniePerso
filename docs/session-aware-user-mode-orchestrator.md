@@ -1,0 +1,103 @@
+# Architecture cible — orchestrateur multi-session sans service Windows
+
+Statut : proposition d'architecture à qualifier, pas encore implémentée.
+Branche de conception : `feature/session-aware-user-orchestrator-design`.
+Base : `deployment/production-orchestrator` au commit `fb518c970e2c8ff57150147f11a232d1147f7ede`.
+Objectif utilisateur : aucun administrateur requis pour installer/configurer/lancer/exploiter PlanningGénie, sous réserve des politiques et prérequis réseau déjà présents sur le serveur.
+
+## 1. Comportement attendu
+
+PlanningGénie doit être actif tant qu'au moins une session Windows utilisateur existe sur le serveur, y compris si une session est verrouillée ou déconnectée (RDP déconnecté, fenêtre cliente fermée sans fermeture de session). Le changement rapide d'utilisateur ne doit pas arrêter l'application. La dernière fermeture réelle de session entraîne un arrêt propre. Une nouvelle ouverture de session entraîne un redémarrage automatique. Un crash de FastAPI ou de la Gateway doit être détecté et réparé automatiquement.
+
+Une seule instance FastAPI et une seule Gateway doivent écouter à la fois. Le serveur HTTP doit rester sur le port configuré, la Gateway Kestrel en HTTPS et FastAPI uniquement sur loopback HTTP. Le frontend, les journaux et la base restent locaux.
+
+## 2. Mécanisme de lancement sans tâche planifiée ni service
+
+- Installer un petit agent utilisateur dans le profil de chaque compte Windows autorisé à héberger l'application.
+- Enregistrer son démarrage dans le mécanisme de démarrage de session de ce profil (clé HKCU Run ou dossier Startup), sans tâche au déclencheur système.
+- Chaque agent s'exécute avec les droits limités de son utilisateur. Il ne demande ni élévation UAC ni privilège de service.
+- L'agent observe les changements d'état des sessions Windows et réconcilie régulièrement l'état réel avec les notifications. Les événements à traiter comprennent logon/logoff, connect/disconnect RDP, lock/unlock. Le verrouillage et la déconnexion RDP ne sont pas des fins de session.
+- L'agent doit pouvoir énumérer les sessions et déterminer si au moins une session utilisateur pertinente existe. Les notifications seules ne suffisent pas : une réconciliation périodique est nécessaire pour couvrir les événements perdus et les démarrages tardifs.
+- Un mécanisme d'élection inter-session (mutex nommé avec ACL explicite ou verrou équivalent) désigne un seul agent responsable du lancement. L'agent leader démarre les deux processus enfants et les supervise. Les autres agents restent en attente et surveillent la disponibilité.
+- Lorsqu'un leader reçoit son propre logoff, il tente l'arrêt gracieux. Si sa session est détruite brutalement, les autres agents constatent la disparition du serveur, attendent la libération du verrou puis élisent un nouveau leader.
+- À la dernière session fermée, l'agent leader arrête FastAPI puis la Gateway (ou selon l'ordre d'arrêt vérifié), attend la fin effective des processus et libère l'élection.
+
+L'API Windows `WTSRegisterSessionNotification` / `WM_WTSSESSION_CHANGE` fournit des notifications de changement d'état, notamment logon, logoff, verrouillage, déverrouillage, connexion et déconnexion distante. Le prototype doit vérifier les droits et la couverture réels de `NOTIFY_FOR_ALL_SESSIONS` sous Windows Server cible. Il ne faut pas supposer que la notification globale sera disponible dans toute stratégie serveur sans recette.
+
+Références Microsoft :
+- https://learn.microsoft.com/fr-fr/windows/win32/api/wtsapi32/nf-wtsapi32-wtsregistersessionnotification
+- https://learn.microsoft.com/fr-fr/windows/win32/termserv/wm-wtssession-change
+
+## 3. Point bloquant à traiter : identité, secrets et données partagés
+
+Le lanceur actuel repose sur DPAPI `CurrentUser` et sur une DACL du fichier de secrets qui n'autorise que l'identité de provisionnement, SYSTEM et Administrateurs. C'est incompatible avec la reprise par un autre utilisateur : cet autre compte ne peut ni déchiffrer les secrets, ni nécessairement lire le fichier.
+
+La documentation Microsoft précise que DPAPI protège par défaut pour le même compte utilisateur ; le drapeau `CRYPTPROTECT_LOCAL_MACHINE` permet à tout utilisateur de la machine de déchiffrer les données. Ce dernier choix élargit donc fortement le périmètre de confiance et ne doit jamais être adopté sans une ACL restrictive sur le fichier et une validation de sécurité.
+
+Options à comparer avant implémentation :
+
+1. **DPAPI machine + ACL dédiée** : un secret commun chiffré à l'échelle de la machine, lisible uniquement par le groupe AD explicitement autorisé à héberger PlanningGénie. Les utilisateurs de ce groupe peuvent alors déchiffrer ce secret sur ce serveur. Vérifier qu'un propriétaire non administrateur peut créer et maintenir les ACL du répertoire d'installation choisi. Ne pas utiliser `BUILTIN\Users` par défaut si tous les utilisateurs locaux ne sont pas autorisés.
+2. **Secret distinct par utilisateur** : chaque compte possède son propre blob DPAPI CurrentUser. Cela réduit le partage cryptographique mais exige une procédure sûre de provisionnement de chaque compte et une cohérence des secrets HMAC/PFX entre les relèves ; ce n'est pas transparent sans préparation.
+3. **DPAPI-NG / protection par principal** : à étudier si la version Windows Server et l'environnement AD le permettent. Cette option ne doit pas être présumée disponible ni sans configuration.
+
+Référence Microsoft DPAPI :
+- https://learn.microsoft.com/fr-fr/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata
+
+Les mêmes comptes autorisés doivent disposer des droits NTFS nécessaires sur les répertoires partagés d'exécution, de données et de journaux. Le répertoire du code doit rester non modifiable par les utilisateurs qui n'administrent pas le déploiement ; les données SQLite/WAL et journaux doivent avoir des droits d'écriture limités au groupe d'exploitation. Ne pas rendre tout le répertoire applicatif modifiable par tous les utilisateurs.
+
+Le certificat HTTPS est également à qualifier : éviter une dépendance à un magasin LocalMachine dont l'installation/ACL de clé privée peut exiger une élévation. Une option est de charger le PFX depuis le répertoire de configuration avec mot de passe protégé par le mécanisme multi-utilisateur retenu. Les postes clients doivent déjà approuver la chaîne et le SAN du nom réseau. Le pare-feu doit déjà autoriser le port ; un utilisateur standard ne peut pas garantir la création d'une règle pare-feu.
+
+## 4. Limites et conditions de vérité
+
+Cette architecture peut éviter un service Windows, une tâche planifiée au démarrage et l'élévation UAC pendant l'exploitation. Elle ne permet pas de promettre une installation universellement sans administrateur.
+
+L'objectif « aucun administrateur » n'est réalisable sur un serveur donné que si :
+- le compte qui prépare le paquet peut écrire dans le répertoire choisi et définir les ACL nécessaires pour le groupe d'exploitation ;
+- tous les comptes concernés peuvent démarrer l'agent à l'ouverture de leur session ;
+- les politiques locales/de domaine n'interdisent pas les mécanismes de démarrage utilisateur ou l'exécution des scripts/binaires ;
+- le port entrant est déjà autorisé et le certificat est déjà approuvé par les clients ;
+- le nom réseau et l'authentification Windows sont déjà utilisables par les clients ;
+- le serveur n'est pas configuré pour fermer/terminer automatiquement les sessions RDP déconnectées d'une manière incompatible avec la disponibilité attendue.
+
+Sans au moins une session Windows ouverte, cette architecture arrête volontairement l'application. Elle ne remplace donc pas un service système et ne garantit pas la disponibilité après redémarrage avant la première connexion utilisateur.
+
+## 5. Stratégie de tests avant toute bascule
+
+Créer un prototype isolé, dans un répertoire de recette distinct. Ne pas toucher aux dossiers existants, certificats, secrets, ACL, bases ou processus déjà créés.
+
+Tests automatisés / simulés :
+- élection concurrente de plusieurs agents : un seul leader ;
+- arrivée simultanée de deux sessions ;
+- logoff du leader avec un autre utilisateur connecté : relève automatique ;
+- fermeture de la dernière session : arrêt gracieux ;
+- session verrouillée : serveur maintenu ;
+- RDP disconnect puis reconnect : serveur maintenu ;
+- crash FastAPI seul, crash Gateway seule, crash des deux : redémarrage borné, sans boucle rapide ;
+- arrêt forcé du leader : reprise et récupération SQLite/WAL ;
+- impossibilité de lire/déchiffrer les secrets par un compte non autorisé ;
+- contrôle des ACL du code, secrets, certificat, DB, WAL, SHM et logs ;
+- aucun doublon de port et aucune instance orpheline.
+
+Recette Windows réelle obligatoire :
+- deux comptes autorisés, deux sessions simultanées ;
+- déconnexion du premier compte pendant que le second reste connecté ;
+- fermeture du client RDP sans logoff ;
+- verrouillage/déverrouillage ;
+- fermeture de la dernière session ;
+- reconnexion d'un utilisateur ;
+- redémarrage du serveur puis ouverture de la première session ;
+- test des politiques AD, certificat, pare-feu et authentification Windows.
+
+Aucune modification de pare-feu, ACL système, tâche planifiée ou service Windows ne doit être tentée sur le poste de préparation sans accord explicite.
+
+## 6. Décision de conception provisoire
+
+Retenir l'agent par session + élection d'un leader + supervision locale comme piste principale, car elle correspond au comportement « actif tant qu'au moins une session existe » et évite de dépendre d'un service Windows.
+
+Ne pas implémenter le lancement multi-session tant que les quatre points suivants ne sont pas spécifiés et testables :
+1. méthode de notification/énumération des sessions et droits requis ;
+2. mécanisme d'élection inter-session et sécurité de son ACL ;
+3. stratégie multi-utilisateur des secrets DPAPI, du PFX et de SQLite ;
+4. mécanisme de démarrage de l'agent pour chacun des comptes autorisés.
+
+Ne pas supprimer ni remplacer `Register-PlanningGenieServerTask.ps1` : il reste un chemin d'exploitation distinct, non validé, et peut être conservé jusqu'à décision explicite.
