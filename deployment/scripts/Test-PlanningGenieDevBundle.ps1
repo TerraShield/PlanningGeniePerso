@@ -9,11 +9,24 @@ $bundle = Join-Path $root "deployment\artifacts\dev-bundle"
 $python = Join-Path $bundle "python\python.exe"
 $gateway = Join-Path $bundle "gateway\PlanningGenie.Gateway.exe"
 $manifest = Join-Path $bundle "bundle-manifest.json"
+$requiredProjectPaths = @(
+    "app.py", "requirements.txt", "html", "auth", "routers", "services",
+    "repositories", "db", "SQL\\BDD.sql", "SQL\\initialize_database.py",
+    "deployment\\gateway\\PlanningGenie.Gateway\\PlanningGenie.Gateway.csproj",
+    "deployment\\scripts\\Start-PlanningGenieDev.ps1",
+    "deployment\\scripts\\Stop-PlanningGenieDev.ps1"
+)
+foreach ($relative in $requiredProjectPaths) {
+    $candidate = Join-Path $bundle $relative
+    if (-not (Test-Path -LiteralPath $candidate)) { throw "Complete project content missing from bundle: $relative" }
+}
+$sourceFileCount = @(Get-ChildItem -LiteralPath $bundle -Recurse -File | Where-Object { $_.FullName -notlike "*\\python\\*" -and $_.FullName -notlike "*\\gateway\\*" }).Count
+if ($sourceFileCount -lt 100) { throw "Project source inventory unexpectedly small: $sourceFileCount files." }
 foreach ($path in @($python,$gateway,$manifest)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing bundle artifact: $path" }
 }
 
-Write-Host "=== 1/4 - Isolated bundled Python ==="
+Write-Host "=== 0/5 - Complete PlanningGenie project ==="`nWrite-Host "Project source files: $sourceFileCount"`nWrite-Host "=== 1/5 - Isolated bundled Python ==="
 $pythonCheckPath = Join-Path $env:TEMP ("PlanningGenie-PythonCheck-" + [guid]::NewGuid().ToString("N") + ".py")
 $pythonLines = @(
     "import sys, site, os, fastapi, uvicorn, sqlite3, ssl",
@@ -43,13 +56,13 @@ finally {
     Remove-Item -LiteralPath $pythonCheckPath -Force -ErrorAction SilentlyContinue
 }
 
-Write-Host "=== 2/4 - Manifest and executable ==="
+Write-Host "=== 2/5 - Manifest and executable ==="
 $null = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
 $gatewaySize = (Get-Item -LiteralPath $gateway).Length
 if ($gatewaySize -lt 1000000) { throw "Gateway executable too small: $gatewaySize bytes." }
 Write-Host "Self-contained Gateway: $gatewaySize bytes"
 
-Write-Host "=== 3/4 - Gateway runtime smoke test ==="
+Write-Host "=== 3/5 - Gateway runtime smoke test ==="
 $port = 8443
 $probe = [System.Net.Sockets.TcpClient]::new()
 try {
@@ -105,7 +118,7 @@ finally {
     foreach ($name in $envNames) { [Environment]::SetEnvironmentVariable($name,$previous[$name],"Process") }
 }
 
-Write-Host "=== 4/4 - System tool detection ==="
+Write-Host "=== 4/5 - System tool detection ==="
 $globalPython = Get-Command python -ErrorAction SilentlyContinue
 $globalDotnet = Get-Command dotnet -ErrorAction SilentlyContinue
 Write-Host ("Global Python: " + $(if ($globalPython) {$globalPython.Source} else {"absent"}))
