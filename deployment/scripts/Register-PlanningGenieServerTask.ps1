@@ -88,8 +88,15 @@ try {
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $taskArguments -WorkingDirectory $root
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartInterval (New-TimeSpan -Minutes 1) -RestartCount 3 -MultipleInstances IgnoreNew
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -User $credential.UserName -Password $password -RunLevel Limited | Out-Null
-    Write-Output "Tâche enregistrée : $TaskName"
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -User $credential.UserName -Password $password -RunLevel Limited -ErrorAction Stop | Out-Null
+
+    # Do not report success until Task Scheduler confirms that the task exists.
+    $registeredTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    if ($null -eq $registeredTask) {
+        throw "Le Planificateur n'a pas confirmé l'existence de la tâche '$TaskName' après la demande d'enregistrement."
+    }
+
+    Write-Output "Tâche enregistrée et vérifiée : $TaskName"
     Write-Output "Compte : $RunAsUser"
     Write-Output "Déclenchement : au démarrage de Windows."
     Write-Warning "L'enregistrement peut être refusé par la stratégie du serveur ou faute du droit Ouvrir une session en tant que tâche."
