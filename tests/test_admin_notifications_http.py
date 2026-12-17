@@ -172,6 +172,11 @@ class AdminNotificationsHttpTests(unittest.TestCase):
         with self.client("notif.recipient") as client:
             self.login(client)
             self.assertEqual(client.get("/api/admin/notifications/config").status_code, 403)
+            self.assertEqual(client.put(
+                "/api/admin/notifications/mail-config",
+                json={"smtp_host": "exchange.example.test", "sender_address": "planning@example.test"},
+                headers=self.csrf(client),
+            ).status_code, 403)
             response = client.post(
                 "/api/admin/notifications/spa/test",
                 json={"email": "essai@example.test"},
