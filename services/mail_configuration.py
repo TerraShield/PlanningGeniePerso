@@ -1,6 +1,7 @@
 """Exchange SMTP configuration stored in SQLite with Windows machine DPAPI protection."""
 
 import base64
+import json
 import ctypes
 import os
 import re
@@ -117,6 +118,7 @@ def save_mail_config(conn: sqlite3.Connection, payload: dict, actor_id: int) -> 
         raise ValueError("L'identifiant SMTP est obligatoire lorsque l'authentification est activée.")
     if auth_enabled and security == "none":
         raise ValueError("L'authentification SMTP exige STARTTLS ou SSL.")
+    current_public = get_mail_config(conn)
     current = _row(conn)
     existing_ciphertext = current[6] if current else None
     if auth_enabled:
@@ -142,4 +144,13 @@ def save_mail_config(conn: sqlite3.Connection, payload: dict, actor_id: int) -> 
         (host, port, security, sender, int(auth_enabled), username, encrypted,
          datetime.now(timezone.utc).isoformat(timespec="seconds"), actor_id),
     )
-    return get_mail_config(conn)
+    updated = get_mail_config(conn)
+    conn.execute(
+        """INSERT INTO historique_audit
+           (id_auteur,type_action,cible_table,anciennes_valeurs,nouvelles_valeurs,details)
+           VALUES(?, 'MODIFICATION_RELAIS_EXCHANGE', 'system_mail_config', ?, ?, ?)""",
+        (actor_id, json.dumps(current_public, ensure_ascii=False),
+         json.dumps(updated, ensure_ascii=False),
+         "Configuration du relais Exchange modifiée (aucun secret dans la trace)."),
+    )
+    return updated
