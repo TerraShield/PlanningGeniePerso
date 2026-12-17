@@ -208,21 +208,30 @@ try {
         $origin.Port -ne $Port) {
         throw "L'origine doit être https://nom-dns/ avec le port explicite correspondant à -Port, sans chemin ni paramètres."
     }
-    if ($origin.Host -in @("localhost", "127.0.0.1", "::1")) {
+    $originIp = $null
+    if ([System.Net.IPAddress]::TryParse($origin.Host, [ref]$originIp)) {
+        $b = [byte[]]$originIp.GetAddressBytes()
+        $privateIp = $originIp.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and (($b[0] -eq 10) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 192 -and $b[1] -eq 168))
+        if (-not $privateIp) { throw "L'origine doit utiliser une adresse IPv4 privée du réseau local." }
+        Add-ReadinessCheck "Origine HTTPS" "PASS" $true "Adresse IPv4 privée : $($originIp.IPAddressToString)"
+        Add-ReadinessCheck "Résolution DNS" "PASS" $true "Sans objet : origine IP littérale."
+    }
+    elseif ($origin.Host -in @("localhost", "127.0.0.1", "::1")) {
         if (-not $isSimulation) { throw "Une origine loopback n'est pas admise en production." }
         Add-ReadinessCheck "Origine HTTPS" "WARN" $true "Origine loopback autorisée uniquement pour la simulation : $PublicOrigin"
+        Add-ReadinessCheck "Résolution DNS" "WARN" $requiredForThisRun "Sans objet en simulation locale."
     }
     else {
+        if ([uri]::CheckHostName($origin.DnsSafeHost) -ne [UriHostNameType]::Dns) { throw "L'origine doit utiliser un nom DNS ou une adresse IPv4 privée." }
         Add-ReadinessCheck "Origine HTTPS" "PASS" $true $origin.AbsoluteUri
-    }
-
-    try {
-        $addresses = [System.Net.Dns]::GetHostAddresses($origin.DnsSafeHost)
-        if (-not $addresses -or $addresses.Count -eq 0) { throw "Aucune adresse IP retournée." }
-        Add-ReadinessCheck "Résolution DNS" "PASS" $requiredForThisRun (($addresses | ForEach-Object { $_.IPAddressToString }) -join ", ")
-    }
-    catch {
-        Add-ReadinessCheck "Résolution DNS" $(if ($isSimulation -and $origin.Host -eq "localhost") { "WARN" } else { "FAIL" }) $requiredForThisRun $_.Exception.Message
+        try {
+            $addresses = [System.Net.Dns]::GetHostAddresses($origin.DnsSafeHost)
+            if (-not $addresses -or $addresses.Count -eq 0) { throw "Aucune adresse IP retournée." }
+            Add-ReadinessCheck "Résolution DNS" "PASS" $requiredForThisRun (($addresses | ForEach-Object { $_.IPAddressToString }) -join ", ")
+        }
+        catch {
+            Add-ReadinessCheck "Résolution DNS" "FAIL" $requiredForThisRun $_.Exception.Message
+        }
     }
 }
 catch {
@@ -331,11 +340,21 @@ try {
         }
 
         $dnsNames = @(Get-CertificateDnsNames -Certificate $serverCertificate)
-        if (-not $dnsNames -or $dnsNames.Count -eq 0) {
-            throw "Le certificat ne contient aucun SAN DNS."
+        $sanExtension = $serverCertificate.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.17" } | Select-Object -First 1
+        $ipNames = @()
+        if ($sanExtension) {
+            $sanText = $sanExtension.Format($false)
+            $ipNames = @([regex]::Matches($sanText, 'IP Address=([^,\r\n]+)') | ForEach-Object { $_.Groups[1].Value.Trim() })
         }
-        if (-not $origin -or -not (Test-CertificateDnsName -DnsNames $dnsNames -HostName $origin.DnsSafeHost)) {
-            throw "Le SAN DNS du certificat ne correspond pas à l'hôte de PublicOrigin ($($origin.DnsSafeHost)). SAN détectés : $($dnsNames -join ', ')."
+        $originCertificateIp = $null
+        if (-not $origin) { throw "Origine HTTPS non valide ; impossible de vérifier le SAN." }
+        if ([System.Net.IPAddress]::TryParse($origin.Host, [ref]$originCertificateIp)) {
+            if ($ipNames -notcontains $originCertificateIp.ToString()) {
+                throw "Le SAN IP du certificat ne correspond pas à l'adresse de PublicOrigin ($($originCertificateIp.ToString())). SAN IP détectés : $($ipNames -join ', ')."
+            }
+        }
+        elseif (-not (Test-CertificateDnsName -DnsNames $dnsNames -HostName $origin.DnsSafeHost)) {
+            throw "Le SAN DNS du certificat ne correspond pas à l'hôte de PublicOrigin ($($origin.DnsSafeHost)). SAN DNS détectés : $($dnsNames -join ', ')."
         }
 
         $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
@@ -373,7 +392,7 @@ try {
             Add-ReadinessCheck "Protection du PFX" "PASS" $true "PFX chargé via variable d'environnement protégée ; valeur non journalisée."
         }
 
-        $certificateSummary = "PFX chargé ; clé privée présente ; EKU serveur OK ; SAN DNS=$($dnsNames -join ', ') ; validité $($serverCertificate.NotBefore.ToString('o')) à $($serverCertificate.NotAfter.ToString('o'))."
+        $certificateSummary = "PFX chargé ; clé privée présente ; EKU serveur OK ; SAN DNS=$($dnsNames -join ', '), SAN IP=$($ipNames -join ', ') ; validité $($serverCertificate.NotBefore.ToString('o')) à $($serverCertificate.NotAfter.ToString('o'))."
         Add-ReadinessCheck "Certificat HTTPS" "PASS" $true $certificateSummary
     }
     finally {
