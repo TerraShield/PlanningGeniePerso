@@ -692,3 +692,6 @@ Correctif de compatibilité Windows PowerShell 5.1 : les cmdlets `Get-Acl` et `S
 
 
 Complément Windows PowerShell 5.1 : `New-Item` utilise également `-Path` et non `-LiteralPath` pour créer le fichier temporaire protégé. Les appels ACL et création de fichier ont été harmonisés avec les paramètres réellement pris en charge par Windows PowerShell 5.1.
+
+
+Compatibilité Windows PowerShell 5.1 du contrôle de démarrage : `Start-PlanningGenieServer.ps1` lit la DACL du fichier DPAPI avec `Get-Acl -Path` (et non `-LiteralPath`), conformément aux paramètres pris en charge par cette version.
