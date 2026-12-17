@@ -162,7 +162,7 @@ export function setupAdminNotifications({ adminApiUrl, adminFetch, escapeHtml })
     const element = document.getElementById(id);
     if (!element) return;
     element.textContent = message || "";
-    element.className = `text-xs \${error ? "text-rose-700" : "text-emerald-700"}`;
+    element.className = `text-xs ${error ? "text-rose-700" : "text-emerald-700"}`;
   }
 
   async function saveMailConfig() {
