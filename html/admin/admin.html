@@ -529,6 +529,52 @@
             <p id="admin-notifications-smtp-status" role="status" class="mt-1 text-xs text-slate-600">Vérification de la configuration e-mail…</p>
           </div>
 
+          <article class="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-3">
+            <div>
+              <h5 class="text-sm font-bold text-slate-800">Relais Exchange — configuration SMTP</h5>
+              <p class="text-xs text-slate-500 mt-1">Ces paramètres sont enregistrés dans la base. Le mot de passe, s’il est nécessaire, est chiffré par DPAPI sur le serveur et n’est jamais renvoyé au navigateur.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+              <label class="md:col-span-2">Serveur Exchange
+                <input id="mail-smtp-host" type="text" maxlength="253" autocomplete="off" placeholder="exchange.intranet.local" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
+              </label>
+              <label>Port SMTP
+                <input id="mail-smtp-port" type="number" min="1" max="65535" value="25" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
+              </label>
+              <label>Sécurité
+                <select id="mail-smtp-security" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
+                  <option value="none">Aucune (relais interne)</option>
+                  <option value="starttls">STARTTLS</option>
+                  <option value="ssl">SSL/TLS</option>
+                </select>
+              </label>
+              <label class="md:col-span-2">Adresse d’expédition
+                <input id="mail-sender-address" type="email" maxlength="254" autocomplete="off" placeholder="planninggenie@entreprise.fr" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
+              </label>
+              <label class="md:col-span-2 flex items-center gap-2 pt-5">
+                <input id="mail-auth-enabled" type="checkbox" class="h-4 w-4">
+                Authentification SMTP nécessaire
+              </label>
+              <label class="md:col-span-2">Identifiant SMTP
+                <input id="mail-smtp-username" type="text" maxlength="254" autocomplete="off" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
+              </label>
+              <label class="md:col-span-2">Mot de passe SMTP
+                <input id="mail-smtp-password" type="password" maxlength="4096" autocomplete="new-password" placeholder="Laisser vide pour conserver le mot de passe actuel" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="btn-save-mail-config" class="rounded bg-marianne-blue px-3 py-2 text-xs font-semibold text-white">Enregistrer la configuration Exchange</button>
+              <span id="mail-config-feedback" role="status" class="text-xs"></span>
+            </div>
+            <div class="border-t border-slate-200 pt-3 flex flex-wrap items-end gap-3">
+              <label class="text-xs font-medium text-slate-700">Adresse de réception du test
+                <input id="mail-config-test-email" type="email" maxlength="254" placeholder="votre.adresse@entreprise.fr" class="mt-1 w-full min-w-64 rounded border border-slate-300 p-2 text-sm">
+              </label>
+              <button type="button" id="btn-test-mail-config" class="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Tester le relais Exchange</button>
+              <span id="mail-config-test-feedback" role="status" class="text-xs"></span>
+            </div>
+          </article>
+
           <label class="block max-w-sm text-xs font-medium text-slate-700">
             Adresse pour les essais d’envoi
             <input id="admin-notification-test-email" type="email" autocomplete="email" maxlength="254" placeholder="nom@exemple.fr" class="mt-1 w-full rounded border border-slate-300 p-2 text-sm">
