@@ -25,11 +25,18 @@ foreach ($file in @((Join-Path $appRoot "app.py"), $PythonExe, $gatewayExe, $ini
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Prérequis absent : $file" }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $appRoot "requirements.txt") -PathType Leaf)) { throw "requirements.txt absent." }
+$savedNoUserSite = [Environment]::GetEnvironmentVariable("PYTHONNOUSERSITE", "Process")
+$savedPythonPath = [Environment]::GetEnvironmentVariable("PYTHONPATH", "Process")
+$savedPythonHome = [Environment]::GetEnvironmentVariable("PYTHONHOME", "Process")
 $env:PYTHONNOUSERSITE = "1"
 $env:PYTHONPATH = ""
 $env:PYTHONHOME = ""
 & $PythonExe -c "import sys, fastapi, uvicorn; print('Python:', sys.executable); print('Prefix:', sys.prefix); print('FastAPI:', fastapi.__file__); print('Uvicorn:', uvicorn.__file__)" 
-if ($LASTEXITCODE -ne 0) { throw "Les dépendances embarquées sont incomplètes. Relancez Prepare-PlanningGenieDev.ps1." }
+$pythonCheckCode = $LASTEXITCODE
+[Environment]::SetEnvironmentVariable("PYTHONNOUSERSITE", $savedNoUserSite, "Process")
+[Environment]::SetEnvironmentVariable("PYTHONPATH", $savedPythonPath, "Process")
+[Environment]::SetEnvironmentVariable("PYTHONHOME", $savedPythonHome, "Process")
+if ($pythonCheckCode -ne 0) { throw "Les dépendances embarquées sont incomplètes. Relancez Prepare-PlanningGenieDev.ps1." }
 if (-not (Test-Path -LiteralPath $dbPath -PathType Leaf)) {
     Write-Host "Initialisation d'une base SQLite vierge..."
     & $PythonExe $initializer --db $dbPath --schema $schema
@@ -53,6 +60,9 @@ $environmentNames = @(
 )
 $previousEnvironment = @{}
 foreach ($name in $environmentNames) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process") }
+$env:PYTHONNOUSERSITE = "1"
+$env:PYTHONPATH = ""
+$env:PYTHONHOME = ""
 $env:APP_ENV = "development"
 $env:APP_PUBLIC_ORIGIN = "http://127.0.0.1:8443"
 $env:APP_DB_PATH = $dbPath
