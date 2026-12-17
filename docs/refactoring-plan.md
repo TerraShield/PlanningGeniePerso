@@ -801,3 +801,6 @@ Correctifs publiés sur deployment/production-orchestrator. Le fichier D:\Planni
 - [ ] Contrôler les SID/DACL et le refus au démarrage d'un fichier de recette trop permissif.
 
 Le premier essai s'est arrêté sur l'appel ACL avant l'écriture du fichier final. Aucun secret existant ni installation de test n'a été modifié.
+
+
+Complément du correctif Windows PowerShell 5.1 : `New-Item` crée le fichier temporaire avec `-Path`. Le parseur seul ne détecte pas les paramètres de cmdlets indisponibles à l'exécution ; la recette doit confirmer l'exécution réelle du provisionnement.
