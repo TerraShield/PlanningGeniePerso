@@ -686,3 +686,6 @@ Le provisionnement des secrets crée désormais un fichier temporaire à nom al�
 Cette protection vise le fichier de secrets, pas l'ensemble du dossier config ni le PFX. Le compte d'exploitation doit disposer des droits nécessaires aux autres fichiers de configuration. Le fichier DPAPI existant n'est pas migré automatiquement : il doit être sauvegardé puis reprovisionné explicitement sous l'identité d'exploitation après validation. Aucun fichier de l'installation de test n'a été modifié par ce changement de code.
 
 Qualification restante : parser et tester les deux scripts après récupération ; créer un nouveau fichier de secrets dans un dossier de recette distinct ; vérifier ses ACL et le refus au démarrage d'un fichier volontairement trop permissif, sans toucher au fichier existant. La tâche non interactive et le redémarrage restent à qualifier sur le Windows Server cible.
+
+
+Correctif de compatibilité Windows PowerShell 5.1 : les cmdlets `Get-Acl` et `Set-Acl` utilisent leur paramètre `-Path` (et non `-LiteralPath`). Le chemin temporaire est généré par le script dans le dossier de configuration validé. Le message final précise désormais que la DACL du fichier est privée ; le dossier parent n'est pas présenté à tort comme restreint.
