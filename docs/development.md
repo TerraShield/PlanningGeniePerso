@@ -53,36 +53,33 @@ Une recette navigateur est nécessaire lorsqu'un changement affecte l'interface 
 - [Validations et recette](validation.md) : résultats datés et contrôles préproduction.
 - [Notifications](notifications.md) : configuration et exploitation du service de messagerie.
 
-## Démarrage local centralisé (FastAPI + Gateway)
+## Distribution locale autonome
 
-Le développement local utilise un orchestrateur unique, sans Active Directory ni certificat de production. Les deux processus restent liés à loopback : FastAPI sur `127.0.0.1:8000`, Gateway sur `127.0.0.1:8443`. Le navigateur ouvre `http://127.0.0.1:8443`.
+Le bundle de développement est une distribution complète de PlanningGénie. Il embarque le projet applicatif (frontend HTML/CSS/JavaScript, backend FastAPI, logique métier, modules, routes, services, repositories, schéma et migrations SQL), le runtime Python portable avec toutes les dépendances épinglées et le Gateway .NET publié en self-contained.
 
-### Préparer le bundle autonome
-
-Sur une machine de préparation Windows disposant de Python 3.14 x64, du SDK .NET 10 et des accès nécessaires aux packages, exécuter :
+La préparation s'effectue sur une machine Windows de build disposant de Python 3.14 x64, du SDK .NET 10 et d'un accès aux dépendances lors de la construction :
 
 ```powershell
 .\\deployment\\scripts\\Prepare-PlanningGenieDev.ps1
+.\\deployment\\scripts\\Test-PlanningGenieDevBundle.ps1
 ```
 
-Le script copie un runtime Python complet dans `deployment/artifacts/dev-bundle/python`, installe les dépendances épinglées de `requirements.txt` dans ce runtime, puis publie le Gateway en exécutable autonome dans `deployment/artifacts/dev-bundle/gateway`. Les artefacts sont locaux et ne doivent pas être commités. La préparation nécessite l'accès aux packages Python et NuGet (ou des caches préalablement remplis).
+Le résultat est :
+- `deployment/artifacts/dev-bundle/` : arborescence complète exécutable ;
+- `deployment/artifacts/PlanningGenie-DevBundle-win-x64.zip` : archive autonome à distribuer.
 
-### Vérifier le bundle sur un environnement vierge
-
-Copier le dépôt et le dossier `deployment/artifacts/dev-bundle` sur une VM Windows propre. La VM de recette ne doit pas avoir Python, .NET SDK/runtime, packages Python ou cache NuGet préinstallés. Exécuter :
+La VM cible n'a besoin ni de Git, ni de Python, ni de .NET, ni de Node.js. Elle télécharge l'archive de Release GitHub, la décompresse et utilise le point d'entrée `PlanningGenie-Dev.ps1` :
 
 ```powershell
-.\\deployment\\scripts\\Test-PlanningGenieDevBundle.ps1
-.\\deployment\\scripts\\Start-PlanningGenieDev.ps1
-.\\deployment\\scripts\\Stop-PlanningGenieDev.ps1
+.\\PlanningGenie-Dev.ps1 -Action Test
+.\\PlanningGenie-Dev.ps1 -Action Start
+.\\PlanningGenie-Dev.ps1 -Action Stop
 ```
 
-Le test du bundle neutralise les chemins Python utilisateur et les mécanismes de résolution .NET globale. Le Gateway étant publié en self-contained, il ne doit pas exiger de runtime .NET installé. Le démarrage utilise exclusivement le Python du bundle, initialise une base SQLite neuve si elle est absente, puis démarre FastAPI et le Gateway. Aucun compte fictif ni jeu de données de test n'est créé. La connexion applicative ne peut être testée que si des comptes de test autorisés sont fournis séparément.
+Pour préparer une Release, pousser un tag `dev-bundle-<version>`. Le workflow `.github/workflows/publish-dev-bundle.yml` reconstruit le bundle sur un runner Windows, exécute le contrôle de contenu et le smoke test du Gateway, puis attache le ZIP à la Release.
 
-Pour valider la persistance, démarrer, effectuer une écriture métier autorisée avec des données de recette, arrêter puis redémarrer et vérifier que les données sont toujours présentes. Ne pas utiliser une base de production.
+Le manifeste indique le commit source et les empreintes des éléments de build. Le bundle n'embarque jamais de base SQLite utilisateur, de secret, de certificat, de clé DPAPI ou de configuration machine. La base locale est créée au premier démarrage si elle est absente. Aucun compte fictif ni jeu de données de test n'est créé automatiquement ; les quatre identités de développement restent fournies par le mode de développement existant.
 
-### Sécurité du mode développement
+La recette complète de l'application (authentification, parcours des quatre profils, persistance après redémarrage) reste à exécuter sur la VM. Le contrôle automatisé du bundle vérifie le contenu source, l'isolation Python et le démarrage du Gateway ; il ne prétend pas remplacer cette recette navigateur.
 
-Le mode d'authentification simulée du Gateway est explicitement activé pour le développement et limité aux connexions loopback et aux identités de test déjà autorisées. FastAPI utilise également son fournisseur de test local. Une clé HMAC éphémère est générée en mémoire ; elle n'est ni enregistrée dans le dépôt ni persistée.
-
-**Sécurité :** ce mode HTTP et ces identités fictives sont réservés au poste de développement. Ne pas exposer le port 8443 sur le réseau et ne jamais utiliser ces scripts ou ce mode d'authentification en production. La production conserve son orchestrateur, son HTTPS et Windows Negotiate.
+Le mode HTTP et les identités fictives sont strictement réservés à localhost en développement. La production conserve son orchestrateur, son HTTPS et Windows Negotiate.
