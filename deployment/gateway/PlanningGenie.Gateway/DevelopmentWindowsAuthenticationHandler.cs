@@ -12,15 +12,15 @@ public sealed class DevelopmentWindowsAuthenticationHandler
     : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     public const string SchemeName = "PlanningGenieDevelopment";
-    public const string LoginHeader = "X-PlanningGenie-Development-Login";
+    public const string LoginHeader = "X-Planning-Genie-Test-Login";
 
     private static readonly HashSet<string> AllowedLogins =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            @"CONTOSO\j.dupont",
-            @"CONTOSO\p.martin",
-            @"CONTOSO\s.bernard",
-            @"CONTOSO\admin_tartenson"
+            "j.dupont",
+            "p.martin",
+            "s.bernard",
+            "admin_tartenson"
         };
 
     public DevelopmentWindowsAuthenticationHandler(

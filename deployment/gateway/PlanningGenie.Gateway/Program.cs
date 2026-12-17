@@ -8,8 +8,21 @@ const string TimestampHeader = "X-PlanningGenie-Timestamp";
 const string NonceHeader = "X-PlanningGenie-Nonce";
 const string SignatureHeader = "X-PlanningGenie-Signature";
 const string AudienceHeader = "X-PlanningGenie-Audience";
+const string ApiDevelopmentLoginHeader = "X-Planning-Genie-Test-Login";
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Local development uses HTTP on loopback only. Production keeps the HTTPS
+// endpoint from appsettings.json unchanged.
+if (string.Equals(
+    Environment.GetEnvironmentVariable("PLANNINGGENIE_GATEWAY_AUTH_MODE"),
+    "development",
+    StringComparison.OrdinalIgnoreCase))
+{
+    builder.Configuration["Kestrel:Endpoints:Https:Url"] = "http://127.0.0.1:8443";
+    builder.Configuration["Kestrel:Endpoints:Https:Certificate:Path"] = null;
+    builder.Configuration["Kestrel:Endpoints:Https:Certificate:Password"] = null;
+}
 
 var encodedIdentityKey = Environment.GetEnvironmentVariable(
     "PLANNINGGENIE_IDENTITY_HMAC_KEY");
@@ -119,6 +132,7 @@ builder.Services
             headers.Remove("X-Remote-User");
             headers.Remove("X-Authenticated-User");
             headers.Remove(DevelopmentWindowsAuthenticationHandler.LoginHeader);
+            headers.Remove(ApiDevelopmentLoginHeader);
 
             var request = transformContext.HttpContext.Request;
             if (!HttpMethods.IsPost(request.Method) ||
@@ -143,6 +157,17 @@ builder.Services
             {
                 throw new InvalidOperationException(
                     "Le nom de compte Windows authentifié est invalide.");
+            }
+
+            if (gatewayAuthMode == "development")
+            {
+                // FastAPI's development provider accepts only its own fixed
+                // test identities, and only from this loopback Gateway.
+                // Strip the optional AD-style domain prefix to match its seed logins.
+                var separator = login.LastIndexOf('\\');
+                var developmentLogin = separator >= 0 ? login[(separator + 1)..] : login;
+                headers.TryAddWithoutValidation(ApiDevelopmentLoginHeader, developmentLogin);
+                return ValueTask.CompletedTask;
             }
 
             var timestamp = DateTimeOffset.UtcNow

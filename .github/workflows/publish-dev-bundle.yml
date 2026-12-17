@@ -1,0 +1,46 @@
+name: Publish complete development bundle
+
+on:
+  push:
+    tags:
+      - "dev-bundle-*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Python 3.14 x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          architecture: "x64"
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build complete offline bundle
+        shell: pwsh
+        run: .\\deployment\\scripts\\Prepare-PlanningGenieDev.ps1 -RepositoryRoot $PWD
+
+      - name: Validate bundle
+        shell: pwsh
+        run: .\\deployment\\scripts\\Test-PlanningGenieDevBundle.ps1 -RepositoryRoot $PWD
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "PlanningGenie Offline Bundle ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: deployment/artifacts/PlanningGenie-DevBundle-win-x64.zip

@@ -52,3 +52,34 @@ Une recette navigateur est nécessaire lorsqu'un changement affecte l'interface 
 - [Plan de refactoring](refactoring-plan.md) : lots, audits et travaux restants.
 - [Validations et recette](validation.md) : résultats datés et contrôles préproduction.
 - [Notifications](notifications.md) : configuration et exploitation du service de messagerie.
+
+## Distribution locale autonome
+
+Le bundle de développement est une distribution complète de PlanningGénie. Il embarque le projet applicatif (frontend HTML/CSS/JavaScript, backend FastAPI, logique métier, modules, routes, services, repositories, schéma et migrations SQL), le runtime Python portable avec toutes les dépendances épinglées et le Gateway .NET publié en self-contained.
+
+La préparation s'effectue sur une machine Windows de build disposant de Python 3.14 x64, du SDK .NET 10 et d'un accès aux dépendances lors de la construction :
+
+```powershell
+.\\deployment\\scripts\\Prepare-PlanningGenieDev.ps1
+.\\deployment\\scripts\\Test-PlanningGenieDevBundle.ps1
+```
+
+Le résultat est :
+- `deployment/artifacts/dev-bundle/` : arborescence complète exécutable ;
+- `deployment/artifacts/PlanningGenie-DevBundle-win-x64.zip` : archive autonome à distribuer.
+
+La VM cible n'a besoin ni de Git, ni de Python, ni de .NET, ni de Node.js. Elle télécharge l'archive de Release GitHub, la décompresse et utilise le point d'entrée `PlanningGenie-Dev.ps1` :
+
+```powershell
+.\\PlanningGenie-Dev.ps1 -Action Test
+.\\PlanningGenie-Dev.ps1 -Action Start
+.\\PlanningGenie-Dev.ps1 -Action Stop
+```
+
+Pour préparer une Release, pousser un tag `dev-bundle-<version>`. Le workflow `.github/workflows/publish-dev-bundle.yml` reconstruit le bundle sur un runner Windows, exécute le contrôle de contenu et le smoke test du Gateway, puis attache le ZIP à la Release.
+
+Le manifeste indique le commit source et les empreintes des éléments de build. Le bundle n'embarque jamais de base SQLite utilisateur, de secret, de certificat, de clé DPAPI ou de configuration machine. La base locale est créée au premier démarrage si elle est absente. Aucun compte fictif ni jeu de données de test n'est créé automatiquement ; les quatre identités de développement restent fournies par le mode de développement existant.
+
+La recette complète de l'application (authentification, parcours des quatre profils, persistance après redémarrage) reste à exécuter sur la VM. Le contrôle automatisé du bundle vérifie le contenu source, l'isolation Python et le démarrage du Gateway ; il ne prétend pas remplacer cette recette navigateur.
+
+Le mode HTTP et les identités fictives sont strictement réservés à localhost en développement. La production conserve son orchestrateur, son HTTPS et Windows Negotiate.
