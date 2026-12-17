@@ -136,3 +136,25 @@ Le prototype SessionAgent accepte maintenant `--operator-group` (nom Windows ré
 Cette évolution concerne pour l'instant uniquement l'ACL du mutex d'élection. Elle ne configure pas encore les ACL du répertoire des secrets, du code, du certificat, de la base SQLite/WAL ou des journaux. Le partage SMB et les ACL NTFS locales restent deux couches de permissions distinctes : le groupe AD commun peut être utilisé pour les deux, mais il faudra vérifier séparément chaque ACL et chaque droit nécessaire. L'appartenance au groupe donne accès aux secrets communs et doit donc être limitée aux comptes de confiance autorisés à héberger l'application.
 
 Pour la suite, le script de provisionnement devra prendre le nom du groupe comme paramètre, le résoudre en SID, protéger un répertoire de secrets dédié et créer un blob DPAPI machine lisible uniquement par ce groupe, SYSTEM et les administrateurs locaux. Le script de démarrage devra vérifier le SID configuré et les ACL avant de déchiffrer. Aucun secret existant CurrentUser ne sera converti, écrasé ou supprimé automatiquement ; la migration devra être explicite et réversible.
+
+
+## 9. Prototype : secrets communs DPAPI machine
+
+Un script séparé `deployment/scripts/Set-PlanningGenieMachineSecrets.ps1` a été ajouté pour explorer le provisionnement multi-session sans convertir les secrets historiques. Il crée un nouveau format schema 2 protégé par DPAPI `LocalMachine`, avec un groupe Windows opérateur fourni en paramètre et résolu en SID.
+
+- Chemin par défaut : `<InstallRoot>\security\secrets.machine.dpapi.json`.
+- Dossier dédié `security\` avec DACL protégée ; provisionneur, SYSTEM et Administrateurs locaux en FullControl ; groupe opérateur en ReadAndExecute.
+- Fichier avec DACL protégée ; provisionneur, SYSTEM et Administrateurs locaux en FullControl ; groupe opérateur en Read.
+- Le blob DPAPI contient ensemble la clé HMAC et le mot de passe PFX.
+- Le script refuse tout écrasement et ne modifie pas les secrets schema 1 DPAPI CurrentUser.
+- `Start-PlanningGenieServer.ps1` conserve le chemin schema 1 et ajoute la lecture schema 2. Pour schema 2, il vérifie le SID du groupe, l'appartenance du compte courant, les DACL du fichier et du dossier, puis déchiffre en portée machine.
+
+Exemple de provisionnement sur une installation jetable :
+
+```powershell
+.\deployment\scripts\Set-PlanningGenieMachineSecrets.ps1 -InstallRoot "D:\PlanningGenie-Recette" -OperatorGroup "DOMAINE\GG_PlanningGenie_Operators"
+```
+
+**Ce lot est du code de prototype, pas une validation de sécurité ni une bascule de production.** DPAPI LocalMachine permet à tout utilisateur local qui obtient le blob de demander son déchiffrement ; les ACL sont donc une frontière critique. La DACL du parent de `security\` doit également empêcher les comptes non autorisés de supprimer/remplacer le sous-dossier. Le code n'applique pas encore les ACL au certificat, à la base SQLite/WAL/SHM, aux journaux ou au reste de l'arborescence. Le groupe AD réel, deux comptes autorisés et un compte non autorisé doivent être testés sur le Windows Server cible. Les droits nécessaires à la création des ACL dépendent du propriétaire et des permissions du répertoire d'installation.
+
+Aucun secret CurrentUser existant n'a été lu, converti, écrasé ou supprimé par ce lot.
