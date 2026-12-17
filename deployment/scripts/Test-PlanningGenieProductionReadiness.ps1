@@ -361,7 +361,27 @@ try {
     if ([string]::IsNullOrWhiteSpace($certificateConfiguredPath)) {
         throw "Le chemin du certificat HTTPS n'est pas configuré dans appsettings.json."
     }
-    Add-ReadinessCheck "Passerelle .NET autonome" "PASS" $true "$gatewayExe ; backend YARP limité à 127.0.0.1:8000"
+
+    # Start-PlanningGenieServer.ps1 deliberately overrides the appsettings
+    # certificate path with this install-root security path through Kestrel's
+    # environment configuration. Validate that effective runtime target.
+    $installRoot = Split-Path -Parent $gatewayRoot
+    $expectedCertificatePath = [System.IO.Path]::GetFullPath((Join-Path $installRoot "security\gateway.pfx"))
+    $providedCertificatePath = [System.IO.Path]::GetFullPath((Resolve-LocalPath $CertificatePath))
+    if (-not [string]::Equals($providedCertificatePath, $expectedCertificatePath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "CertificatePath doit désigner le certificat réellement utilisé au démarrage : $expectedCertificatePath. Valeur fournie : $providedCertificatePath"
+    }
+
+    $startScript = Join-Path $PSScriptRoot "Start-PlanningGenieServer.ps1"
+    if (-not (Test-Path -LiteralPath $startScript -PathType Leaf)) {
+        throw "Script de démarrage absent : $startScript"
+    }
+    $startScriptContent = Get-Content -LiteralPath $startScript -Raw
+    if ($startScriptContent -notmatch '(?m)\$env:Kestrel__Endpoints__Https__Certificate__Path\s*=\s*\$certificate') {
+        throw "Le script de démarrage ne force pas le chemin Kestrel vers security\gateway.pfx."
+    }
+
+    Add-ReadinessCheck "Passerelle .NET autonome" "PASS" $true "$gatewayExe ; YARP limité à 127.0.0.1:8000 ; certificat Kestrel forcé vers security\gateway.pfx (appsettings=$certificateConfiguredPath)"
 }
 catch {
     Add-ReadinessCheck "Passerelle .NET autonome" "FAIL" $true $_.Exception.Message
