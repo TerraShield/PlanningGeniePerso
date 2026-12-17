@@ -20,7 +20,7 @@ def test_first_start_creates_and_migrates_database(tmp_path: Path) -> None:
     connection = sqlite3.connect(database)
     try:
         assert connection.execute("PRAGMA integrity_check;").fetchone()[0] == "ok"
-        assert connection.execute("SELECT COUNT(*) FROM schema_migrations;").fetchone()[0] == 5
+        assert connection.execute("SELECT COUNT(*) FROM schema_migrations;").fetchone()[0] == 6
         assert connection.execute("SELECT COUNT(*) FROM agents;").fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM services;").fetchone()[0] == 0
     finally:
