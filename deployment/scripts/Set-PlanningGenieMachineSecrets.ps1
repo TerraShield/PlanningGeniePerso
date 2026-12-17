@@ -84,8 +84,8 @@ Set-Acl -Path $securityDirectory -AclObject $directoryAcl -ErrorAction Stop
 
 # Export the already-issued certificate from the Windows certificate store.
 # The private key must be exportable; the resulting PFX is protected by a fresh random password.
-if (-not $CertificatePath.StartsWith("Cert:\\", [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "CertificatePath doit désigner un certificat du magasin Windows, par exemple Cert:\\CurrentUser\\My\\<thumbprint>."
+if (-not $CertificatePath.StartsWith("Cert:\", [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "CertificatePath doit désigner un certificat du magasin Windows, par exemple Cert:\CurrentUser\My\<thumbprint>."
 }
 $certificate = Get-Item -Path $CertificatePath -ErrorAction Stop
 if (-not $certificate.HasPrivateKey) { throw "Le certificat sélectionné ne possède pas de clé privée." }
