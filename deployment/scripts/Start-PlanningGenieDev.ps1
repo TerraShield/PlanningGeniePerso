@@ -1,32 +1,41 @@
 [CmdletBinding()]
 param(
-    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
+    [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\\..")).Path,
     [string]$PythonExe
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 $root = (Resolve-Path -LiteralPath $RepositoryRoot -ErrorAction Stop).Path
-$gatewayExe = Join-Path $root "deployment\artifacts\dev-gateway\win-x64\PlanningGenie.Gateway.exe"
+$runtimePython = Join-Path $root "deployment\\artifacts\\dev-bundle\\python\\python.exe"
+$gatewayExe = Join-Path $root "deployment\\artifacts\\dev-bundle\\gateway\\PlanningGenie.Gateway.exe"
 $appRoot = $root
-$dbPath = Join-Path $root "SQL\fichier.sqlite"
-$stateRoot = Join-Path $env:LOCALAPPDATA "PlanningGenie\dev"
+$dbPath = Join-Path $root "SQL\\fichier.sqlite"
+$initializer = Join-Path $root "SQL\\initialize_database.py"
+$schema = Join-Path $root "SQL\\BDD.sql"
+$stateRoot = Join-Path $env:LOCALAPPDATA "PlanningGenie\\dev"
 if (-not $PythonExe) {
-    $venvPython = Join-Path $root ".venv\Scripts\python.exe"
-    if (Test-Path -LiteralPath $venvPython -PathType Leaf) { $PythonExe = $venvPython }
+    if (Test-Path -LiteralPath $runtimePython -PathType Leaf) { $PythonExe = $runtimePython }
     else {
-        $pythonCommand = Get-Command python -ErrorAction Stop
-        $PythonExe = $pythonCommand.Source
+        $venvPython = Join-Path $root ".venv\\Scripts\\python.exe"
+        if (Test-Path -LiteralPath $venvPython -PathType Leaf) { $PythonExe = $venvPython }
+        else { throw "Python embarqué absent. Exécutez Prepare-PlanningGenieDev.ps1. Aucun Python global n'est utilisé automatiquement." }
     }
 }
-foreach ($file in @((Join-Path $appRoot "app.py"), $PythonExe, $gatewayExe, $dbPath)) {
+foreach ($file in @((Join-Path $appRoot "app.py"), $PythonExe, $gatewayExe, $initializer, $schema)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Prérequis absent : $file" }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $appRoot "requirements.txt") -PathType Leaf)) { throw "requirements.txt absent." }
+$env:PYTHONNOUSERSITE = "1"
+& $PythonExe -c "import sys, fastapi, uvicorn; print('Python:', sys.executable); print('Prefix:', sys.prefix); print('FastAPI:', fastapi.__file__); print('Uvicorn:', uvicorn.__file__)" 
+if ($LASTEXITCODE -ne 0) { throw "Les dépendances embarquées sont incomplètes. Relancez Prepare-PlanningGenieDev.ps1." }
+if (-not (Test-Path -LiteralPath $dbPath -PathType Leaf)) {
+    Write-Host "Initialisation d'une base SQLite vierge..."
+    & $PythonExe $initializer --db $dbPath --schema $schema
+    if ($LASTEXITCODE -ne 0) { throw "Échec de l'initialisation SQLite ($LASTEXITCODE)." }
+}
 New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
 $pidFile = Join-Path $stateRoot "processes.json"
 if (Test-Path -LiteralPath $pidFile) { throw "Un état de démarrage existe déjà ($pidFile). Lancez Stop-PlanningGenieDev.ps1 avant de redémarrer." }
-& $PythonExe -c "import fastapi, uvicorn" 2>$null
-if ($LASTEXITCODE -ne 0) { throw "FastAPI/Uvicorn absent de $PythonExe. Installez requirements.txt dans l'environnement de développement." }
 foreach ($port in @(8000,8443)) {
     $tcp = [System.Net.Sockets.TcpClient]::new()
     try { $tcp.Connect("127.0.0.1",$port); throw "Le port localhost:$port est déjà utilisé." }
@@ -81,7 +90,7 @@ try {
     Write-Host "PlanningGénie démarré en local : http://127.0.0.1:8443"
     Write-Host "FastAPI : 127.0.0.1:8000 (non exposé)"
     Write-Host "Journaux : $stateRoot"
-    Write-Host "Arrêt : .\deployment\scripts\Stop-PlanningGenieDev.ps1"
+    Write-Host "Arrêt : .\\deployment\\scripts\\Stop-PlanningGenieDev.ps1"
 }
 catch {
     if ($gatewayProcess -and -not $gatewayProcess.HasExited) { Stop-Process -Id $gatewayProcess.Id -Force -ErrorAction SilentlyContinue }
@@ -89,8 +98,6 @@ catch {
     throw
 }
 finally {
-    foreach ($name in $environmentNames) {
-        [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], "Process")
-    }
+    foreach ($name in $environmentNames) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], "Process") }
     [Array]::Clear($key, 0, $key.Length)
 }
