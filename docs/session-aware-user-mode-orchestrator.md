@@ -182,3 +182,10 @@ La recette doit être menée sur un Windows Server isolé avec un vrai groupe AD
 Résultats attendus : les deux comptes membres lisent le blob et déchiffrent le même secret machine ; le compte non membre ne peut pas lire le fichier. Les sorties ne doivent jamais contenir le payload, la clé HMAC ni le mot de passe PFX. Ce test n'active ni ne crée aucun compte et ne modifie aucune ACL.
 
 Le lanceur schema 2 refuse désormais aussi les droits d'écriture du groupe opérateur sur le fichier et le dossier de secrets, et résout les alias BUILTIN localisés de la même façon que le provisionneur. Cette recette ne valide toujours pas l'arborescence complète, les permissions de SQLite/WAL/SHM, le PFX, les journaux ou les transitions WTS multi-session.
+
+
+### Contrôle complémentaire de l'arborescence d'installation (schema 2)
+
+Le lanceur et le script de recette vérifient désormais la DACL de InstallRoot et celle de son parent immédiat, en plus du fichier de secrets et du dossier security. Les deux répertoires doivent avoir une DACL protégée contre l'héritage, sans identité inattendue ni ACE Deny : provisionneur, SYSTEM et Administrateurs locaux en FullControl ; groupe opérateur en ReadAndExecute uniquement. Le propriétaire doit être le provisionneur ou Administrateurs locaux. Les droits d'écriture, de suppression, de modification des ACL et de prise de possession sont interdits au groupe opérateur.
+
+Ce contrôle est volontairement en lecture seule : aucun ACL n'est corrigé automatiquement. Un dossier temporaire ou un profil utilisateur n'est pas un emplacement de qualification adapté. La racine et son parent doivent être des répertoires dédiés, préparés avec les ACL attendues. La protection de ces deux niveaux évite qu'un membre du groupe opérateur remplace l'arborescence ou le dossier security via les droits accordés sur le parent immédiat. Elle ne remplace pas l'audit séparé des ACL de app, runtime, gateway, data, logs, du certificat et des fichiers SQLite/WAL/SHM.
