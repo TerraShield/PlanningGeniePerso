@@ -22,7 +22,8 @@ $env:PYTHONNOUSERSITE = "1"
 $env:PYTHONPATH = ""
 $env:PYTHONHOME = ""
 try {
-    & $python -c "import sys,site,os,fastapi,uvicorn,sqlite3,ssl; root=os.path.dirname(os.path.abspath(sys.executable)); print('exe=',sys.executable); print('version=',sys.version); print('user_site_enabled=',site.ENABLE_USER_SITE); print('fastapi=',fastapi.__file__); print('uvicorn=',uvicorn.__file__); assert not site.ENABLE_USER_SITE; assert os.path.commonpath([root,os.path.abspath(fastapi.__file__)])==root; assert os.path.commonpath([root,os.path.abspath(uvicorn.__file__)])==root"
+    $pythonCheck = "import sys,site,os,fastapi,uvicorn,sqlite3,ssl; root=os.path.dirname(os.path.abspath(sys.executable)); print(sys.executable, sys.version, site.ENABLE_USER_SITE, fastapi.__file__, uvicorn.__file__); assert not site.ENABLE_USER_SITE; assert os.path.commonpath([root,os.path.abspath(fastapi.__file__)])==root; assert os.path.commonpath([root,os.path.abspath(uvicorn.__file__)])==root"
+    & $python -c $pythonCheck
     if ($LASTEXITCODE -ne 0) { throw "Échec d'isolation ou d'import Python." }
 }
 finally {
