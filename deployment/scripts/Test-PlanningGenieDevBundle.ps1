@@ -16,7 +16,7 @@ $env:PYTHONHOME = ""
 $env:DOTNET_ROOT = ""
 $env:DOTNET_MULTILEVEL_LOOKUP = "0"
 Write-Host "=== Python embarqué (sans site utilisateur ni PYTHONPATH) ==="
-& $python -c "import sys,site,fastapi,uvicorn; print('executable=',sys.executable); print('prefix=',sys.prefix); print('user_site_enabled=',site.ENABLE_USER_SITE); print('fastapi=',fastapi.__file__); print('uvicorn=',uvicorn.__file__); assert not site.ENABLE_USER_SITE"
+& $python -c "import sys,site,os,fastapi,uvicorn; root=os.path.dirname(os.path.abspath(sys.executable)); print('executable=',sys.executable); print('prefix=',sys.prefix); print('user_site_enabled=',site.ENABLE_USER_SITE); print('fastapi=',fastapi.__file__); print('uvicorn=',uvicorn.__file__); assert not site.ENABLE_USER_SITE; assert os.path.commonpath([root,os.path.abspath(fastapi.__file__)])==root; assert os.path.commonpath([root,os.path.abspath(uvicorn.__file__)])==root"
 if ($LASTEXITCODE -ne 0) { throw "Échec du test d'isolation Python." }
 Write-Host "=== Gateway autonome ==="
 if ((Get-Item -LiteralPath $gateway).Length -lt 1000000) { throw "L'exécutable Gateway semble incomplet." }
