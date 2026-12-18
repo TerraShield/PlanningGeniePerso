@@ -1,6 +1,6 @@
 # Points restants — orchestrateur de production Windows
 
-Ce document recense les limites connues de la branche `deployment/production-orchestrator` au 17 décembre 2026. La présence de ces scripts dans le dépôt ne signifie pas que le déploiement Windows Server/AD est qualifié.
+Dernière revue documentaire : 18 décembre 2026. Ce registre concerne les scripts d'orchestration de production désormais présents dans `main` (notamment après l'intégration de la documentation du PR #8). La présence des scripts dans le dépôt ne signifie pas que le déploiement Windows Server/AD est qualifié.
 
 ## Bloquants à traiter avant une mise en production
 
