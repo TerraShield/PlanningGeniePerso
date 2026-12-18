@@ -1,5 +1,7 @@
 # Plan directeur de refactoring – maintenabilité
 
+> **Document historique de suivi.** Ce plan conserve le journal des lots et des décisions de refactoring. Ses mentions de branche de travail, de résultats de tests et de tâches ouvertes reflètent leur état au moment de leur rédaction ; elles ne constituent pas le statut courant de `main`. Pour l'état actuel, consulter [l'architecture](architecture.md), [les décisions](decisions.md) et [les validations](validation.md).
+
 Branche de travail : `refactor/architecture-maintainability`  
 Branche de référence : `main`  
 Périmètre : refactoring interne et intégration incrémentale des fonctionnalités explicitement convenues.

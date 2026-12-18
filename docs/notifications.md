@@ -1,49 +1,56 @@
-# Notifications planifiées
+# Notifications planifiées et relais Exchange
+
+Dernière mise à jour : 18 décembre 2026
 
 ## Fonctionnement
 
-- Chaque semaine, le jour et l'heure choisis dans l'Admin (mercredi à 9 h par défaut) : un e-mail avec le CSV rationnaire de la semaine à venir, pour tous les agents actifs.
-- Tous les jours à l'heure choisie dans l'Admin (9 h par défaut) : un e-mail avec les exports SPA CSV et XLSX selon le périmètre Admin (tous les agents actifs).
-- Si le rationnaire est programmé le même jour que le SPA, les deux notifications partent à leurs heures configurées.
-- Les fichiers sont générés au moment de l'envoi depuis la base applicative. Aucun fichier temporaire n'est conservé.
-- Les destinataires sont des agents actifs choisis dans l'interface Admin. L'adresse e-mail actuelle de chaque agent est utilisée au moment de l'envoi ; un compte désactivé ou sans adresse n'est pas accepté comme destinataire.
-- Les envois planifiés incluent tous les agents actifs dans les exports, conformément au périmètre actuel des exports Admin. Le choix des agents destinataires ne change que la liste d'envoi.
-- Le Planificateur Windows lance un contrôle chaque minute. L'application consulte les heures sauvegardées dans la configuration Admin et ne lance chaque notification qu'une fois par date locale.
-- Le fuseau horaire utilisé est celui du serveur Windows ; il doit être `Europe/Paris`.
+PlanningGénie prépare deux familles de notifications :
+- **Rationnaire** : export CSV de l'effectif selon le calendrier configuré dans l'espace Admin.
+- **SPA** : exports CSV et XLSX selon le calendrier configuré dans l'espace Admin.
 
-## Configuration du serveur
+Les horaires, l'activation et les destinataires sont enregistrés dans la base. Les destinataires sont des agents actifs sélectionnés dans l'interface Admin ; leur adresse e-mail est relue depuis leur fiche au moment de l'envoi. Les exports sont générés depuis la base au moment de l'envoi.
 
-Configurer ces variables dans l'environnement du compte Windows qui exécutera les tâches. Ne pas les enregistrer dans Git ni dans un fichier de configuration versionné.
+Le Planificateur de tâches Windows doit appeler le contrôle du planificateur chaque minute. Le code consulte les horaires enregistrés et empêche l'envoi multiple d'une même notification pour une même date locale. Le fuseau horaire effectif est celui du serveur Windows ; il doit être configuré conformément à l'heure locale de l'organisation.
 
-| Variable | Rôle |
-| --- | --- |
-| `APP_DB_PATH` | Chemin absolu de la base utilisée par l'application |
-| `SMTP_HOST` | Hôte du relais SMTP fourni par l'équipe informatique |
-| `SMTP_PORT` | Port du relais, souvent 587 avec STARTTLS |
-| `SMTP_SECURITY` | `starttls`, `ssl` ou `none` selon les consignes IT |
-| `SMTP_FROM` | Adresse d'expédition autorisée |
-| `SMTP_USERNAME` / `SMTP_PASSWORD` | Identifiants si le relais les exige ; les deux doivent être fournis ensemble |
-Le mot de passe ne doit pas être transmis dans le dépôt ou dans une conversation ; le configurer comme secret sur le serveur. Les listes de destinataires et heures se règlent directement dans **Admin → Paramètres d'affichage → Notifications e-mail planifiées**. Les adresses de relais et d'expédition restent à fournir par l'équipe informatique.
+## Configuration du relais
 
-## Vérification et installation
+La configuration du relais se fait dans **Admin → Notifications e-mail planifiées**. Les champs gérés comprennent :
+- hôte et port SMTP ;
+- sécurité de transport (\`none\`, \`starttls\` ou \`ssl\`) ;
+- adresse d'expédition ;
+- activation facultative de l'authentification SMTP ;
+- nom d'utilisateur et mot de passe lorsque le relais l'exige.
 
-Depuis la racine du dépôt, après avoir configuré les destinataires et l'expéditeur :
+Si le relais Exchange autorise l'envoi depuis l'adresse IP du serveur, l'authentification SMTP peut rester désactivée. Cette décision dépend de la configuration et de la politique de l'équipe informatique.
 
-```powershell
-$env:SMTP_FROM = "planning-test@example.test"
-python -m jobs.send_scheduled_notification spa --dry-run --to "test@example.test"
-python -m jobs.send_scheduled_notification rationnaire --dry-run --to "test@example.test"
-```
+La configuration est stockée dans la table \`system_mail_config\`. Le mot de passe est chiffré avec DPAPI avant stockage ; il n'est pas renvoyé à l'interface. Le déchiffrement dépend du contexte machine / de la configuration DPAPI retenue : il doit être testé sur la machine cible et après restauration ou migration. Ne jamais copier aveuglément une base contenant un secret chiffré vers un autre serveur en supposant qu'il sera déchiffrable.
 
-Le mode `--dry-run` construit les pièces jointes et décrit le message, mais n'ouvre aucune connexion SMTP. Il ne valide donc ni le réseau ni la livraison réelle. Depuis l'Admin, le champ d'adresse de test et les boutons dédiés transmettent réellement les pièces jointes après configuration du relais.
+Ne pas commiter de mot de passe, de clé, de secret, de certificat ou de configuration machine. Ne pas transmettre de secret dans une conversation.
 
-Une fois l'accès SMTP approuvé, exécuter depuis PowerShell élevé :
+## Test de configuration
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Register-PlanningGenieNotifications.ps1 `
-  -ProjectPath "D:\Project\PlanningGeniePerso" `
-  -PythonExecutable "D:\Project\PlanningGeniePerso\.venv\Scripts\python.exe" `
-  -RunAsUser "DOMAINE\svc_planninggenie"
-```
+Un administrateur PlanningGénie peut saisir une adresse de test et déclencher un e-mail de vérification depuis l'interface Admin. L'endpoint utilise la configuration enregistrée, tente une vraie connexion SMTP et journalise l'action dans l'historique d'audit.
 
-Le script demande le mot de passe du compte et crée une tâche qui lance le contrôle chaque minute. L'action de la tâche définit explicitement le répertoire de travail sur la racine du projet afin que le module `jobs.send_scheduled_notification` soit importable, même si le Planificateur démarre depuis un autre dossier. Le compte doit pouvoir lire la base et le modèle XLSX ainsi qu'accéder au relais SMTP. L'Admin peut ensuite modifier les heures sans réenregistrer la tâche. Vérifier les journaux de l'historique du Planificateur de tâches et le statut du dernier envoi dans l'Admin.
+Ce test valide le relais uniquement si l'infrastructure réelle est configurée et accessible. Un transport simulé dans les tests automatisés ne prouve pas la livraison d'un e-mail.
+
+## Exécution planifiée
+
+Le point d'entrée du planificateur est :
+
+\`\`\`powershell
+python -m jobs.send_scheduled_notification scheduler
+\`\`\`
+
+En exploitation, il doit être exécuté avec le Python et le répertoire de travail de l'installation serveur, sous le compte Windows prévu. La tâche Windows et son compte d'exécution doivent avoir accès à la base, aux journaux, au secret DPAPI et au relais.
+
+L'enregistrement et l'exécution non interactifs de la tâche restent à qualifier sur le Windows Server cible. Ne pas créer ou modifier une tâche de production sans autorisation explicite et plan de retour arrière.
+
+## Sécurité et limites
+
+- Les routes de configuration et d'envoi de test sont réservées aux administrateurs PlanningGénie.
+- Le mot de passe n'est jamais renvoyé dans les réponses API.
+- Les identifiants sont chiffrés avant stockage.
+- Les tests automatisés utilisent un transport simulé et n'ouvrent pas de connexion SMTP réelle.
+- Le relais Exchange, la livraison effective, le déclenchement planifié complet et le déchiffrement DPAPI sur le serveur cible ne sont pas encore déclarés qualifiés.
+
+Voir également [État des validations](validation.md) et [Points restants de production](REMAINING_WORK_PRODUCTION_ORCHESTRATOR.md).
