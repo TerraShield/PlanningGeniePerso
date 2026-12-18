@@ -23,7 +23,7 @@ Les avertissements observés lors des campagnes antérieures étaient principale
 
 ## 2. Validation du bundle de développement 1.0.1
 
-<badge color="success">Validé sur VM Windows</badge>
+**Statut : validé sur une VM Windows pour le périmètre décrit ci-dessous.**
 
 La Release \`dev-bundle-1.0.1\` a été construite par GitHub Actions et le workflow de publication s'est terminé avec succès.
 
